@@ -1,0 +1,32 @@
+docs/CLAY_FEATURE_PARITY_INVENTORY.md
+  s_f00ef3fcf526fc::t_1fe9a47bff5e3a 147-148,208-211,223-224
+  s_f00ef3fcf526fc::t_1ffee67e38669f 131-132,151,166,178,196,207,227,240-241,256,273
+  s_84f5d4232d7ff8::t_231fe803f142fe 1-54,71-108,123-130,133-146,152-163,167-177,181-193,197-206,212-222,228-239,242-255,259-272,274-315
+  s_84f5d4232d7ff8::t_5086e39102f40a 55-70,109-122
+  s_f00ef3fcf526fc::t_ac2be9de382791 149-150,225-226
+  s_f00ef3fcf526fc::t_3b3549ca550654 164-165,179-180,194-195,257-258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "82cb9ca16d64346b83a8dec5b8a95c233fba212b",
+  "prompts": {},
+  "sessions": {
+    "s_84f5d4232d7ff8": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2384e-8584-77f8-a7c9-2b6e1635680d",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    },
+    "s_f00ef3fcf526fc": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2384d-adcb-77f8-a7c9-2b6c9ffd36e0",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
