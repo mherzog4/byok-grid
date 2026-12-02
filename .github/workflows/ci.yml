@@ -153,6 +153,13 @@ jobs:
               "$image"
           done
 
+      - name: Smoke connector runner startup
+        run: |
+          output="$(docker run --rm byok-grid-connector-runner:ci \
+            --image-smoke)"
+          test "$output" = \
+            '{"marker":"BYOK_GRID_IMAGE_SMOKE_READY","target":"connector-runner"}'
+
       - name: Assert minimal SQLite-only Node runtime images
         run: |
           set -euo pipefail

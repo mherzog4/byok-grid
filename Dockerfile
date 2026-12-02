@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
-ARG NODE_IMAGE=node:24.19.0-slim@sha256:cd84903a12dbd26b46f1f3b8144a2568c41c5d37ddd0c7a80a34c7a19786b35f
+ARG NODE_IMAGE=node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 ARG RUST_IMAGE=rust:1.94.0-slim-bookworm@sha256:a86cada82e36ebd7a9bffed7548792c55a952fdb20718eea9278a936bcb76e62
-ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
+ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 FROM ${RUST_IMAGE} AS connector-runner-builder
 WORKDIR /app
@@ -16,6 +16,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
   cp /app/target/release/byok-grid-connector-runner /tmp/connector-runner
 
 FROM ${DEBIAN_IMAGE} AS connector-runner
+RUN apt-get update && \
+  apt-get install --only-upgrade --yes --no-install-recommends \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && \
+  rm -rf /var/lib/apt/lists/*
 COPY --from=connector-runner-builder /tmp/connector-runner /usr/local/bin/connector-runner
 
 ENV CONNECTOR_RUNNER_LISTEN=0.0.0.0:4319
@@ -47,7 +51,11 @@ RUN --mount=type=cache,target=/root/.npm \
 # Production entrypoints execute Node directly. Keep npm available to builders,
 # but remove its global dependency tree from every Node runtime image.
 FROM ${NODE_IMAGE} AS node-runtime
-RUN rm -rf /usr/local/lib/node_modules/npm && \
+RUN apt-get update && \
+  apt-get install --only-upgrade --yes --no-install-recommends \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && \
+  rm -rf /var/lib/apt/lists/* && \
+  rm -rf /usr/local/lib/node_modules/npm && \
   rm -f /usr/local/bin/npm /usr/local/bin/npx
 
 FROM dependencies AS sdk-builder
