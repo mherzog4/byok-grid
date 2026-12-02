@@ -14,12 +14,12 @@ This protocol takes its evidence discipline from REA, but BYOK Grid does not
 use REA as a product or runtime dependency. REA recommends stable evidence
 references, source authority, limitations, coverage, and residual unknowns. It
 also says that incomplete evidence does not prove absence. See the public
-[REA evidence workflow](https://github.com/morluto/rea/blob/main/.agents/skills/reverse-engineer-anything/references/evidence-workflows.md)
+[REA evidence workflow](https://github.com/morluto/rea/blob/d45cb8016a16b1e2d04d0736d0f0885b98af8682/.agents/skills/reverse-engineer-anything/references/evidence-workflows.md)
 (accessed 2026-12-02). REA limits its intended use to lawful research on
 software that the researcher owns or is authorized to examine. It rejects
 access-control bypass, proprietary-code copying, and license circumvention. See
-the public [REA README](https://github.com/morluto/rea) and
-[responsible-use disclaimer](https://github.com/morluto/rea/blob/main/DISCLAIMER.md)
+the public [REA README](https://github.com/morluto/rea/blob/d45cb8016a16b1e2d04d0736d0f0885b98af8682/README.md) and
+[responsible-use disclaimer](https://github.com/morluto/rea/blob/d45cb8016a16b1e2d04d0736d0f0885b98af8682/DISCLAIMER.md)
 (accessed 2026-12-02).
 
 Use this process for each parity claim:
