@@ -1,0 +1,19 @@
+.github/workflows/ci.yml
+  s_be80fd1bfac9a4::t_2976c0c2b90ff2 21,69-70,77,105-107,119,122-124,166-167,177,179-184,186-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9179dea1a8ee895c0053db10436576da79c0f0a0",
+  "prompts": {},
+  "sessions": {
+    "s_be80fd1bfac9a4": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a238a2-008d-7327-8b36-61062a21db18",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
