@@ -1,0 +1,19 @@
+docs/CLAY_FEATURE_PARITY_INVENTORY.md
+  s_46d076171889b4::t_11eea1af2d594a 17,21-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "03e54c560eca604ec72736933b6042437922c7b4",
+  "prompts": {},
+  "sessions": {
+    "s_46d076171889b4": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23845-2f78-7659-b0e5-2858de3decf4",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
