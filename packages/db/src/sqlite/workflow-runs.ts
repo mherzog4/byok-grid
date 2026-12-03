@@ -32,6 +32,7 @@ import {
 
 export class SqliteWorkflowRunAccessError extends Error {}
 export class SqliteWorkflowRunConflictError extends Error {}
+export class SqliteWorkflowStepClaimLostError extends Error {}
 export class SqliteWorkflowRunValidationError extends Error {}
 
 export interface SqliteClaimedWorkflowStep {
@@ -456,9 +457,14 @@ export async function getClaimedSqliteWorkflowStepExecution(
       )
     )
     .limit(1);
-  if (!execution?.plan) {
-    throw new SqliteWorkflowRunAccessError(
+  if (!execution) {
+    throw new SqliteWorkflowStepClaimLostError(
       'The claimed workflow step is not active.'
+    );
+  }
+  if (!execution.plan) {
+    throw new SqliteWorkflowRunConflictError(
+      'The workflow run has no executable published plan.'
     );
   }
   if (!execution.requestedByUserId) {

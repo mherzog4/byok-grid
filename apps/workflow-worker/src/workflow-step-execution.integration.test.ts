@@ -1,5 +1,6 @@
 import {
   claimSqliteWorkflowSteps,
+  completeSqliteWorkflowStep,
   createSqliteWorkflow,
   createSqliteWorkflowRun,
   createSqliteWorkspaceTable,
@@ -18,7 +19,7 @@ import {
   workflowStepRuns,
 } from '@byok-grid/db/sqlite/schema';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
-import { eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { Effect, Fiber, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { randomUUID } from 'node:crypto';
@@ -330,10 +331,11 @@ describe('Effect workflow step execution seam', () => {
     }
   );
 
-  it('lets unexpected executor defects escape without scheduling a retry', async () => {
+  it('records an unexpected executor defect terminally without exposing or reclaiming it', async () => {
     const { claim, claimId, runId } = await createClaimedRun();
+    const defect = new Error('unexpected executor defect with secret details');
     const execute = vi.fn(async () => {
-      throw new Error('unexpected executor defect');
+      throw defect;
     });
     const layer = Layer.merge(
       makeWorkflowStepStoreLayer(handle.db),
@@ -342,12 +344,27 @@ describe('Effect workflow step execution seam', () => {
 
     await expect(
       runClaimedWorkflowStep({ claim, claimId, maximumRetries }, layer)
-    ).rejects.toThrow('unexpected executor defect');
+    ).rejects.toMatchObject({
+      cause: defect,
+      message:
+        'The workflow step failed because of an unexpected internal defect.',
+    });
     expect(execute).toHaveBeenCalledOnce();
     expect(await readStep(runId, triggerId)).toMatchObject({
-      claimId,
-      status: 'running',
+      claimId: null,
+      errorCode: 'workflow_step_unexpected_defect',
+      errorMessage:
+        'The workflow step failed because of an unexpected internal defect.',
+      status: 'failed',
     });
+    expect(
+      await claimSqliteWorkflowSteps(handle.db, {
+        claimId: 'unexpected-defect-reclaimer',
+        now: new Date(start.getTime() + 3_600_000),
+        runId,
+        workspaceId,
+      })
+    ).toEqual([]);
   });
 
   it('retries transient persistence failures with the Effect clock', async () => {
@@ -394,6 +411,50 @@ describe('Effect workflow step execution seam', () => {
     expect(operation).toHaveBeenCalledOnce();
   });
 
+  it('fails a genuine load-time predecessor conflict terminally', async () => {
+    const runRecord = await createSqliteWorkflowRun(handle.db, {
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    const trigger = await claimRun(runRecord.id, 'trigger-worker');
+    await completeSqliteWorkflowStep(handle.db, {
+      activeOutputHandles: ['rows'],
+      claimId: trigger.claimId,
+      output: { rows: [] },
+      runId: runRecord.id,
+      stepId: triggerId,
+      workspaceId,
+    });
+    const filter = await claimRun(runRecord.id, 'filter-worker');
+    await handle.db
+      .update(workflowStepRuns)
+      .set({ status: 'failed' })
+      .where(
+        and(
+          eq(workflowStepRuns.runId, runRecord.id),
+          eq(workflowStepRuns.stepId, triggerId)
+        )
+      );
+
+    await expect(
+      runStep(
+        filter.claim,
+        filter.claimId,
+        succeedingExecutor({ selectedRows: 1 })
+      )
+    ).rejects.toBeInstanceOf(NonRetryableError);
+    expect(await readStep(runRecord.id, filterId)).toMatchObject({
+      errorCode: 'workflow_step_conflict',
+      errorMessage: 'The workflow step conflicts with current durable state.',
+      status: 'failed',
+    });
+    expect(await readRun(runRecord.id)).toMatchObject({
+      errorCode: 'workflow_step_conflict',
+      status: 'failed',
+    });
+  });
+
   it('returns promptly and schedules a durable wake for a running lease', async () => {
     const runRecord = await createSqliteWorkflowRun(handle.db, {
       userId,
@@ -434,6 +495,35 @@ describe('Effect workflow step execution seam', () => {
         eventType: 'workflow.run_requested',
       }),
     ]);
+  });
+
+  it('treats a stale claim at load time as a fenced no-op', async () => {
+    const runRecord = await createSqliteWorkflowRun(handle.db, {
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    const stale = await claimRun(runRecord.id, 'old-worker', start);
+    const [replacement] = await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'replacement-worker',
+      leaseSeconds: 300,
+      now: new Date(start.getTime() + 300_001),
+      runId: runRecord.id,
+      workspaceId,
+    });
+    const execute = vi.fn(() =>
+      Effect.succeed({ activeOutputHandles: ['rows'], output: {} })
+    );
+
+    await expect(
+      runStep(stale.claim, stale.claimId, { execute })
+    ).resolves.toBe('stale');
+    expect(execute).not.toHaveBeenCalled();
+    expect(replacement).toMatchObject({ attempt: 2, stepId: triggerId });
+    expect(await readStep(runRecord.id, triggerId)).toMatchObject({
+      claimId: 'replacement-worker',
+      status: 'running',
+    });
   });
 
   it('treats stale completion as a fenced no-op', async () => {

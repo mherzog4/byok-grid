@@ -123,6 +123,7 @@ export {
   SqliteWorkflowRunAccessError as WorkflowRunAccessError,
   SqliteWorkflowRunConflictError as WorkflowRunConflictError,
   SqliteWorkflowRunValidationError as WorkflowRunValidationError,
+  SqliteWorkflowStepClaimLostError as WorkflowStepClaimLostError,
   type SqliteWorkflowRunDetails as WorkflowRunDetails,
   type SqliteWorkflowRunSummary as WorkflowRunSummary,
 } from './workflow-runs';

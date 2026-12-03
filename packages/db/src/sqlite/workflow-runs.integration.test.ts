@@ -16,6 +16,7 @@ import {
   getSqliteWorkflowRunClaimState,
   retrySqliteWorkflowStep,
   SqliteWorkflowRunConflictError,
+  SqliteWorkflowStepClaimLostError,
 } from './workflow-runs';
 import { outboxEvents, workflowRuns, workflowStepRuns } from './schema';
 import { createSqliteWorkflow, publishSqliteWorkflow } from './workflows';
@@ -109,6 +110,14 @@ describe('SQLite workflow run engine', () => {
     expect([...left, ...right]).toHaveLength(1);
     expect(trigger).toMatchObject({ attempt: 1, stepId: triggerId });
     const triggerClaimId = left.length === 1 ? 'worker-left' : 'worker-right';
+    await expect(
+      getClaimedSqliteWorkflowStepExecution(handle.db, {
+        claimId: 'stale-worker',
+        runId: run.id,
+        stepId: triggerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowStepClaimLostError);
     expect(
       await getClaimedSqliteWorkflowStepExecution(handle.db, {
         claimId: triggerClaimId,

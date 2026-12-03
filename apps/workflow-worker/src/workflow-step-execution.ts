@@ -14,6 +14,7 @@ import {
   SqliteWorkflowRunAccessError,
   SqliteWorkflowRunConflictError,
   SqliteWorkflowRunValidationError,
+  SqliteWorkflowStepClaimLostError,
   type SqliteClaimedWorkflowStep,
   type SqliteClaimedWorkflowStepExecution,
   type SqliteDatabase,
@@ -264,7 +265,9 @@ export async function runClaimedWorkflowStep(
       if (outcome.error.cause instanceof NonRetryableError) {
         throw outcome.error.cause;
       }
-      throw new NonRetryableError(outcome.error.message);
+      throw Object.assign(new NonRetryableError(outcome.error.message), {
+        cause: outcome.error.cause,
+      });
     case 'persistence-failed':
       throw new Error(outcome.error.message, { cause: outcome.error });
   }
@@ -368,7 +371,7 @@ export function runWorkflowStepStoreOperation<
 
 function classifyExecutionError(
   cause: unknown
-): WorkflowStepRetryableError | WorkflowStepTerminalError | undefined {
+): WorkflowStepRetryableError | WorkflowStepTerminalError {
   for (const error of errorChain(cause)) {
     if (
       error instanceof WorkflowStepRetryableError ||
@@ -454,7 +457,12 @@ function classifyExecutionError(
       });
     }
   }
-  return undefined;
+  return new WorkflowStepTerminalError({
+    cause,
+    code: 'workflow_step_unexpected_defect',
+    message:
+      'The workflow step failed because of an unexpected internal defect.',
+  });
 }
 
 function classifyLoadError(
@@ -464,8 +472,15 @@ function classifyLoadError(
   | WorkflowStepClaimLostError
   | WorkflowStepPersistenceError
   | undefined {
-  if (cause instanceof SqliteWorkflowRunConflictError) {
+  if (cause instanceof SqliteWorkflowStepClaimLostError) {
     return claimLost('load', cause);
+  }
+  if (cause instanceof SqliteWorkflowRunConflictError) {
+    return new WorkflowStepTerminalError({
+      cause,
+      code: 'workflow_step_conflict',
+      message: 'The workflow step conflicts with current durable state.',
+    });
   }
   if (cause instanceof SqliteWorkflowRunValidationError) {
     return new WorkflowStepTerminalError({
