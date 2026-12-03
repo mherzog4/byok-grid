@@ -1,0 +1,65 @@
+apps/workflow-worker/src/execute-workflow-run.ts
+  s_52244e8cfaaecb::t_c23bbb72cb85b3 6,10-14,43-49
+  s_52244e8cfaaecb::t_23a0883d7f8d6c 3,8,28-30,32,38-40,50
+  s_52244e8cfaaecb::t_cfaaf93eadc5a7 33-37
+  s_52244e8cfaaecb::t_f80c48c40c770d 42
+apps/workflow-worker/src/workflow-step-execution.integration.test.ts
+  s_52244e8cfaaecb::t_80e85156a23cd1 329,337,367
+  s_52244e8cfaaecb::t_c427b79a80f557 318
+  s_52244e8cfaaecb::t_4268e99df50482 119,272,276-278,285-286,297
+  s_52244e8cfaaecb::t_48386d4b95cf71 29,375
+  s_52244e8cfaaecb::t_7c171e2173223a 1-10,12-28,30-118,120-146,150-174,195-271,273-275,279-284,287-294,296,298-317,319-328,330-336,338-366,368,370-374,376-447
+  s_52244e8cfaaecb::t_1b6922cac808b7 149
+  s_52244e8cfaaecb::t_d4997ead3546cf 175-194
+  s_52244e8cfaaecb::t_946595445e23a7 11,147-148,295,369
+apps/workflow-worker/package.json
+  s_cd92fe05ed89ab::t_12f59b92938d2a 21
+apps/workflow-worker/src/workflow-step-execution.ts
+  s_52244e8cfaaecb::t_68ed29ef0438c0 333-369
+  s_52244e8cfaaecb::t_017d82f02c643d 15,80-82,141-142,149-150,152-153,162-163,165-166,176-177,179-180,189-190,241,247,434-449
+  s_52244e8cfaaecb::t_470bbdef58dfc6 1-14,16-66,68-79,83-101,103-113,115-118,120-135,139-140,143-148,151,154-161,164,167-175,178,181-188,191-229,231-240,242-246,248-259,261-295,297-332,370-409,413-433,450-490
+  s_52244e8cfaaecb::t_02fd23f5cba2ae 67,102,114,119,136-138
+  s_52244e8cfaaecb::t_946595445e23a7 230,260,296,410-412
+packages/db/src/sqlite/workflow-runs.integration.test.ts
+  s_52244e8cfaaecb::t_a3c7516803bcc2 15,182-188,307-315,317
+  s_52244e8cfaaecb::t_5d5f9a5a8dfe0c 271-306,318-319
+  s_52244e8cfaaecb::t_afad2c76a63ef3 316
+packages/db/src/sqlite/workflow-runs.ts
+  s_52244e8cfaaecb::t_e49020a6d19682 400-402
+  s_52244e8cfaaecb::t_cfaaf93eadc5a7 356,373-375
+  s_52244e8cfaaecb::t_d17430aa373688 348-355,357-372,376-399,403-411
+package-lock.json
+  s_1c05f5ad55404a::t_e2ed54596cfd03 106,5918-5923
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "098e9a769e28ccc4055fc445a5ee43e1316efee1",
+  "prompts": {},
+  "sessions": {
+    "s_1c05f5ad55404a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23843-4e10-70fb-8266-c896f6cdf779",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    },
+    "s_52244e8cfaaecb": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2398a-bdea-7401-806b-fce6f5d7befb",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    },
+    "s_cd92fe05ed89ab": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23983-740c-7406-a4e9-8efb835d3e6c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
