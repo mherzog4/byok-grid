@@ -1,11 +1,13 @@
+import type {
+  CompiledWorkflowPlan,
+  CompiledWorkflowStep,
+  WorkflowNodeKind,
+} from '@byok-grid/domain';
 import {
   canWorkflowStepTransition,
-  type CompiledWorkflowPlan,
-  type CompiledWorkflowStep,
-  type WorkflowNodeKind,
   type WorkflowStepEvent,
   type WorkflowStepState,
-} from '@byok-grid/domain';
+} from '@byok-grid/domain/workflow-step-transition';
 import {
   and,
   asc,

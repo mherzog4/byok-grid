@@ -295,6 +295,91 @@ describe('SQLite workflow run engine', () => {
     expect(storedRun).toMatchObject({ status: 'succeeded' });
   });
 
+  it('rejects an illegal completion transition before writing any run rows', async () => {
+    const run = await createSqliteWorkflowRun(handle.db, {
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'trigger-worker',
+      limit: 1,
+      now: start,
+      runId: run.id,
+      workspaceId,
+    });
+    await completeSqliteWorkflowStep(handle.db, {
+      activeOutputHandles: ['rows'],
+      claimId: 'trigger-worker',
+      runId: run.id,
+      stepId: triggerId,
+      workspaceId,
+      now: start,
+    });
+    await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'filter-worker',
+      limit: 1,
+      now: start,
+      runId: run.id,
+      workspaceId,
+    });
+
+    await handle.db
+      .update(workflowStepRuns)
+      .set({ status: 'ready' })
+      .where(
+        and(
+          eq(workflowStepRuns.runId, run.id),
+          eq(workflowStepRuns.stepId, matchedId)
+        )
+      );
+    const beforeSteps = await handle.db
+      .select()
+      .from(workflowStepRuns)
+      .where(eq(workflowStepRuns.runId, run.id))
+      .orderBy(workflowStepRuns.stepId);
+    const [beforeRun] = await handle.db
+      .select()
+      .from(workflowRuns)
+      .where(eq(workflowRuns.id, run.id));
+    expect(
+      beforeSteps.map(({ status, stepId }) => ({ status, stepId }))
+    ).toEqual([
+      { status: 'succeeded', stepId: triggerId },
+      { status: 'running', stepId: filterId },
+      { status: 'ready', stepId: matchedId },
+      { status: 'blocked', stepId: rejectedId },
+      { status: 'blocked', stepId: alsoRejectedId },
+    ]);
+
+    await expect(
+      completeSqliteWorkflowStep(handle.db, {
+        activeOutputHandles: ['matched'],
+        claimId: 'filter-worker',
+        output: { matchedRows: 3 },
+        runId: run.id,
+        stepId: filterId,
+        workspaceId,
+        now: new Date(start.getTime() + 1_000),
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunConflictError);
+
+    expect(
+      await handle.db
+        .select()
+        .from(workflowStepRuns)
+        .where(eq(workflowStepRuns.runId, run.id))
+        .orderBy(workflowStepRuns.stepId)
+    ).toEqual(beforeSteps);
+    expect(
+      await handle.db
+        .select()
+        .from(workflowRuns)
+        .where(eq(workflowRuns.id, run.id))
+        .then((rows) => rows[0])
+    ).toEqual(beforeRun);
+  });
+
   it('cancels ready and running siblings when a step fails', async () => {
     const run = await createSqliteWorkflowRun(handle.db, {
       userId,
