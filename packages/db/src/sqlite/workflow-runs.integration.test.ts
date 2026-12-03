@@ -2,18 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
 import { migrateSqliteDatabase } from './migrate';
+import { claimSqliteOutboxEvents } from './outbox';
 import {
   createSqliteWorkflowRun,
   claimSqliteWorkflowSteps,
   completeSqliteWorkflowStep,
   failSqliteWorkflowStep,
   getClaimedSqliteWorkflowStepExecution,
+  getSqliteWorkflowRunClaimState,
   retrySqliteWorkflowStep,
   SqliteWorkflowRunConflictError,
+  SqliteWorkflowStepClaimLostError,
 } from './workflow-runs';
 import { outboxEvents, workflowRuns, workflowStepRuns } from './schema';
 import { createSqliteWorkflow, publishSqliteWorkflow } from './workflows';
@@ -86,6 +89,10 @@ describe('SQLite workflow run engine', () => {
       payload: { runId: run.id, workspaceId },
       publishedAt: null,
     });
+    await handle.db
+      .update(outboxEvents)
+      .set({ publishedAt: start })
+      .where(eq(outboxEvents.id, dispatch!.id));
 
     const [left, right] = await Promise.all([
       claimSqliteWorkflowSteps(handle.db, {
@@ -103,6 +110,14 @@ describe('SQLite workflow run engine', () => {
     expect([...left, ...right]).toHaveLength(1);
     expect(trigger).toMatchObject({ attempt: 1, stepId: triggerId });
     const triggerClaimId = left.length === 1 ? 'worker-left' : 'worker-right';
+    await expect(
+      getClaimedSqliteWorkflowStepExecution(handle.db, {
+        claimId: 'stale-worker',
+        runId: run.id,
+        stepId: triggerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowStepClaimLostError);
     expect(
       await getClaimedSqliteWorkflowStepExecution(handle.db, {
         claimId: triggerClaimId,
@@ -172,12 +187,53 @@ describe('SQLite workflow run engine', () => {
       stepId: filterId,
       workspaceId,
     });
+    const pendingWake = await handle.db
+      .select()
+      .from(outboxEvents)
+      .where(
+        and(
+          eq(outboxEvents.aggregateId, run.id),
+          isNull(outboxEvents.publishedAt)
+        )
+      );
+    expect(pendingWake).toEqual([
+      expect.objectContaining({
+        dispatchNextAttemptAt: retryAt,
+        eventType: 'workflow.run_requested',
+      }),
+    ]);
+    expect(
+      await claimSqliteOutboxEvents(handle.db, {
+        claimId: 'early-wake-dispatcher',
+        eventTypes: ['workflow.run_requested'],
+        now: new Date(retryAt.getTime() - 1),
+      })
+    ).toEqual([]);
+    expect(
+      await claimSqliteOutboxEvents(handle.db, {
+        claimId: 'wake-dispatcher',
+        eventTypes: ['workflow.run_requested'],
+        now: retryAt,
+      })
+    ).toEqual([
+      expect.objectContaining({
+        aggregateId: run.id,
+        eventType: 'workflow.run_requested',
+      }),
+    ]);
     expect(
       await claimSqliteWorkflowSteps(handle.db, {
         claimId: 'early-worker',
         now: new Date(retryAt.getTime() - 1),
       })
     ).toEqual([]);
+    expect(
+      await getSqliteWorkflowRunClaimState(handle.db, {
+        now: new Date(retryAt.getTime() - 1),
+        runId: run.id,
+        workspaceId,
+      })
+    ).toEqual({ nextClaimAt: retryAt, status: 'pending' });
     expect(
       await claimSqliteWorkflowSteps(handle.db, {
         claimId: 'filter-retry-worker',
@@ -259,6 +315,55 @@ describe('SQLite workflow run engine', () => {
         now: new Date(start.getTime() + 30_001),
       })
     ).toEqual([expect.objectContaining({ attempt: 2, stepId: triggerId })]);
+
+    await expect(
+      retrySqliteWorkflowStep(handle.db, {
+        claimId: 'crashed-worker',
+        errorCode: 'stale_retry',
+        errorMessage: 'A stale worker cannot schedule a retry.',
+        retryAt: new Date(start.getTime() + 31_000),
+        runId: run.id,
+        stepId: triggerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunConflictError);
+    await expect(
+      failSqliteWorkflowStep(handle.db, {
+        claimId: 'crashed-worker',
+        errorCode: 'stale_failure',
+        errorMessage: 'A stale worker cannot fail the run.',
+        runId: run.id,
+        stepId: triggerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunConflictError);
+    const [replacementClaim] = await handle.db
+      .select({
+        claimId: workflowStepRuns.claimId,
+        status: workflowStepRuns.status,
+      })
+      .from(workflowStepRuns)
+      .where(
+        and(
+          eq(workflowStepRuns.runId, run.id),
+          eq(workflowStepRuns.stepId, triggerId)
+        )
+      );
+    expect(replacementClaim).toEqual({
+      claimId: 'recovery-worker',
+      status: 'running',
+    });
+    expect(
+      await getSqliteWorkflowRunClaimState(handle.db, {
+        leaseSeconds: 30,
+        now: new Date(start.getTime() + 30_001),
+        runId: run.id,
+        workspaceId,
+      })
+    ).toEqual({
+      nextClaimAt: new Date(start.getTime() + 60_002),
+      status: 'pending',
+    });
 
     await failSqliteWorkflowStep(handle.db, {
       claimId: 'recovery-worker',

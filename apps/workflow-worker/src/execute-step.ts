@@ -13,8 +13,6 @@ import {
   readWorkflowRowBatchOutput,
   workflowNodeSchema,
 } from '@byok-grid/domain';
-import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
-import { setTimeout as delay } from 'node:timers/promises';
 
 export interface WorkflowStepResult {
   activeOutputHandles: string[];
@@ -99,8 +97,7 @@ export async function executeClaimedWorkflowStep(
       };
     }
     case 'action.enrich_column': {
-      const { executeSqliteCellRun, MAXIMUM_SQLITE_CELL_RUN_RETRIES } =
-        await import('./execute-cell-run');
+      const { executeSqliteCellRun } = await import('./execute-cell-run');
       const inbound = requireSingleInbound(execution);
       const rows = readWorkflowRowBatchOutput(
         inbound.output,
@@ -117,8 +114,7 @@ export async function executeClaimedWorkflowStep(
       for (let offset = 0; offset < cellRuns.length; offset += 5) {
         await executeConcurrentChunk(
           cellRuns.slice(offset, offset + 5),
-          executeSqliteCellRun,
-          MAXIMUM_SQLITE_CELL_RUN_RETRIES
+          executeSqliteCellRun
         );
       }
       return {
@@ -130,7 +126,7 @@ export async function executeClaimedWorkflowStep(
       };
     }
     case 'destination.send_webhook': {
-      const { executeSqliteWebhookDelivery, MAXIMUM_WEBHOOK_RETRIES } =
+      const { executeSqliteWebhookDelivery } =
         await import('./execute-webhook-delivery');
       const inbound = requireSingleInbound(execution);
       const rows = readWorkflowRowBatchOutput(
@@ -147,8 +143,7 @@ export async function executeClaimedWorkflowStep(
       for (let offset = 0; offset < deliveries.length; offset += 5) {
         await executeConcurrentChunk(
           deliveries.slice(offset, offset + 5),
-          executeSqliteWebhookDelivery,
-          MAXIMUM_WEBHOOK_RETRIES
+          executeSqliteWebhookDelivery
         );
       }
       return {
@@ -164,33 +159,15 @@ export async function executeClaimedWorkflowStep(
 
 async function executeConcurrentChunk<T>(
   items: readonly T[],
-  execute: (item: T, retryCount: number) => Promise<unknown>,
-  maximumRetries: number
+  execute: (item: T, retryCount: number) => Promise<unknown>
 ): Promise<void> {
   const settled = await Promise.allSettled(
-    items.map((item) => executeWithRetries(item, execute, maximumRetries))
+    items.map((item) => execute(item, 0))
   );
   const failed = settled.find(
     (result): result is PromiseRejectedResult => result.status === 'rejected'
   );
   if (failed) throw failed.reason;
-}
-
-async function executeWithRetries<T>(
-  item: T,
-  execute: (item: T, retryCount: number) => Promise<unknown>,
-  maximumRetries: number
-): Promise<void> {
-  for (let retryCount = 0; retryCount <= maximumRetries; retryCount += 1) {
-    try {
-      await execute(item, retryCount);
-      return;
-    } catch (error) {
-      if (error instanceof NonRetryableError) throw error;
-      if (retryCount >= maximumRetries) throw error;
-      await delay(Math.min(8_000, 500 * 2 ** retryCount));
-    }
-  }
 }
 
 function requireSingleInbound(

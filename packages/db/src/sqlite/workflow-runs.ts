@@ -16,7 +16,11 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
+import {
+  type SqliteDatabase,
+  type SqliteTransaction,
+  withSqliteWriteTransaction,
+} from './client';
 import {
   workflowRuns,
   workflowStepRuns,
@@ -28,6 +32,7 @@ import {
 
 export class SqliteWorkflowRunAccessError extends Error {}
 export class SqliteWorkflowRunConflictError extends Error {}
+export class SqliteWorkflowStepClaimLostError extends Error {}
 export class SqliteWorkflowRunValidationError extends Error {}
 
 export interface SqliteClaimedWorkflowStep {
@@ -345,6 +350,70 @@ export async function claimSqliteWorkflowSteps(
   });
 }
 
+export async function getSqliteWorkflowRunClaimState(
+  db: SqliteDatabase,
+  input: {
+    leaseSeconds?: number;
+    now?: Date;
+    runId: string;
+    workspaceId: string;
+  }
+): Promise<{ status: 'drained' } | { nextClaimAt: Date; status: 'pending' }> {
+  const now = input.now ?? new Date();
+  const leaseSeconds = Math.max(
+    30,
+    Math.min(Math.trunc(input.leaseSeconds ?? 300), 3_600)
+  );
+  const [run] = await db
+    .select({ status: workflowRuns.status })
+    .from(workflowRuns)
+    .where(
+      and(
+        eq(workflowRuns.id, input.runId),
+        eq(workflowRuns.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  if (!run) {
+    throw new SqliteWorkflowRunAccessError(
+      'The workflow run is not accessible.'
+    );
+  }
+  if (run.status !== 'queued' && run.status !== 'running') {
+    return { status: 'drained' };
+  }
+
+  const steps = await db
+    .select({
+      claimedAt: workflowStepRuns.claimedAt,
+      nextAttemptAt: workflowStepRuns.nextAttemptAt,
+      status: workflowStepRuns.status,
+    })
+    .from(workflowStepRuns)
+    .where(
+      and(
+        eq(workflowStepRuns.runId, input.runId),
+        eq(workflowStepRuns.workspaceId, input.workspaceId),
+        inArray(workflowStepRuns.status, ['ready', 'running'])
+      )
+    );
+  const nextClaimAt = steps.reduce<Date | null>((earliest, step) => {
+    const candidate =
+      step.status === 'ready'
+        ? (step.nextAttemptAt ?? now)
+        : new Date(
+            (step.claimedAt?.getTime() ?? now.getTime()) +
+              leaseSeconds * 1_000 +
+              1
+          );
+    return !earliest || candidate < earliest ? candidate : earliest;
+  }, null);
+  return {
+    nextClaimAt: nextClaimAt ?? new Date(now.getTime() + 1_000),
+    status: 'pending',
+  };
+}
+
 export async function getClaimedSqliteWorkflowStepExecution(
   db: SqliteDatabase,
   input: {
@@ -388,9 +457,14 @@ export async function getClaimedSqliteWorkflowStepExecution(
       )
     )
     .limit(1);
-  if (!execution?.plan) {
-    throw new SqliteWorkflowRunAccessError(
+  if (!execution) {
+    throw new SqliteWorkflowStepClaimLostError(
       'The claimed workflow step is not active.'
+    );
+  }
+  if (!execution.plan) {
+    throw new SqliteWorkflowRunConflictError(
+      'The workflow run has no executable published plan.'
     );
   }
   if (!execution.requestedByUserId) {
@@ -593,24 +667,40 @@ export async function retrySqliteWorkflowStep(
   }
 ): Promise<void> {
   assertClaimId(input.claimId);
-  const [retried] = await db
-    .update(workflowStepRuns)
-    .set({
-      claimId: null,
-      claimedAt: null,
-      errorCode: safeCode(input.errorCode),
-      errorMessage: safeMessage(input.errorMessage),
-      nextAttemptAt: input.retryAt,
-      status: 'ready',
-      updatedAt: new Date(),
-    })
-    .where(stepClaimScope(input))
-    .returning({ stepId: workflowStepRuns.stepId });
-  if (!retried) {
-    throw new SqliteWorkflowRunConflictError(
-      'The workflow step lease expired before retry scheduling.'
-    );
-  }
+  await withSqliteWriteTransaction(db, async (tx) => {
+    const [retried] = await tx
+      .update(workflowStepRuns)
+      .set({
+        claimId: null,
+        claimedAt: null,
+        errorCode: safeCode(input.errorCode),
+        errorMessage: safeMessage(input.errorMessage),
+        nextAttemptAt: input.retryAt,
+        status: 'ready',
+        updatedAt: new Date(),
+      })
+      .where(stepClaimScope(input))
+      .returning({ stepId: workflowStepRuns.stepId });
+    if (!retried) {
+      throw new SqliteWorkflowRunConflictError(
+        'The workflow step lease expired before retry scheduling.'
+      );
+    }
+    await enqueueWorkflowRunWake(tx, {
+      runId: input.runId,
+      wakeAt: input.retryAt,
+      workspaceId: input.workspaceId,
+    });
+  });
+}
+
+export async function scheduleSqliteWorkflowRunWake(
+  db: SqliteDatabase,
+  input: { runId: string; wakeAt: Date; workspaceId: string }
+): Promise<void> {
+  await withSqliteWriteTransaction(db, (tx) =>
+    enqueueWorkflowRunWake(tx, input)
+  );
 }
 
 export async function failSqliteWorkflowStep(
@@ -680,6 +770,52 @@ export async function failSqliteWorkflowStep(
           inArray(workflowRuns.status, ['queued', 'running'])
         )
       );
+  });
+}
+
+async function enqueueWorkflowRunWake(
+  db: SqliteTransaction,
+  input: { runId: string; wakeAt: Date; workspaceId: string }
+): Promise<void> {
+  const [active] = await db
+    .select({ id: workflowRuns.id })
+    .from(workflowRuns)
+    .where(
+      and(
+        eq(workflowRuns.id, input.runId),
+        eq(workflowRuns.workspaceId, input.workspaceId),
+        inArray(workflowRuns.status, ['queued', 'running'])
+      )
+    )
+    .limit(1);
+  if (!active) return;
+
+  const [scheduled] = await db
+    .select({ id: outboxEvents.id })
+    .from(outboxEvents)
+    .where(
+      and(
+        eq(outboxEvents.aggregateId, input.runId),
+        eq(outboxEvents.workspaceId, input.workspaceId),
+        eq(outboxEvents.eventType, 'workflow.run_requested'),
+        isNull(outboxEvents.publishedAt),
+        isNull(outboxEvents.dispatchClaimId),
+        or(
+          isNull(outboxEvents.dispatchNextAttemptAt),
+          lte(outboxEvents.dispatchNextAttemptAt, input.wakeAt)
+        )
+      )
+    )
+    .limit(1);
+  if (scheduled) return;
+
+  await db.insert(outboxEvents).values({
+    aggregateId: input.runId,
+    aggregateType: 'workflow_run',
+    dispatchNextAttemptAt: input.wakeAt,
+    eventType: 'workflow.run_requested',
+    payload: { runId: input.runId, workspaceId: input.workspaceId },
+    workspaceId: input.workspaceId,
   });
 }
 
