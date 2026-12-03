@@ -1,12 +1,12 @@
 import { createHmac } from 'node:crypto';
 import {
-  CONNECTOR_SANDBOX_PROTOCOL_VERSION,
   ConnectorError,
   type ConnectorHostPolicy,
   type ConnectorJsonValue,
   type SandboxConnectorInvocation,
   sandboxConnectorResultSchema,
 } from '@byok-grid/connector-sdk';
+import { z } from 'zod';
 import { sandboxJsonSchemaMatches } from './sandbox-schema';
 
 const MAXIMUM_RPC_BYTES = 1_048_576;
@@ -38,6 +38,7 @@ export interface SandboxConnectorExecution {
   input: ConnectorJsonValue;
   inputSchema: Readonly<Record<string, unknown>>;
   outputSchema: Readonly<Record<string, unknown>>;
+  protocolVersion: SandboxConnectorInvocation['protocolVersion'];
   runId: string;
 }
 
@@ -83,22 +84,34 @@ export async function executeSandboxConnector(
   const egressFetch = dependencies.egressFetch ?? globalThis.fetch;
   let continuation: SandboxConnectorInvocation['continuation'] = null;
   const effectBudget = sandboxEffectBudget(execution);
+  let writeMayHaveOccurred = false;
 
   for (let stepNumber = 0; stepNumber <= effectBudget; stepNumber += 1) {
-    const result = await invokeRunner(
-      {
-        actionId: execution.actionId,
-        connectorId: execution.connectorId,
-        connectorVersion: execution.connectorVersion,
-        continuation,
-        credential: execution.credential,
-        input: execution.input,
-        protocolVersion: CONNECTOR_SANDBOX_PROTOCOL_VERSION,
-        runId: execution.runId,
-      },
-      runner,
-      dependencies.runnerFetch ?? globalThis.fetch
-    );
+    let result;
+    try {
+      result = await invokeRunner(
+        {
+          actionId: execution.actionId,
+          connectorId: execution.connectorId,
+          connectorVersion: execution.connectorVersion,
+          continuation,
+          credential: execution.credential,
+          input: execution.input,
+          protocolVersion: execution.protocolVersion,
+          runId: execution.runId,
+        },
+        runner,
+        dependencies.runnerFetch ?? globalThis.fetch
+      );
+    } catch (error) {
+      if (!writeMayHaveOccurred) throw error;
+      throw new ConnectorError(
+        'unknown',
+        'The community connector write outcome is unknown after the runner failed.',
+        false,
+        { cause: error }
+      );
+    }
 
     if (result.step.kind === 'complete') {
       if (
@@ -113,11 +126,7 @@ export async function executeSandboxConnector(
       return result.step.output;
     }
     if (result.step.kind === 'failure') {
-      throw new ConnectorError(
-        result.step.code,
-        result.step.message,
-        result.step.retryable
-      );
+      throw communityConnectorFailure(result.step.code, result.step.retryable);
     }
     if (stepNumber === effectBudget) {
       throw new ConnectorError(
@@ -130,16 +139,43 @@ export async function executeSandboxConnector(
     const requestUrl = validateEffectUrl(result.step.request.url, allowedHosts);
     const headers = sanitizeRequestHeaders(result.step.request.headers);
     const body = decodeBase64Body(result.step.request.bodyBase64);
+    const write = result.step.request.method !== 'GET';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30_000);
     try {
-      const response = await egressFetch(requestUrl, {
-        body,
-        headers,
-        method: result.step.request.method,
-        redirect: 'error',
-        signal: controller.signal,
-      });
+      if (write) writeMayHaveOccurred = true;
+      let response: Response;
+      try {
+        response = await egressFetch(requestUrl, {
+          body,
+          headers,
+          method: result.step.request.method,
+          redirect: 'error',
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (
+          error instanceof ConnectorError &&
+          (!write || error.code === 'policy')
+        ) {
+          throw error;
+        }
+        throw new ConnectorError(
+          write ? 'unknown' : 'transient',
+          write
+            ? 'The community connector write outcome is unknown because the upstream connection failed.'
+            : 'The community connector upstream request could not be completed.',
+          !write,
+          { cause: error }
+        );
+      }
+      if (write && (response.status === 429 || response.status >= 500)) {
+        throw new ConnectorError(
+          'unknown',
+          `The community connector write outcome is unknown after HTTP ${response.status}.`,
+          false
+        );
+      }
       const responseBytes = await readBodyWithinLimit(
         response,
         MAXIMUM_UPSTREAM_BYTES
@@ -161,6 +197,44 @@ export async function executeSandboxConnector(
     'The sandbox connector did not finish.',
     false
   );
+}
+
+export async function observeSandboxRunnerHealth(
+  runner: SandboxRunnerClientConfig,
+  expectedRegistrySha256: string | null,
+  runnerFetch: typeof globalThis.fetch = globalThis.fetch
+): Promise<boolean> {
+  const timestamp = Math.floor(Date.now() / 1_000);
+  try {
+    const response = await runnerFetch(new URL('/v1/health', runner.url), {
+      headers: {
+        'x-byok-grid-signature': signSandboxRunnerRequest(
+          runner.sharedSecret,
+          timestamp,
+          ''
+        ),
+        'x-byok-grid-timestamp': String(timestamp),
+      },
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(2_000),
+    });
+    if (!response.ok) return false;
+    const bytes = await readBodyWithinLimit(response, 4_096);
+    const parsed = z
+      .strictObject({
+        registrySha256: z.string().regex(/^[0-9a-f]{64}$/),
+        status: z.literal('ok'),
+      })
+      .safeParse(JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown);
+    return (
+      parsed.success &&
+      (expectedRegistrySha256 === null ||
+        parsed.data.registrySha256 === expectedRegistrySha256)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function signSandboxRunnerRequest(
@@ -233,15 +307,47 @@ async function invokeRunner(
     );
   }
   const parsed = sandboxConnectorResultSchema.safeParse(value);
-  if (!parsed.success) {
+  if (
+    !parsed.success ||
+    parsed.data.protocolVersion !== invocation.protocolVersion
+  ) {
     throw new ConnectorError(
       'upstream',
       'The sandbox connector returned an invalid protocol result.',
       false,
-      { cause: parsed.error }
+      { cause: parsed.success ? undefined : parsed.error }
     );
   }
   return parsed.data;
+}
+
+function communityConnectorFailure(
+  code:
+    | 'authentication'
+    | 'invalid_input'
+    | 'policy'
+    | 'rate_limited'
+    | 'response_too_large'
+    | 'transient'
+    | 'unknown'
+    | 'upstream',
+  retryable: boolean
+): ConnectorError {
+  const messages = {
+    authentication: 'The community connector rejected its credential.',
+    invalid_input: 'The community connector rejected its input.',
+    policy: 'The community connector violated an execution policy.',
+    rate_limited: 'The community connector provider rate limit was exceeded.',
+    response_too_large: 'The community connector response was too large.',
+    transient: 'The community connector reported a temporary failure.',
+    unknown: 'The community connector write outcome is unknown.',
+    upstream: 'The community connector provider returned an invalid response.',
+  } as const;
+  return new ConnectorError(
+    code,
+    messages[code],
+    code === 'unknown' ? false : retryable
+  );
 }
 
 function validateEffectUrl(

@@ -57,6 +57,7 @@ export function projectRedactedRunEvidence(input: unknown) {
   const run = safeRunEvidenceInputSchema.parse(input);
   const limitations = new Set<
     | 'legacy_unpinned'
+    | 'partially_pinned'
     | 'provider_usage_unavailable'
     | 'synthetic_manifest_unavailable'
   >(
@@ -65,12 +66,17 @@ export function projectRedactedRunEvidence(input: unknown) {
       return parsed.success ? [parsed.data] : [];
     })
   );
-  const syntheticManifest =
-    run.connectorId === 'http_waterfall' && Boolean(run.protocolVersion);
+  const partiallyPinned =
+    run.connectorId === 'http_waterfall' &&
+    Boolean(run.protocolVersion) &&
+    !run.manifestSha256;
   const legacyUnpinned =
-    !run.protocolVersion || (!run.manifestSha256 && !syntheticManifest);
+    !run.protocolVersion || (!run.manifestSha256 && !partiallyPinned);
   if (legacyUnpinned) limitations.add('legacy_unpinned');
-  if (syntheticManifest) limitations.add('synthetic_manifest_unavailable');
+  if (partiallyPinned) {
+    limitations.add('partially_pinned');
+    limitations.add('synthetic_manifest_unavailable');
+  }
   return {
     actionId: run.actionId,
     attempt: run.attempt,
@@ -83,7 +89,9 @@ export function projectRedactedRunEvidence(input: unknown) {
       manifestSha256: run.manifestSha256,
       pinning: legacyUnpinned
         ? ('legacy_unpinned' as const)
-        : ('pinned' as const),
+        : partiallyPinned
+          ? ('partially_pinned' as const)
+          : ('pinned' as const),
       protocolVersion: run.protocolVersion,
       publisherKeyIds: [...run.publisherKeyIds].sort(),
       registrySha256: run.registrySha256,

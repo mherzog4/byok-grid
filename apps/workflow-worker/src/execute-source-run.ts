@@ -353,8 +353,8 @@ async function requestHubSpotContacts(input: {
       input: {
         after: input.after,
         properties: [...input.properties],
-        windowEnd: input.windowEnd,
-        windowStart: input.windowStart,
+        window_end: input.windowEnd,
+        window_start: input.windowStart,
       },
     });
   } finally {

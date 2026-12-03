@@ -85,7 +85,7 @@ export const connectorActionColumnConfigurationSchema = z
     outputValueType: z
       .enum(['boolean', 'json', 'number', 'text'])
       .default('json'),
-    protocolVersion: z.enum(['1.0', '1.1']),
+    protocolVersion: z.enum(['1.0', '1.1', '1.2']),
     publisherKeyIds: z
       .array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/))
       .max(32)
@@ -158,7 +158,7 @@ export const httpEnrichmentColumnConfigurationSchema = z.object({
     .regex(/^[0-9a-f]{64}$/)
     .nullable()
     .default(null),
-  protocolVersion: z.enum(['1.0', '1.1']).default('1.1'),
+  protocolVersion: z.enum(['1.0', '1.1', '1.2']).default('1.1'),
   queryParameter: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/),
   runMode: connectorRunModeSchema.default('manual'),
 });

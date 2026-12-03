@@ -1,3 +1,7 @@
+import {
+  loadSandboxConnectorRegistry,
+  observeSandboxRunnerHealth,
+} from '@byok-grid/connectors';
 import { recordSqliteWorkerHeartbeat } from '@byok-grid/db';
 import { setTimeout as delay } from 'node:timers/promises';
 import { workflowWorkerConfig } from './config';
@@ -13,23 +17,36 @@ export async function recordWorkerHeartbeats(
   while (!signal.aborted) {
     try {
       const observedAt = new Date();
-      await Promise.all([
-        recordSqliteWorkerHeartbeat(workflowDb, {
-          observedAt,
-          startedAt,
-          workerId,
-        }),
-        ...(workflowWorkerConfig.CONNECTOR_RUNNER_URL
-          ? [
-              recordSqliteWorkerHeartbeat(workflowDb, {
-                kind: 'community',
-                observedAt,
-                startedAt,
-                workerId: `${workerId}-community`,
-              }),
-            ]
-          : []),
-      ]);
+      await recordSqliteWorkerHeartbeat(workflowDb, {
+        observedAt,
+        startedAt,
+        workerId,
+      });
+      if (
+        workflowWorkerConfig.CONNECTOR_RUNNER_URL &&
+        workflowWorkerConfig.CONNECTOR_RUNNER_SHARED_SECRET
+      ) {
+        const expectedRegistrySha256 =
+          loadSandboxConnectorRegistry().find(
+            ({ registrySha256 }) => registrySha256 !== null
+          )?.registrySha256 ?? null;
+        if (
+          await observeSandboxRunnerHealth(
+            {
+              sharedSecret: workflowWorkerConfig.CONNECTOR_RUNNER_SHARED_SECRET,
+              url: workflowWorkerConfig.CONNECTOR_RUNNER_URL,
+            },
+            expectedRegistrySha256
+          )
+        ) {
+          await recordSqliteWorkerHeartbeat(workflowDb, {
+            kind: 'community',
+            observedAt,
+            startedAt,
+            workerId: `${workerId}-community`,
+          });
+        }
+      }
       await delay(HEARTBEAT_INTERVAL_MS, undefined, { signal });
     } catch {
       if (signal.aborted) return;

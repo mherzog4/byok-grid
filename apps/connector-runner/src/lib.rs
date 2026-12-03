@@ -12,7 +12,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use wasmtime::{Config, Engine, Instance, Module, Store, StoreLimits, StoreLimitsBuilder};
 
-pub const SANDBOX_PROTOCOL_VERSION: &str = "1.0";
+pub const SANDBOX_PROTOCOL_VERSION: &str = "1.1";
+pub const LEGACY_SANDBOX_PROTOCOL_VERSION: &str = "1.0";
 pub const MAX_INVOCATION_BYTES: usize = 1_048_576;
 pub const MAX_RESULT_BYTES: usize = 1_048_576;
 pub const REGISTRY_SIGNATURE_CONTEXT: &[u8] = b"BYOK_GRID_CONNECTOR_REGISTRY_V1\0";
@@ -227,6 +228,7 @@ impl ConnectorRunner {
         let invocation: InvocationEnvelope =
             serde_json::from_slice(request).context("connector invocation is invalid JSON")?;
         validate_invocation(&invocation)?;
+        let protocol_version = invocation.protocol_version.clone();
         let key = ConnectorKey {
             id: invocation.connector_id,
             version: invocation.connector_version,
@@ -273,7 +275,7 @@ impl ConnectorRunner {
         }
         let mut output = vec![0; output_length];
         memory.read(&store, output_pointer, &mut output)?;
-        validate_result(&output)?;
+        validate_result(&output, &protocol_version)?;
         Ok(output)
     }
 }
@@ -435,7 +437,9 @@ fn validate_registry_entry(entry: &RegistryEntry) -> Result<()> {
 }
 
 fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
-    if invocation.protocol_version != SANDBOX_PROTOCOL_VERSION {
+    if invocation.protocol_version != SANDBOX_PROTOCOL_VERSION
+        && invocation.protocol_version != LEGACY_SANDBOX_PROTOCOL_VERSION
+    {
         bail!("unsupported connector sandbox protocol");
     }
     if !valid_identifier(&invocation.connector_id)
@@ -456,14 +460,14 @@ fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
     Ok(())
 }
 
-fn validate_result(output: &[u8]) -> Result<()> {
+fn validate_result(output: &[u8], protocol_version: &str) -> Result<()> {
     let result: Value =
         serde_json::from_slice(output).context("connector returned invalid JSON")?;
     let object = result
         .as_object()
         .context("connector result must be an object")?;
     if object.len() != 2
-        || object.get("protocolVersion").and_then(Value::as_str) != Some(SANDBOX_PROTOCOL_VERSION)
+        || object.get("protocolVersion").and_then(Value::as_str) != Some(protocol_version)
     {
         bail!("connector result has an invalid protocol envelope");
     }
@@ -491,10 +495,10 @@ fn validate_result(output: &[u8]) -> Result<()> {
                             "rate_limited",
                             "response_too_large",
                             "transient",
-                            "unknown",
                             "upstream",
                         ]
                         .contains(&code)
+                            || (protocol_version == SANDBOX_PROTOCOL_VERSION && code == "unknown")
                     }) =>
         {
             Ok(())
@@ -599,6 +603,16 @@ mod tests {
         .unwrap();
         let result = runner.execute(INVOCATION.as_bytes()).unwrap();
         assert_eq!(String::from_utf8(result).unwrap(), output);
+    }
+
+    #[test]
+    fn versions_unknown_failures_without_rewriting_legacy_results() {
+        let unknown =
+            br#"{"protocolVersion":"1.1","step":{"code":"unknown","kind":"failure","message":"unknown","retryable":false}}"#;
+        validate_result(unknown, SANDBOX_PROTOCOL_VERSION).unwrap();
+        let legacy_unknown =
+            br#"{"protocolVersion":"1.0","step":{"code":"unknown","kind":"failure","message":"unknown","retryable":false}}"#;
+        assert!(validate_result(legacy_unknown, LEGACY_SANDBOX_PROTOCOL_VERSION).is_err());
     }
 
     #[test]

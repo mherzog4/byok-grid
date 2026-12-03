@@ -61,7 +61,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
     }
 
     let body: string | undefined;
-    if (input.method === 'POST' && input.body !== undefined) {
+    if (input.method !== 'GET' && input.body !== undefined) {
       headers.set('content-type', 'application/json');
       body = JSON.stringify(input.body);
     }
@@ -105,6 +105,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
     }
 
     if (response.status === 429) {
+      if (input.method !== 'GET') throw unknownWriteStatus(response.status);
       throw new ConnectorError(
         'rate_limited',
         'The provider rate limit was exceeded.',
@@ -121,6 +122,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
     }
 
     if (response.status >= 500) {
+      if (input.method !== 'GET') throw unknownWriteStatus(response.status);
       throw new ConnectorError(
         'upstream',
         `The provider returned HTTP ${response.status}.`,
@@ -238,6 +240,14 @@ function assertSafeCredentialHeader(name: string): void {
       false
     );
   }
+}
+
+function unknownWriteStatus(status: number): ConnectorError {
+  return new ConnectorError(
+    'unknown',
+    `The write outcome is unknown after HTTP ${status}.`,
+    false
+  );
 }
 
 function responseTooLarge(limit: number): ConnectorError {

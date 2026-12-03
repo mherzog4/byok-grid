@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   builtInConnectorCapabilities,
   builtInConnectorManifests,
+  connectorManifestSchema,
   getBuiltInActionPolicy,
   getBuiltInCredentialSchema,
   listConnectorCapabilities,
@@ -14,9 +15,13 @@ describe('built-in connector registry', () => {
   it('publishes executable-free manifests for installed connectors', () => {
     expect(builtInConnectorManifests.map((manifest) => manifest.id)).toEqual([
       'http',
+      'hubspot',
       'hunter',
       'openai',
     ]);
+    for (const manifest of builtInConnectorManifests) {
+      expect(connectorManifestSchema.parse(manifest)).toEqual(manifest);
+    }
     const serialized = JSON.stringify(builtInConnectorManifests);
     expect(serialized).not.toContain('execute');
     expect(serialized).not.toContain('hunter-secret');
@@ -32,6 +37,10 @@ describe('built-in connector registry', () => {
     ).toEqual([
       { id: 'http', manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
       {
+        id: 'hubspot',
+        manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
+      {
         id: 'hunter',
         manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
       },
@@ -41,7 +50,7 @@ describe('built-in connector registry', () => {
 
   it('uses the built-in capability projection for runtime community manifests', () => {
     const manifest = {
-      ...builtInConnectorManifests[1]!,
+      ...builtInConnectorManifests.find(({ id }) => id === 'hunter')!,
       id: 'community_hunter',
     };
     const installed = {
@@ -64,6 +73,10 @@ describe('built-in connector registry', () => {
     });
     expect(getBuiltInActionPolicy('http', 'request')).toEqual({
       kind: 'runtime',
+    });
+    expect(getBuiltInActionPolicy('hubspot', 'update_contact')).toEqual({
+      hosts: ['api.hubapi.com'],
+      kind: 'fixed',
     });
     expect(getBuiltInActionPolicy('openai', 'generate_text')).toEqual({
       hosts: ['api.openai.com'],

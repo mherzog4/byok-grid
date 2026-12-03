@@ -433,6 +433,8 @@ async function executeRegisteredAction(input: {
           input: actionInput,
           inputSchema: action.inputSchema,
           outputSchema: action.outputSchema,
+          protocolVersion:
+            sandbox.manifest.protocolVersion === '1.1' ? '1.0' : '1.1',
           runId: input.idempotencyKey,
         },
         {

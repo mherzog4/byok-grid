@@ -62,7 +62,7 @@ describe('connector protocol', () => {
     expect(manifest).toMatchObject({
       actions: [{ id: 'lookup', inputSchema: { type: 'object' } }],
       id: 'example',
-      protocolVersion: '1.1',
+      protocolVersion: '1.2',
     });
     expect(JSON.stringify(manifest)).not.toContain('execute');
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
@@ -93,17 +93,25 @@ describe('connector protocol', () => {
     expect(output).toEqual({ companies: [{ id: 'one' }], total: 2 });
   });
 
-  it('defaults old manifests to successful outputs being matches', () => {
+  it('defaults protocol 1.1 manifests without rewriting their version', () => {
     const manifest = createConnectorManifest(connector);
     const legacyAction = { ...manifest.actions[0] } as Record<string, unknown>;
     delete legacyAction.resultSemantics;
     const parsed = connectorManifestSchema.parse({
       ...manifest,
       actions: [legacyAction],
+      protocolVersion: '1.1',
     });
-    expect(parsed.actions[0]?.resultSemantics).toEqual({
-      kind: 'always_match',
+    expect(parsed).toMatchObject({
+      actions: [{ resultSemantics: { kind: 'always_match' } }],
+      protocolVersion: '1.1',
     });
+    expect(
+      connectorManifestSchema.safeParse({
+        ...manifest,
+        actions: [legacyAction],
+      }).success
+    ).toBe(false);
   });
 
   it('classifies invalid credentials without executing provider code', async () => {
@@ -225,6 +233,29 @@ describe('connector protocol', () => {
         },
       }).success
     ).toBe(false);
+  });
+
+  it('keeps unknown failures out of the legacy sandbox contract', () => {
+    const failure = {
+      step: {
+        code: 'unknown',
+        kind: 'failure',
+        message: 'The write outcome is unknown.',
+        retryable: false,
+      },
+    };
+    expect(
+      sandboxConnectorResultSchema.safeParse({
+        ...failure,
+        protocolVersion: '1.0',
+      }).success
+    ).toBe(false);
+    expect(
+      sandboxConnectorResultSchema.safeParse({
+        ...failure,
+        protocolVersion: '1.1',
+      }).success
+    ).toBe(true);
   });
 });
 

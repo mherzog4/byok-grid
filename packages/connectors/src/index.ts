@@ -51,6 +51,7 @@ export {
 } from './sandbox-registry';
 export {
   executeSandboxConnector,
+  observeSandboxRunnerHealth,
   sandboxEffectBudget,
   signSandboxRunnerRequest,
   type SandboxConnectorExecution,
@@ -61,11 +62,27 @@ export {
   sandboxJsonSchemaMatches,
 } from './sandbox-schema';
 
-export const builtInConnectorManifests: readonly ConnectorManifest[] = [
-  createConnectorManifest(httpConnector),
-  createConnectorManifest(hunterConnector),
-  createConnectorManifest(openAIConnector),
-];
+const builtInConnectorRegistry = [
+  {
+    definition: httpConnector,
+    manifest: createConnectorManifest(httpConnector),
+  },
+  {
+    definition: hubSpotConnector,
+    manifest: createConnectorManifest(hubSpotConnector),
+  },
+  {
+    definition: hunterConnector,
+    manifest: createConnectorManifest(hunterConnector),
+  },
+  {
+    definition: openAIConnector,
+    manifest: createConnectorManifest(openAIConnector),
+  },
+] as const;
+
+export const builtInConnectorManifests: readonly ConnectorManifest[] =
+  builtInConnectorRegistry.map(({ manifest }) => manifest);
 
 export function projectConnectorCapability(
   manifest: ConnectorManifest
@@ -140,13 +157,10 @@ export function getSandboxConnector(
 }
 
 export function getBuiltInCredentialSchema(connectorId: string) {
-  if (connectorId === httpConnector.id) return httpConnector.credentialSchema;
-  if (connectorId === hunterConnector.id)
-    return hunterConnector.credentialSchema;
-  if (connectorId === hubSpotConnector.id)
-    return hubSpotConnector.credentialSchema;
-  if (connectorId === openAIConnector.id)
-    return openAIConnector.credentialSchema;
+  const installed = builtInConnectorRegistry.find(
+    ({ definition }) => definition.id === connectorId
+  );
+  if (installed) return installed.definition.credentialSchema;
   if (connectorId === 'webhook') return webhookSigningCredentialSchema;
   return undefined;
 }
@@ -191,6 +205,30 @@ export async function executeBuiltInAction(args: {
       context: args.context,
       credential: args.credential,
       credentialSchema: hunterConnector.credentialSchema,
+      input: args.input,
+    });
+  }
+  if (
+    args.connectorId === hubSpotConnector.id &&
+    args.actionId === 'search_changed_contacts'
+  ) {
+    return executeAction({
+      action: hubSpotConnector.actions.search_changed_contacts,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: hubSpotConnector.credentialSchema,
+      input: args.input,
+    });
+  }
+  if (
+    args.connectorId === hubSpotConnector.id &&
+    args.actionId === 'update_contact'
+  ) {
+    return executeAction({
+      action: hubSpotConnector.actions.update_contact,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: hubSpotConnector.credentialSchema,
       input: args.input,
     });
   }

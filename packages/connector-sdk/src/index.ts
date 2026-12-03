@@ -1,7 +1,15 @@
 import { z } from 'zod';
 
-export const CONNECTOR_PROTOCOL_VERSION = '1.1' as const;
-export const CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.0' as const;
+export const CONNECTOR_PROTOCOL_VERSION = '1.2' as const;
+export const CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.1' as const;
+export const LEGACY_CONNECTOR_PROTOCOL_VERSION = '1.1' as const;
+export const LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.0' as const;
+
+export type ConnectorProtocolVersion =
+  typeof LEGACY_CONNECTOR_PROTOCOL_VERSION | typeof CONNECTOR_PROTOCOL_VERSION;
+export type ConnectorSandboxProtocolVersion =
+  | typeof LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION
+  | typeof CONNECTOR_SANDBOX_PROTOCOL_VERSION;
 
 const identifierPattern = /^[a-z][a-z0-9_-]{0,63}$/;
 const semanticVersionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -70,24 +78,35 @@ export const sandboxConnectorInvocationSchema = z.strictObject({
     .nullable(),
   credential: z.record(z.string(), connectorJsonSchema),
   input: connectorJsonSchema,
-  protocolVersion: z.literal(CONNECTOR_SANDBOX_PROTOCOL_VERSION),
+  protocolVersion: z.enum([
+    LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION,
+    CONNECTOR_SANDBOX_PROTOCOL_VERSION,
+  ]),
   runId: z.string().uuid(),
 });
 export type SandboxConnectorInvocation = z.infer<
   typeof sandboxConnectorInvocationSchema
 >;
 
+const sandboxConnectorFailureCodeSchema = z.enum([
+  'authentication',
+  'invalid_input',
+  'policy',
+  'rate_limited',
+  'response_too_large',
+  'transient',
+  'upstream',
+]);
+
+const legacySandboxConnectorFailureSchema = z.strictObject({
+  code: sandboxConnectorFailureCodeSchema,
+  kind: z.literal('failure'),
+  message: z.string().min(1).max(2_048),
+  retryable: z.boolean(),
+});
+
 const sandboxConnectorFailureSchema = z.strictObject({
-  code: z.enum([
-    'authentication',
-    'invalid_input',
-    'policy',
-    'rate_limited',
-    'response_too_large',
-    'transient',
-    'unknown',
-    'upstream',
-  ]),
+  code: z.union([sandboxConnectorFailureCodeSchema, z.literal('unknown')]),
   kind: z.literal('failure'),
   message: z.string().min(1).max(2_048),
   retryable: z.boolean(),
@@ -100,24 +119,40 @@ const sandboxConnectorHttpRequestSchema = z.strictObject({
   url: z.url().startsWith('https://'),
 });
 
+const sandboxConnectorCompleteSchema = z.strictObject({
+  kind: z.literal('complete'),
+  output: connectorJsonSchema,
+});
+const sandboxConnectorHttpStepSchema = z.strictObject({
+  kind: z.literal('http_request'),
+  request: sandboxConnectorHttpRequestSchema,
+  state: connectorJsonSchema,
+});
+const legacySandboxConnectorStepSchema = z.discriminatedUnion('kind', [
+  sandboxConnectorCompleteSchema,
+  sandboxConnectorHttpStepSchema,
+  legacySandboxConnectorFailureSchema,
+]);
 export const sandboxConnectorStepSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('complete'),
-    output: connectorJsonSchema,
-  }),
-  z.strictObject({
-    kind: z.literal('http_request'),
-    request: sandboxConnectorHttpRequestSchema,
-    state: connectorJsonSchema,
-  }),
+  sandboxConnectorCompleteSchema,
+  sandboxConnectorHttpStepSchema,
   sandboxConnectorFailureSchema,
 ]);
 export type SandboxConnectorStep = z.infer<typeof sandboxConnectorStepSchema>;
 
-export const sandboxConnectorResultSchema = z.strictObject({
-  protocolVersion: z.literal(CONNECTOR_SANDBOX_PROTOCOL_VERSION),
-  step: sandboxConnectorStepSchema,
-});
+export const sandboxConnectorResultSchema = z.discriminatedUnion(
+  'protocolVersion',
+  [
+    z.strictObject({
+      protocolVersion: z.literal(LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION),
+      step: legacySandboxConnectorStepSchema,
+    }),
+    z.strictObject({
+      protocolVersion: z.literal(CONNECTOR_SANDBOX_PROTOCOL_VERSION),
+      step: sandboxConnectorStepSchema,
+    }),
+  ]
+);
 export type SandboxConnectorResult = z.infer<
   typeof sandboxConnectorResultSchema
 >;
@@ -239,7 +274,7 @@ export type ConnectorManifest = Readonly<{
   displayName: string;
   documentationUrl: string;
   id: string;
-  protocolVersion: typeof CONNECTOR_PROTOCOL_VERSION;
+  protocolVersion: ConnectorProtocolVersion;
   version: string;
 }>;
 
@@ -315,25 +350,18 @@ const connectorInputFieldSchema = z.discriminatedUnion('source', [
 
 const jsonSchemaObjectSchema = z.record(z.string(), z.unknown());
 
-export const connectorManifestSchema = z.strictObject({
-  actions: z
-    .array(
-      z.strictObject({
-        cellOutput: connectorCellOutputSchema,
-        description: z.string().min(1).max(2_048),
-        hostPolicy: connectorHostPolicySchema,
-        id: sandboxIdentifierSchema,
-        inputFields: z.array(connectorInputFieldSchema).min(1).max(32),
-        inputSchema: jsonSchemaObjectSchema,
-        name: z.string().min(1).max(120),
-        outputSchema: jsonSchemaObjectSchema,
-        resultSemantics: connectorResultSemanticsSchema.default({
-          kind: 'always_match',
-        }),
-      })
-    )
-    .min(1)
-    .max(64),
+const connectorManifestActionShape = {
+  cellOutput: connectorCellOutputSchema,
+  description: z.string().min(1).max(2_048),
+  hostPolicy: connectorHostPolicySchema,
+  id: sandboxIdentifierSchema,
+  inputFields: z.array(connectorInputFieldSchema).max(32),
+  inputSchema: jsonSchemaObjectSchema,
+  name: z.string().min(1).max(120),
+  outputSchema: jsonSchemaObjectSchema,
+};
+
+const connectorManifestShape = {
   category: z.enum(['ai', 'crm', 'data', 'email', 'http', 'sales']),
   credentialName: z.string().min(1).max(120),
   credentialRequired: z.boolean(),
@@ -342,9 +370,39 @@ export const connectorManifestSchema = z.strictObject({
   displayName: z.string().min(1).max(120),
   documentationUrl: z.url().startsWith('https://'),
   id: sandboxIdentifierSchema,
-  protocolVersion: z.literal(CONNECTOR_PROTOCOL_VERSION),
   version: z.string().regex(semanticVersionPattern),
-});
+};
+
+export const connectorManifestSchema = z.discriminatedUnion('protocolVersion', [
+  z.strictObject({
+    ...connectorManifestShape,
+    actions: z
+      .array(
+        z.strictObject({
+          ...connectorManifestActionShape,
+          resultSemantics: connectorResultSemanticsSchema.default({
+            kind: 'always_match',
+          }),
+        })
+      )
+      .min(1)
+      .max(64),
+    protocolVersion: z.literal(LEGACY_CONNECTOR_PROTOCOL_VERSION),
+  }),
+  z.strictObject({
+    ...connectorManifestShape,
+    actions: z
+      .array(
+        z.strictObject({
+          ...connectorManifestActionShape,
+          resultSemantics: connectorResultSemanticsSchema,
+        })
+      )
+      .min(1)
+      .max(64),
+    protocolVersion: z.literal(CONNECTOR_PROTOCOL_VERSION),
+  }),
+]);
 
 export function defineConnector<
   C,

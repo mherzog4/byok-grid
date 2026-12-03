@@ -21,9 +21,13 @@ small, language-neutral ABI and an independently constrained deployment unit.
 ## Decision
 
 Built-in TypeScript connectors remain reviewed, trusted, and in-process.
-Administrator-installed community connectors use sandbox protocol 1.0 and run
-in the optional Rust/Wasmtime sidecar. A deployment registry pairs a complete
-protocol 1.1 manifest with an artifact path and lowercase SHA-256 digest. The
+Administrator-installed community connectors use the versioned sandbox
+protocol and run in the optional Rust/Wasmtime sidecar. Sandbox protocol 1.1
+adds the terminal `unknown` failure code for ambiguous writes. Existing
+protocol 1.0 artifacts remain executable, but cannot emit that new code. A
+protocol 1.1 manifest selects sandbox protocol 1.0; a protocol 1.2 manifest
+selects sandbox protocol 1.1. A deployment registry pairs a complete manifest
+with an artifact path and lowercase SHA-256 digest. The
 control plane rejects built-in ID collisions, duplicate ID/version pairs, and
 runtime host policies. Each column and queued cell run stores the connector
 semantic version so a registry update cannot reinterpret queued work.
@@ -44,7 +48,9 @@ with a 16 MiB default linear-memory ceiling, one instance/memory/table, a
 interrupts non-terminating computation. The runner verifies the publisher-signed
 registry and artifact digest on startup and authenticates worker RPC bodies with
 an exact-body HMAC-SHA256 and a 60-second replay window. Publisher trust and
-rotation are specified separately in ADR 0029.
+rotation are specified separately in ADR 0029. The worker records runner
+readiness only after an authenticated, bounded health check and, when known,
+requires the runner registry SHA-256 to match the control-plane registry.
 
 ## Declarative HTTP effects
 
@@ -55,7 +61,11 @@ nonstandard ports, removes hop-by-hop/proxy headers, disables redirects, limits
 headers and bodies, and performs the request through the existing DNS-pinned
 private-network-denying dispatcher. The bounded response is base64-encoded and
 returned to the next guest invocation. A default four-effect budget prevents
-one cell from amplifying into an unbounded number of provider calls.
+one cell from amplifying into an unbounded number of provider calls. GET
+transport and upstream failures can be retried. For POST, PATCH, PUT, and
+DELETE, transport ambiguity, 429, 5xx, or a later runner RPC failure is a
+terminal unknown outcome unless a future protocol adds an enforced idempotency
+contract.
 
 Workspace credentials remain envelope-encrypted in PostgreSQL and are decrypted
 just in time by the worker. Only the action credential object enters the guest

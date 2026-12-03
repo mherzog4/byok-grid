@@ -70,7 +70,7 @@ export async function createSqliteConnectorActionColumn(
     manifestSha256?: string | null;
     name: string;
     outputValueType: 'boolean' | 'json' | 'number' | 'text';
-    protocolVersion: '1.0' | '1.1';
+    protocolVersion: '1.0' | '1.1' | '1.2';
     publisherKeyIds?: readonly string[];
     registrySha256?: string | null;
     runMode?: ConnectorRunMode;
@@ -237,7 +237,7 @@ export async function createSqliteHttpEnrichmentColumn(
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
     manifestSha256: input.manifestSha256,
-    protocolVersion: '1.1',
+    protocolVersion: '1.2',
     queryParameter: input.queryParameter,
     runMode: input.runMode,
   });
@@ -968,7 +968,7 @@ async function queueSqliteHttpRun(
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
     allowedHosts: [requestUrl.hostname.toLowerCase()],
-    protocolVersion: '1.1',
+    protocolVersion: configuration.protocolVersion,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
     credentialId: configuration.credentialId,

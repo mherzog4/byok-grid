@@ -79,7 +79,7 @@ async function executeWritebackDelivery(
         credentialSchema: hubSpotCredentialSchema,
         input: {
           properties: payload.properties,
-          recordId: payload.recordId,
+          record_id: payload.recordId,
         },
       });
       await Promise.all([

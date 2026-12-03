@@ -2,6 +2,7 @@ import { ConnectorError } from '@byok-grid/connectors';
 import { describe, expect, it, vi } from 'vitest';
 import {
   executeSandboxConnector,
+  observeSandboxRunnerHealth,
   signSandboxRunnerRequest,
 } from './sandbox-runner';
 
@@ -35,6 +36,7 @@ const execution = {
     required: ['company'],
     type: 'object',
   },
+  protocolVersion: '1.0',
   runId: '10000000-0000-4000-8000-000000000001',
 } as const;
 
@@ -43,6 +45,32 @@ describe('sandbox connector effect loop', () => {
     expect(signSandboxRunnerRequest(runner.sharedSecret, 123, '{}')).toBe(
       '8d524e1773cbf6e03b66b2a33258d328a59322fbb4ec279f689b7466a9b99b83'
     );
+  });
+
+  it('does not report a configured but unreachable runner as healthy', async () => {
+    const runnerFetch = vi.fn<typeof fetch>(async () => {
+      throw new Error('connection refused');
+    });
+    await expect(
+      observeSandboxRunnerHealth(runner, 'a'.repeat(64), runnerFetch)
+    ).resolves.toBe(false);
+  });
+
+  it('requires the runner registry identity when it is available', async () => {
+    const runnerFetch = vi.fn<typeof fetch>(async (_url, init) => {
+      const headers = new Headers(init?.headers);
+      expect(headers.get('x-byok-grid-signature')).toMatch(/^[0-9a-f]{64}$/);
+      return Response.json({
+        registrySha256: 'b'.repeat(64),
+        status: 'ok',
+      });
+    });
+    await expect(
+      observeSandboxRunnerHealth(runner, 'a'.repeat(64), runnerFetch)
+    ).resolves.toBe(false);
+    await expect(
+      observeSandboxRunnerHealth(runner, 'b'.repeat(64), runnerFetch)
+    ).resolves.toBe(true);
   });
 
   it('keeps HTTP on the guarded host path and returns the completed output', async () => {
@@ -123,6 +151,126 @@ describe('sandbox connector effect loop', () => {
       code: 'policy',
     } satisfies Partial<ConnectorError>);
     expect(egressFetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps community GET transport failures retryable', async () => {
+    const runnerFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        protocolVersion: '1.0',
+        step: {
+          kind: 'http_request',
+          request: {
+            bodyBase64: null,
+            headers: {},
+            method: 'GET',
+            url: 'https://api.example.com/v1/read',
+          },
+          state: null,
+        },
+      })
+    );
+    const egressFetch = vi.fn<typeof fetch>(async () => {
+      throw new Error('connection lost');
+    });
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'transient', retryable: true });
+  });
+
+  it('makes ambiguous community writes terminal and unknown', async () => {
+    const request = {
+      protocolVersion: '1.0',
+      step: {
+        kind: 'http_request',
+        request: {
+          bodyBase64: Buffer.from('{}').toString('base64'),
+          headers: {},
+          method: 'POST',
+          url: 'https://api.example.com/v1/write',
+        },
+        state: null,
+      },
+    } as const;
+    const runnerFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(request));
+    const egressFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('connection lost'));
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+    expect(runnerFetch).toHaveBeenCalledOnce();
+
+    runnerFetch.mockReset().mockResolvedValueOnce(Response.json(request));
+    egressFetch.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+    expect(runnerFetch).toHaveBeenCalledOnce();
+
+    runnerFetch.mockReset().mockResolvedValueOnce(Response.json(request));
+    egressFetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+    expect(runnerFetch).toHaveBeenCalledOnce();
+
+    runnerFetch
+      .mockReset()
+      .mockResolvedValueOnce(Response.json(request))
+      .mockRejectedValueOnce(new Error('runner connection lost'));
+    egressFetch.mockResolvedValueOnce(Response.json({ written: true }));
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+    expect(runnerFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('sanitizes community failure text on the execution path', async () => {
+    const sentinels = [
+      'workspace-owned',
+      'person@example.test',
+      'http://127.0.0.1/private',
+      'Authorization: Bearer secret-token',
+    ];
+    const runnerFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        protocolVersion: '1.0',
+        step: {
+          code: 'upstream',
+          kind: 'failure',
+          message: sentinels.join(' '),
+          retryable: false,
+        },
+      })
+    );
+    const error = await executeSandboxConnector(execution, runner, {
+      runnerFetch,
+    }).catch((failure: unknown) => failure);
+    expect(error).toMatchObject({
+      code: 'upstream',
+      message: 'The community connector provider returned an invalid response.',
+      retryable: false,
+    });
+    const serialized = JSON.stringify(error);
+    for (const sentinel of sentinels)
+      expect(serialized).not.toContain(sentinel);
   });
 
   it('rejects invalid credentials before RPC and invalid guest output after RPC', async () => {

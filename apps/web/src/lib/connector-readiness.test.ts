@@ -82,6 +82,18 @@ describe('connector readiness projection', () => {
     });
   });
 
+  it('ages stale workflow and community runner heartbeats out of readiness', () => {
+    expect(
+      project({
+        communityWorkerHeartbeat: new Date('2025-12-31T23:59:00.000Z'),
+        workerHeartbeat: new Date('2025-12-31T23:59:00.000Z'),
+      })
+    ).toMatchObject({
+      ready: false,
+      reasons: ['community_runner_unavailable', 'worker_unavailable'],
+    });
+  });
+
   it('reports deterministic credential, input, runner, worker, and trust reasons', () => {
     expect(
       project({

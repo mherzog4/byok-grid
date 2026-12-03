@@ -9,7 +9,9 @@ use byok_grid_connector_runner::{
     verify_request_signature,
 };
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::env;
+use std::fs;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -19,6 +21,7 @@ use tracing::info;
 
 #[derive(Clone)]
 struct AppState {
+    registry_sha256: Arc<String>,
     runner: ConnectorRunner,
     shared_secret: Arc<Vec<u8>>,
 }
@@ -53,7 +56,9 @@ async fn main() -> anyhow::Result<()> {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from),
     )?;
+    let registry_sha256 = hex::encode(Sha256::digest(fs::read(&registry_path)?));
     let state = AppState {
+        registry_sha256: Arc::new(registry_sha256),
         runner: ConnectorRunner::from_registry_path(
             registry_path,
             RunnerLimits { fuel, memory_bytes },
@@ -63,6 +68,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let app = Router::new()
         .route("/health", get(|| async { Json(json!({ "status": "ok" })) }))
+        .route("/v1/health", get(observe_health))
         .route("/v1/execute", post(execute))
         .layer(DefaultBodyLimit::max(MAX_INVOCATION_BYTES))
         .layer(TraceLayer::new_for_http())
@@ -74,6 +80,24 @@ async fn main() -> anyhow::Result<()> {
         .with_graceful_shutdown(shutdown)
         .await?;
     Ok(())
+}
+
+async fn observe_health(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    verify_request_signature(
+        state.shared_secret.as_slice(),
+        &headers,
+        &body,
+        unix_timestamp().map_err(ApiError::internal)?,
+    )
+    .map_err(|_| ApiError::unauthorized())?;
+    Ok(Json(json!({
+        "registrySha256": state.registry_sha256.as_str(),
+        "status": "ok"
+    })))
 }
 
 async fn execute(

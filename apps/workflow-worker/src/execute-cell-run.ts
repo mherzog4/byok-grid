@@ -213,6 +213,8 @@ async function executeCommunityConnector(input: {
       input: z.json().parse(input.execution.run.input),
       inputSchema: input.action.inputSchema,
       outputSchema: input.action.outputSchema,
+      protocolVersion:
+        sandbox.manifest.protocolVersion === '1.1' ? '1.0' : '1.1',
       runId: input.input.runId,
     },
     {
@@ -493,17 +495,19 @@ function classifyFailure(error: unknown): {
     };
   }
   if (error instanceof ConnectorError) {
+    let outcome:
+      | 'provider_unavailable'
+      | 'retryable_failure'
+      | 'terminal_failure'
+      | 'unknown' = 'terminal_failure';
+    if (error.code === 'unknown') outcome = 'unknown';
+    else if (error.code === 'upstream' && error.retryable)
+      outcome = 'provider_unavailable';
+    else if (error.retryable) outcome = 'retryable_failure';
     return {
       code: error.code,
       message: error.message,
-      outcome:
-        error.code === 'unknown'
-          ? 'unknown'
-          : error.code === 'upstream' && error.retryable
-            ? 'provider_unavailable'
-            : error.retryable
-              ? 'retryable_failure'
-              : 'terminal_failure',
+      outcome,
       retryable: error.retryable,
     };
   }

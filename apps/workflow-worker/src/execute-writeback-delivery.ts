@@ -58,7 +58,7 @@ export async function executeSqliteWritebackDelivery(
         },
         credential,
         credentialSchema: hubSpotCredentialSchema,
-        input: { properties: payload.properties, recordId: payload.recordId },
+        input: { properties: payload.properties, record_id: payload.recordId },
       });
       await Promise.all([
         markSqliteWritebackDeliverySucceeded(workflowDb, {

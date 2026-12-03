@@ -74,6 +74,33 @@ describe('redacted run evidence', () => {
     }
   });
 
+  it('labels waterfall plans without a frozen digest as partially pinned', () => {
+    expect(
+      projectRedactedRunEvidence({
+        actionId: 'execute',
+        artifactSha256: null,
+        attempt: 1,
+        connectorId: 'http_waterfall',
+        connectorVersion: '1.0.0',
+        errorCode: null,
+        evidence: null,
+        finishedAt: null,
+        id: 'waterfall-run',
+        manifestSha256: null,
+        observedAt: null,
+        protocolVersion: '1.1',
+        publisherKeyIds: [],
+        registrySha256: null,
+        resultOutcome: null,
+        startedAt: null,
+        status: 'queued',
+      })
+    ).toMatchObject({
+      identity: { pinning: 'partially_pinned' },
+      limitations: ['partially_pinned', 'synthetic_manifest_unavailable'],
+    });
+  });
+
   it('labels historical rows without recorded identity as legacy unpinned', () => {
     expect(
       projectRedactedRunEvidence({
