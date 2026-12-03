@@ -1,14 +1,17 @@
 import {
   claimSqliteWorkflowSteps,
-  completeSqliteWorkflowStep,
-  failSqliteWorkflowStep,
-  getClaimedSqliteWorkflowStepExecution,
+  getSqliteWorkflowRunClaimState,
 } from '@byok-grid/db';
 import type { WorkflowRunDispatchInput } from '@byok-grid/domain';
-import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
+import { Layer } from 'effect';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { workflowDb } from './database';
-import { executeClaimedWorkflowStep } from './execute-step';
+import {
+  makeWorkflowStepExecutorLayer,
+  makeWorkflowStepStoreLayer,
+  runClaimedWorkflowStep,
+} from './workflow-step-execution';
 export const MAXIMUM_WORKFLOW_RUN_RETRIES = 2;
 
 export async function executeWorkflowRun(input: WorkflowRunDispatchInput) {
@@ -22,45 +25,28 @@ export async function executeWorkflowRun(input: WorkflowRunDispatchInput) {
       workspaceId: input.workspaceId,
     });
     if (!claim) {
-      return { completedSteps, runId: input.runId, status: 'drained' as const };
+      const claimState = await getSqliteWorkflowRunClaimState(workflowDb, {
+        runId: input.runId,
+        workspaceId: input.workspaceId,
+      });
+      if (claimState.status === 'drained') {
+        return {
+          completedSteps,
+          runId: input.runId,
+          status: 'drained' as const,
+        };
+      }
+      await delay(Math.max(25, claimState.nextClaimAt.getTime() - Date.now()));
+      continue;
     }
 
-    try {
-      const execution = await getClaimedSqliteWorkflowStepExecution(
-        workflowDb,
-        {
-          claimId,
-          runId: claim.runId,
-          stepId: claim.stepId,
-          workspaceId: claim.workspaceId,
-        }
-      );
-      const result = await executeClaimedWorkflowStep(
-        workflowDb,
-        claim,
-        execution
-      );
-      await completeSqliteWorkflowStep(workflowDb, {
-        activeOutputHandles: result.activeOutputHandles,
-        claimId,
-        output: result.output,
-        runId: claim.runId,
-        stepId: claim.stepId,
-        workspaceId: claim.workspaceId,
-      });
-      completedSteps += 1;
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'The workflow step failed.';
-      await failSqliteWorkflowStep(workflowDb, {
-        claimId,
-        errorCode: 'workflow_step_failed',
-        errorMessage: message,
-        runId: claim.runId,
-        stepId: claim.stepId,
-        workspaceId: claim.workspaceId,
-      });
-      throw new NonRetryableError(message);
-    }
+    const status = await runClaimedWorkflowStep(
+      { claim, claimId, maximumRetries: MAXIMUM_WORKFLOW_RUN_RETRIES },
+      Layer.merge(
+        makeWorkflowStepStoreLayer(workflowDb),
+        makeWorkflowStepExecutorLayer(workflowDb)
+      )
+    );
+    if (status === 'completed') completedSteps += 1;
   }
 }

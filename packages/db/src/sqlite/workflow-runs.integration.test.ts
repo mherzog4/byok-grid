@@ -12,6 +12,7 @@ import {
   completeSqliteWorkflowStep,
   failSqliteWorkflowStep,
   getClaimedSqliteWorkflowStepExecution,
+  getSqliteWorkflowRunClaimState,
   retrySqliteWorkflowStep,
   SqliteWorkflowRunConflictError,
 } from './workflow-runs';
@@ -179,6 +180,13 @@ describe('SQLite workflow run engine', () => {
       })
     ).toEqual([]);
     expect(
+      await getSqliteWorkflowRunClaimState(handle.db, {
+        now: new Date(retryAt.getTime() - 1),
+        runId: run.id,
+        workspaceId,
+      })
+    ).toEqual({ nextClaimAt: retryAt, status: 'pending' });
+    expect(
       await claimSqliteWorkflowSteps(handle.db, {
         claimId: 'filter-retry-worker',
         now: retryAt,
@@ -259,6 +267,55 @@ describe('SQLite workflow run engine', () => {
         now: new Date(start.getTime() + 30_001),
       })
     ).toEqual([expect.objectContaining({ attempt: 2, stepId: triggerId })]);
+
+    await expect(
+      retrySqliteWorkflowStep(handle.db, {
+        claimId: 'crashed-worker',
+        errorCode: 'stale_retry',
+        errorMessage: 'A stale worker cannot schedule a retry.',
+        retryAt: new Date(start.getTime() + 31_000),
+        runId: run.id,
+        stepId: triggerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunConflictError);
+    await expect(
+      failSqliteWorkflowStep(handle.db, {
+        claimId: 'crashed-worker',
+        errorCode: 'stale_failure',
+        errorMessage: 'A stale worker cannot fail the run.',
+        runId: run.id,
+        stepId: triggerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunConflictError);
+    const [replacementClaim] = await handle.db
+      .select({
+        claimId: workflowStepRuns.claimId,
+        status: workflowStepRuns.status,
+      })
+      .from(workflowStepRuns)
+      .where(
+        and(
+          eq(workflowStepRuns.runId, run.id),
+          eq(workflowStepRuns.stepId, triggerId)
+        )
+      );
+    expect(replacementClaim).toEqual({
+      claimId: 'recovery-worker',
+      status: 'running',
+    });
+    expect(
+      await getSqliteWorkflowRunClaimState(handle.db, {
+        leaseSeconds: 30,
+        now: new Date(start.getTime() + 30_001),
+        runId: run.id,
+        workspaceId,
+      })
+    ).toEqual({
+      nextClaimAt: new Date(start.getTime() + 60_002),
+      status: 'pending',
+    });
 
     await failSqliteWorkflowStep(handle.db, {
       claimId: 'recovery-worker',

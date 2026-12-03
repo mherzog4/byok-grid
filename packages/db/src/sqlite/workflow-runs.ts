@@ -345,6 +345,70 @@ export async function claimSqliteWorkflowSteps(
   });
 }
 
+export async function getSqliteWorkflowRunClaimState(
+  db: SqliteDatabase,
+  input: {
+    leaseSeconds?: number;
+    now?: Date;
+    runId: string;
+    workspaceId: string;
+  }
+): Promise<{ status: 'drained' } | { nextClaimAt: Date; status: 'pending' }> {
+  const now = input.now ?? new Date();
+  const leaseSeconds = Math.max(
+    30,
+    Math.min(Math.trunc(input.leaseSeconds ?? 300), 3_600)
+  );
+  const [run] = await db
+    .select({ status: workflowRuns.status })
+    .from(workflowRuns)
+    .where(
+      and(
+        eq(workflowRuns.id, input.runId),
+        eq(workflowRuns.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  if (!run) {
+    throw new SqliteWorkflowRunAccessError(
+      'The workflow run is not accessible.'
+    );
+  }
+  if (run.status !== 'queued' && run.status !== 'running') {
+    return { status: 'drained' };
+  }
+
+  const steps = await db
+    .select({
+      claimedAt: workflowStepRuns.claimedAt,
+      nextAttemptAt: workflowStepRuns.nextAttemptAt,
+      status: workflowStepRuns.status,
+    })
+    .from(workflowStepRuns)
+    .where(
+      and(
+        eq(workflowStepRuns.runId, input.runId),
+        eq(workflowStepRuns.workspaceId, input.workspaceId),
+        inArray(workflowStepRuns.status, ['ready', 'running'])
+      )
+    );
+  const nextClaimAt = steps.reduce<Date | null>((earliest, step) => {
+    const candidate =
+      step.status === 'ready'
+        ? (step.nextAttemptAt ?? now)
+        : new Date(
+            (step.claimedAt?.getTime() ?? now.getTime()) +
+              leaseSeconds * 1_000 +
+              1
+          );
+    return !earliest || candidate < earliest ? candidate : earliest;
+  }, null);
+  return {
+    nextClaimAt: nextClaimAt ?? new Date(now.getTime() + 1_000),
+    status: 'pending',
+  };
+}
+
 export async function getClaimedSqliteWorkflowStepExecution(
   db: SqliteDatabase,
   input: {
