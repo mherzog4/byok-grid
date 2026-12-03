@@ -4,6 +4,9 @@ import {
   CONNECTOR_PROTOCOL_VERSION,
   CONNECTOR_SANDBOX_PROTOCOL_VERSION,
   ConnectorError,
+  canonicalizeConnectorManifest,
+  classifyConnectorResult,
+  connectorManifestSchema,
   createConnectorManifest,
   defineConnector,
   executeAction,
@@ -29,6 +32,11 @@ const action = {
   inputSchema: z.strictObject({ domain: z.string().min(1) }),
   name: 'Company lookup',
   outputSchema: z.strictObject({ company: z.string() }),
+  resultSemantics: {
+    itemsPath: ['companies'],
+    kind: 'collection' as const,
+    totalCountPath: ['total'],
+  },
   async execute({ input }: { input: { domain: string } }) {
     return { company: input.domain };
   },
@@ -59,6 +67,43 @@ describe('connector protocol', () => {
     expect(JSON.stringify(manifest)).not.toContain('execute');
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
     expect(hasOnlyPlainJsonObjects(manifest)).toBe(true);
+  });
+
+  it('canonicalizes manifests independently of object key order', () => {
+    const manifest = createConnectorManifest(connector);
+    const reordered = Object.fromEntries(
+      Object.entries(manifest).reverse()
+    ) as typeof manifest;
+    expect(canonicalizeConnectorManifest(reordered)).toBe(
+      canonicalizeConnectorManifest(manifest)
+    );
+  });
+
+  it('classifies declared collection results without changing raw output', () => {
+    const output = { companies: [{ id: 'one' }], total: 2 };
+    expect(classifyConnectorResult(output, action.resultSemantics)).toBe(
+      'partial'
+    );
+    expect(
+      classifyConnectorResult(
+        { companies: [], total: 0 },
+        action.resultSemantics
+      )
+    ).toBe('no_match');
+    expect(output).toEqual({ companies: [{ id: 'one' }], total: 2 });
+  });
+
+  it('defaults old manifests to successful outputs being matches', () => {
+    const manifest = createConnectorManifest(connector);
+    const legacyAction = { ...manifest.actions[0] } as Record<string, unknown>;
+    delete legacyAction.resultSemantics;
+    const parsed = connectorManifestSchema.parse({
+      ...manifest,
+      actions: [legacyAction],
+    });
+    expect(parsed.actions[0]?.resultSemantics).toEqual({
+      kind: 'always_match',
+    });
   });
 
   it('classifies invalid credentials without executing provider code', async () => {

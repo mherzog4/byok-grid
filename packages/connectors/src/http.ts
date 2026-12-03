@@ -43,6 +43,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
   name: 'Request',
   inputSchema: httpInputSchema,
   outputSchema: httpOutputSchema,
+  resultSemantics: { kind: 'always_match' },
   async execute({ context, credential, input }) {
     const url = new URL(input.url);
     assertAllowedUrl(url, context.allowedHosts);
@@ -76,10 +77,13 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
       });
     } catch (error) {
       if (error instanceof ConnectorError) throw error;
+      const readOnly = input.method === 'GET';
       throw new ConnectorError(
-        'transient',
-        'The upstream request could not be completed.',
-        true,
+        readOnly ? 'transient' : 'unknown',
+        readOnly
+          ? 'The upstream request could not be completed.'
+          : 'The write outcome is unknown because the upstream connection failed.',
+        readOnly,
         { cause: error }
       );
     }

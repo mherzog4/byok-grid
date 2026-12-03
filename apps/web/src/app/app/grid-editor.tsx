@@ -17,6 +17,7 @@ import {
   type CellValue,
   type EditableInputValueType,
 } from '@byok-grid/domain';
+import type { RedactedRunEvidence } from '@byok-grid/security';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -39,6 +40,10 @@ export function GridEditor({
   const [searching, setSearching] = useState(false);
   const [runningCell, setRunningCell] = useState<string>();
   const [savingCell, setSavingCell] = useState<string>();
+  const [historyCell, setHistoryCell] = useState<string>();
+  const [runHistories, setRunHistories] = useState<
+    Record<string, RedactedRunEvidence[]>
+  >({});
   const activeWebhookDestinations = webhookDestinations.filter(
     (destination) => destination.status === 'active'
   );
@@ -198,6 +203,34 @@ export function GridEditor({
       setError(cause instanceof Error ? cause.message : 'The request failed.');
     } finally {
       setRunningCell(undefined);
+    }
+  }
+
+  async function loadRunHistory(rowId: string, columnId: string) {
+    const cellKey = `${rowId}:${columnId}`;
+    if (historyCell === cellKey) {
+      setHistoryCell(undefined);
+      return;
+    }
+    setHistoryCell(cellKey);
+    if (runHistories[cellKey]) return;
+    setError(undefined);
+    try {
+      const response = await fetch(
+        `${baseUrl}/rows/${rowId}/columns/${columnId}/runs`,
+        { cache: 'no-store' }
+      );
+      const body = (await response.json()) as {
+        error?: string;
+        runs?: RedactedRunEvidence[];
+      };
+      if (!response.ok || !body.runs) {
+        throw new Error(body.error ?? 'Run history could not be loaded.');
+      }
+      setRunHistories((current) => ({ ...current, [cellKey]: body.runs! }));
+    } catch (cause) {
+      setHistoryCell(undefined);
+      setError(cause instanceof Error ? cause.message : 'The request failed.');
     }
   }
 
@@ -873,6 +906,44 @@ export function GridEditor({
                           >
                             {runningCell === cellKey ? 'Waiting…' : 'Run'}
                           </button>
+                          <button
+                            onClick={() =>
+                              void loadRunHistory(row.id, column.id)
+                            }
+                            type="button"
+                          >
+                            {historyCell === cellKey
+                              ? 'Hide history'
+                              : 'History'}
+                          </button>
+                          {historyCell === cellKey ? (
+                            <div className="connector-run-history">
+                              {(runHistories[cellKey] ?? []).length === 0 ? (
+                                <span>No recorded runs.</span>
+                              ) : (
+                                runHistories[cellKey]!.map((run) => (
+                                  <article key={run.runId}>
+                                    <strong>{runOutcomeLabel(run)}</strong>
+                                    <span>
+                                      {run.connectorId}@{run.connectorVersion} ·
+                                      attempt {run.attempt}
+                                    </span>
+                                    {run.errorCode ? (
+                                      <code>{run.errorCode}</code>
+                                    ) : null}
+                                    {run.limitations.length > 0 ? (
+                                      <span>{run.limitations.join(', ')}</span>
+                                    ) : null}
+                                    <a
+                                      href={`${baseUrl}/rows/${row.id}/columns/${column.id}/runs/${run.runId}/evidence`}
+                                    >
+                                      Download evidence
+                                    </a>
+                                  </article>
+                                ))
+                              )}
+                            </div>
+                          ) : null}
                         </div>
                       );
                     }
@@ -1053,6 +1124,11 @@ function formatColumnType(valueType: CellValue['type']): string {
     case 'text':
       return 'Text';
   }
+}
+
+function runOutcomeLabel(run: RedactedRunEvidence): string {
+  if (run.outcome) return run.outcome.replaceAll('_', ' ');
+  return run.status === 'succeeded' ? 'legacy outcome unavailable' : run.status;
 }
 
 interface BulkRunProgress {

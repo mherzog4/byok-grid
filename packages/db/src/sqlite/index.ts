@@ -22,6 +22,7 @@ export * from './outbox';
 export * from './operational-metrics';
 export * from './row-automations';
 export * from './row-mutations';
+export * from './run-evidence';
 export * from './schema';
 export * from './schema-lifecycle';
 export * from './sources';
@@ -30,6 +31,7 @@ export * from './webhooks';
 export * from './workflow-data';
 export * from './workflow-runs';
 export * from './workflows';
+export * from './worker-heartbeats';
 export * from './workspaces';
 export * from './writebacks';
 

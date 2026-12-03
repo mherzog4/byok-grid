@@ -81,12 +81,14 @@ describe.skipIf(!testDatabaseUrl)('connector action queue', () => {
       });
       const connectorColumn = await createConnectorActionColumn(db, {
         actionId: 'domain_search',
+        allowedHosts: ['api.hunter.io'],
         connectorId: 'hunter',
         credentialId: credential.id,
         inputBindings: {
           domain: { columnId: domainColumn!.id, kind: 'column' },
           limit: { kind: 'literal', value: 7 },
         },
+        manifestSha256: 'a'.repeat(64),
         name: 'Hunter contacts',
         outputValueType: 'json',
         protocolVersion: '1.1',
@@ -113,10 +115,12 @@ describe.skipIf(!testDatabaseUrl)('connector action queue', () => {
 
       expect(run).toMatchObject({
         actionId: 'domain_search',
-        allowedHosts: [],
+        allowedHosts: ['api.hunter.io'],
         connectorId: 'hunter',
         credentialId: credential.id,
         input: { domain: 'acme.example', limit: 7 },
+        manifestSha256: 'a'.repeat(64),
+        protocolVersion: '1.1',
         status: 'queued',
       });
       expect(event?.payload).toMatchObject({

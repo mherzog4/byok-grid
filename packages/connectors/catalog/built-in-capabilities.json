@@ -1,0 +1,375 @@
+[
+  {
+    "actions": [
+      {
+        "cellOutput": { "valueType": "json" },
+        "description": "Call a credential-free HTTPS URL with optional stored auth.",
+        "hostPolicy": { "kind": "runtime" },
+        "id": "request",
+        "inputFields": [],
+        "inputSchema": {
+          "$defs": {
+            "__schema0": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "number" },
+                { "type": "boolean" },
+                { "type": "null" },
+                { "items": { "$ref": "#/$defs/__schema0" }, "type": "array" },
+                {
+                  "additionalProperties": { "$ref": "#/$defs/__schema0" },
+                  "propertyNames": { "type": "string" },
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "body": { "$ref": "#/$defs/__schema0" },
+            "headers": {
+              "additionalProperties": { "type": "string" },
+              "default": {},
+              "propertyNames": { "type": "string" },
+              "type": "object"
+            },
+            "method": {
+              "default": "GET",
+              "enum": ["GET", "POST"],
+              "type": "string"
+            },
+            "url": { "format": "uri", "type": "string" }
+          },
+          "required": ["headers", "method", "url"],
+          "type": "object"
+        },
+        "name": "Request",
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "body": {},
+            "contentType": { "type": ["string", "null"] },
+            "requestId": { "type": ["string", "null"] },
+            "status": { "maximum": 599, "minimum": 100, "type": "integer" }
+          },
+          "required": ["body", "contentType", "requestId", "status"],
+          "type": "object"
+        },
+        "resultSemantics": { "kind": "always_match" }
+      }
+    ],
+    "category": "http",
+    "credentialName": "HTTP credential",
+    "credentialRequired": false,
+    "credentialSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": { "type": { "const": "none", "type": "string" } },
+          "required": ["type"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "token": { "minLength": 1, "type": "string" },
+            "type": { "const": "bearer", "type": "string" }
+          },
+          "required": ["type", "token"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "headerName": { "pattern": "^[A-Za-z0-9-]+$", "type": "string" },
+            "type": { "const": "apiKeyHeader", "type": "string" },
+            "value": { "minLength": 1, "type": "string" }
+          },
+          "required": ["type", "headerName", "value"],
+          "type": "object"
+        }
+      ]
+    },
+    "description": "Call any explicitly configured HTTPS JSON endpoint.",
+    "displayName": "HTTP API",
+    "documentationUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP",
+    "id": "http",
+    "manifestSha256": "fdf88d2ee39b28204254c0812c014e1a9bd8b069d5db619342605cbc9b8819b2",
+    "protocolVersion": "1.1",
+    "version": "1.0.0"
+  },
+  {
+    "actions": [
+      {
+        "cellOutput": { "valueType": "json" },
+        "description": "Find public professional email addresses associated with a company domain.",
+        "hostPolicy": { "hosts": ["api.hunter.io"], "kind": "fixed" },
+        "id": "domain_search",
+        "inputFields": [
+          {
+            "description": "The company domain to search, such as example.com.",
+            "key": "domain",
+            "label": "Domain column",
+            "required": true,
+            "source": "column"
+          }
+        ],
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "domain": { "maxLength": 253, "minLength": 1, "type": "string" },
+            "limit": {
+              "default": 10,
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": ["domain", "limit"],
+          "type": "object"
+        },
+        "name": "Domain Search",
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": {},
+          "properties": {
+            "data": {
+              "additionalProperties": {},
+              "properties": {
+                "accept_all": { "type": ["boolean", "null"] },
+                "disposable": { "type": ["boolean", "null"] },
+                "domain": { "type": "string" },
+                "emails": {
+                  "items": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "confidence": {
+                        "anyOf": [
+                          { "maximum": 100, "minimum": 0, "type": "number" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "department": { "type": ["string", "null"] },
+                      "first_name": { "type": ["string", "null"] },
+                      "last_name": { "type": ["string", "null"] },
+                      "position": { "type": ["string", "null"] },
+                      "seniority": { "type": ["string", "null"] },
+                      "type": { "type": ["string", "null"] },
+                      "value": {
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                        "type": "string"
+                      },
+                      "verification": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {},
+                            "properties": {
+                              "status": { "type": ["string", "null"] }
+                            },
+                            "type": "object"
+                          },
+                          { "type": "null" }
+                        ]
+                      }
+                    },
+                    "required": ["value"],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "organization": { "type": ["string", "null"] },
+                "pattern": { "type": ["string", "null"] },
+                "webmail": { "type": ["boolean", "null"] }
+              },
+              "required": ["domain", "emails"],
+              "type": "object"
+            },
+            "meta": {
+              "additionalProperties": {},
+              "properties": {
+                "limit": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "offset": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "results": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": ["limit", "offset", "results"],
+              "type": "object"
+            }
+          },
+          "required": ["data", "meta"],
+          "type": "object"
+        },
+        "resultSemantics": {
+          "itemsPath": ["data", "emails"],
+          "kind": "collection",
+          "totalCountPath": ["meta", "results"]
+        }
+      }
+    ],
+    "category": "email",
+    "credentialName": "Hunter API key",
+    "credentialRequired": true,
+    "credentialSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": { "maxLength": 512, "minLength": 1, "type": "string" }
+      },
+      "required": ["apiKey"],
+      "type": "object"
+    },
+    "description": "Discover public professional email addresses using your own Hunter account.",
+    "displayName": "Hunter",
+    "documentationUrl": "https://hunter.io/api-documentation/v2",
+    "id": "hunter",
+    "manifestSha256": "624440040f12abc767e8268a4a13e6812c381d1bf29ef0a8cb828e53fcbcb687",
+    "protocolVersion": "1.1",
+    "version": "1.0.0"
+  },
+  {
+    "actions": [
+      {
+        "cellOutput": { "path": ["text"], "valueType": "text" },
+        "description": "Generate one text enrichment with the OpenAI Responses API and your own API key.",
+        "hostPolicy": { "hosts": ["api.openai.com"], "kind": "fixed" },
+        "id": "generate_text",
+        "inputFields": [
+          {
+            "description": "A text cell containing the row-specific prompt. Use a formula column to combine multiple fields.",
+            "key": "prompt",
+            "label": "Prompt column",
+            "required": true,
+            "source": "column"
+          },
+          {
+            "defaultValue": "gpt-5.6-luna",
+            "description": "An OpenAI model available to your project. The default favors efficient, high-volume enrichment.",
+            "key": "model",
+            "label": "Model",
+            "required": true,
+            "source": "literal",
+            "valueType": "text"
+          },
+          {
+            "description": "Optional instructions applied consistently to every row in this column.",
+            "key": "instructions",
+            "label": "Instructions",
+            "multiline": true,
+            "required": false,
+            "source": "literal",
+            "valueType": "text"
+          },
+          {
+            "defaultValue": 1024,
+            "description": "Maximum generated tokens, including visible output and reasoning tokens.",
+            "key": "max_output_tokens",
+            "label": "Maximum output tokens",
+            "required": true,
+            "source": "literal",
+            "valueType": "number"
+          }
+        ],
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "instructions": {
+              "maxLength": 10000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "max_output_tokens": {
+              "default": 1024,
+              "maximum": 32768,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "model": {
+              "default": "gpt-5.6-luna",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            "prompt": { "maxLength": 100000, "minLength": 1, "type": "string" }
+          },
+          "required": ["max_output_tokens", "model", "prompt"],
+          "type": "object"
+        },
+        "name": "Generate Text",
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "model": { "type": "string" },
+            "responseId": { "type": "string" },
+            "text": { "type": "string" },
+            "usage": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "inputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["inputTokens", "outputTokens", "totalTokens"],
+                  "type": "object"
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["model", "responseId", "text", "usage"],
+          "type": "object"
+        },
+        "resultSemantics": { "kind": "always_match" }
+      }
+    ],
+    "category": "ai",
+    "credentialName": "OpenAI API key",
+    "credentialRequired": true,
+    "credentialSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": { "maxLength": 512, "minLength": 1, "type": "string" }
+      },
+      "required": ["apiKey"],
+      "type": "object"
+    },
+    "description": "Generate row-level AI enrichments through the Responses API using your own OpenAI project key.",
+    "displayName": "OpenAI",
+    "documentationUrl": "https://developers.openai.com/api/docs/guides/text",
+    "id": "openai",
+    "manifestSha256": "c7380fa7bb27731e8f7c193d8f1ae2dcdc40faa33673ab82e9ef6916ca4311fb",
+    "protocolVersion": "1.1",
+    "version": "1.0.0"
+  }
+]

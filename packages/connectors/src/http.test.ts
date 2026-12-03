@@ -130,6 +130,26 @@ describe('HTTP connector', () => {
     expect(cancelled).toHaveBeenCalledOnce();
   });
 
+  it('does not retry an unknown write outcome after a connection failure', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      throw new Error('connection lost');
+    });
+
+    await expect(
+      executeAction({
+        action: httpConnector.actions.request,
+        context: context(fetch),
+        credential: { type: 'none' },
+        credentialSchema: httpConnector.credentialSchema,
+        input: {
+          body: { company: 'example' },
+          method: 'POST',
+          url: 'https://api.example.com/company',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+  });
+
   it('treats other provider 4xx responses as non-retryable input failures', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () =>
       Promise.resolve(new Response('bad request', { status: 400 }))

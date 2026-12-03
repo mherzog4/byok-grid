@@ -1,4 +1,5 @@
 import {
+  classifyConnectorResult,
   ConnectorError,
   executeAction,
   executeBuiltInAction,
@@ -6,6 +7,7 @@ import {
   getBuiltInConnectorManifest,
   getConnectorManifest,
   httpConnector,
+  projectConnectorCapability,
   type ConnectorCellValue,
 } from '@byok-grid/connectors';
 import {
@@ -94,6 +96,9 @@ async function executeCellRun(
               cellValue: extractConnectorCellValue(output, {
                 valueType: 'json',
               }),
+              outcome: output.matchedProviderId
+                ? ('match' as const)
+                : ('no_match' as const),
               output,
             })
           )
@@ -105,7 +110,8 @@ async function executeCellRun(
       input.workspaceId,
       result.output,
       result.cellValue,
-      execution.run.connectorId
+      execution.run.connectorId,
+      result.outcome
     );
     if (!stored) return terminalResultAfterLostTransition(parsedInput);
     return { runId: execution.run.id, status: 'succeeded' };
@@ -117,7 +123,8 @@ async function executeCellRun(
         execution.run.cellId,
         input.workspaceId,
         failure.code,
-        failure.message
+        failure.message,
+        failure.outcome
       );
       if (!scheduled) return terminalResultAfterLostTransition(parsedInput);
       throw new Error(failure.message, { cause: error });
@@ -127,7 +134,8 @@ async function executeCellRun(
       execution.run.cellId,
       input.workspaceId,
       failure.code,
-      failure.message
+      failure.message,
+      failure.outcome
     );
     if (!stored) return terminalResultAfterLostTransition(parsedInput);
     if (!failure.retryable) {
@@ -142,7 +150,12 @@ async function markRetryScheduled(
   cellId: string,
   workspaceId: string,
   errorCode: string,
-  errorMessage: string
+  errorMessage: string,
+  resultOutcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown'
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -151,7 +164,14 @@ async function markRetryScheduled(
       .set({
         errorCode,
         errorMessage,
+        evidence: {
+          limitations: ['provider_usage_unavailable'],
+          usage: null,
+          version: 1,
+        },
         finishedAt: null,
+        observedAt: now,
+        resultOutcome,
         status: 'queued',
         updatedAt: now,
       })
@@ -189,18 +209,23 @@ async function terminalResultAfterLostTransition(
 async function executeStoredConnector(
   execution: Awaited<ReturnType<typeof loadExecution>>,
   workspaceId: string
-): Promise<{ cellValue: ConnectorCellValue; output: unknown }> {
+): Promise<{
+  cellValue: ConnectorCellValue;
+  outcome: 'match' | 'no_match' | 'partial';
+  output: unknown;
+}> {
   await requireConnectorExecutionAllowed(db, workspaceId, {
     artifactSha256: execution.run.artifactSha256,
     connectorId: execution.run.connectorId,
     connectorVersion: execution.run.connectorVersion,
     publisherKeyIds: execution.run.publisherKeyIds,
   });
-  const credential = execution.credential
-    ? resolveCredential(execution, workspaceId)
-    : execution.run.connectorId === 'http'
-      ? { type: 'none' }
-      : null;
+  let credential = null;
+  if (execution.credential) {
+    credential = resolveCredential(execution, workspaceId);
+  } else if (execution.run.connectorId === 'http') {
+    credential = { type: 'none' as const };
+  }
   if (execution.credential) {
     await db
       .update(credentials)
@@ -226,10 +251,11 @@ async function executeStoredConnector(
       false
     );
   }
-  const allowedHosts =
-    action.hostPolicy.kind === 'fixed'
-      ? action.hostPolicy.hosts
-      : execution.run.allowedHosts;
+  assertRunManifestIdentity(manifest, execution.run.manifestSha256);
+  const allowedHosts = resolveRunAllowedHosts(
+    action.hostPolicy,
+    execution.run.allowedHosts
+  );
   const output = await executeRegisteredAction({
     actionId: execution.run.actionId,
     allowedHosts,
@@ -243,14 +269,53 @@ async function executeStoredConnector(
   });
   return {
     cellValue: extractConnectorCellValue(output, action.cellOutput),
+    outcome: classifyConnectorResult(output, action.resultSemantics),
     output,
   };
+}
+
+function assertRunManifestIdentity(
+  manifest: NonNullable<ReturnType<typeof getConnectorManifest>>,
+  storedSha256: string | null
+): void {
+  if (
+    storedSha256 &&
+    projectConnectorCapability(manifest).manifestSha256 !== storedSha256
+  ) {
+    throw new ConnectorError(
+      'policy',
+      'The connector manifest no longer matches the queued run.',
+      false
+    );
+  }
+}
+
+function resolveRunAllowedHosts(
+  hostPolicy: NonNullable<
+    ReturnType<typeof getConnectorManifest>
+  >['actions'][number]['hostPolicy'],
+  storedHosts: readonly string[]
+): readonly string[] {
+  if (hostPolicy.kind === 'runtime') return storedHosts;
+  if (storedHosts.length === 0) return hostPolicy.hosts;
+  const expected = [...hostPolicy.hosts]
+    .map((host) => host.toLowerCase())
+    .sort();
+  const stored = [...storedHosts].map((host) => host.toLowerCase()).sort();
+  if (expected.join('\n') !== stored.join('\n')) {
+    throw new ConnectorError(
+      'policy',
+      'The connector fixed-host policy no longer matches the queued run.',
+      false
+    );
+  }
+  return stored;
 }
 
 async function executeStoredWaterfall(
   execution: Awaited<ReturnType<typeof loadExecution>>,
   workspaceId: string
-): Promise<unknown> {
+): Promise<Awaited<ReturnType<typeof executeWaterfallPlan>>> {
   const plan = httpWaterfallRunPlanSchema.parse(execution.run.input);
   return executeWaterfallPlan({
     plan,
@@ -582,7 +647,8 @@ async function markSucceeded(
   workspaceId: string,
   output: unknown,
   cellValue: ConnectorCellValue,
-  connectorId: string
+  connectorId: string,
+  resultOutcome: 'match' | 'no_match' | 'partial'
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -610,9 +676,28 @@ async function markSucceeded(
       .limit(1)
       .for('update');
     if (!lockedRow) throw new Error('The completed row does not exist.');
+    const providerUnits = providerUnitsForRun(connectorId, output);
+    const providerUnitCount = providerUnits
+      ? readProviderUnitCount(providerUnits)
+      : null;
     const [completed] = await tx
       .update(cellRuns)
-      .set({ finishedAt: now, output, status: 'succeeded', updatedAt: now })
+      .set({
+        errorCode: null,
+        errorMessage: null,
+        evidence: {
+          limitations:
+            providerUnitCount === null ? ['provider_usage_unavailable'] : [],
+          usage: { providerUnits: providerUnitCount },
+          version: 1,
+        },
+        finishedAt: now,
+        observedAt: now,
+        output,
+        resultOutcome,
+        status: 'succeeded',
+        updatedAt: now,
+      })
       .where(
         and(
           eq(cellRuns.id, runId),
@@ -650,7 +735,6 @@ async function markSucceeded(
       payload: { cellId, runId },
       workspaceId,
     });
-    const providerUnits = providerUnitsForRun(connectorId, output);
     if (providerUnits) {
       await tx
         .insert(usageLedger)
@@ -661,12 +745,29 @@ async function markSucceeded(
   });
 }
 
+function readProviderUnitCount(providerUnits: string): number | null {
+  const parsed: unknown = JSON.parse(providerUnits);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return null;
+  const totalTokens = (parsed as Record<string, unknown>).totalTokens;
+  return typeof totalTokens === 'number' &&
+    Number.isInteger(totalTokens) &&
+    totalTokens >= 0
+    ? totalTokens
+    : null;
+}
+
 async function markFailed(
   runId: string,
   cellId: string,
   workspaceId: string,
   errorCode: string,
-  errorMessage: string
+  errorMessage: string,
+  resultOutcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown'
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -694,7 +795,14 @@ async function markFailed(
       .set({
         errorCode,
         errorMessage,
+        evidence: {
+          limitations: ['provider_usage_unavailable'],
+          usage: null,
+          version: 1,
+        },
         finishedAt: now,
+        observedAt: now,
+        resultOutcome,
         status: 'failed',
         updatedAt: now,
       })

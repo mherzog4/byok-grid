@@ -1,9 +1,13 @@
 import {
+  canonicalizeConnectorManifest,
+  createConnectorCapability,
   createConnectorManifest,
   executeAction,
+  type ConnectorCapability,
   type ConnectorExecutionContext,
   type ConnectorManifest,
 } from '@byok-grid/connector-sdk';
+import { createHash } from 'node:crypto';
 import { httpConnector } from './http';
 import { hubSpotConnector } from './hubspot';
 import { hunterConnector } from './hunter';
@@ -62,6 +66,30 @@ export const builtInConnectorManifests: readonly ConnectorManifest[] = [
   createConnectorManifest(hunterConnector),
   createConnectorManifest(openAIConnector),
 ];
+
+export function projectConnectorCapability(
+  manifest: ConnectorManifest
+): ConnectorCapability {
+  const manifestSha256 = createHash('sha256')
+    .update(canonicalizeConnectorManifest(manifest))
+    .digest('hex');
+  return createConnectorCapability(manifest, manifestSha256);
+}
+
+export const builtInConnectorCapabilities: readonly ConnectorCapability[] =
+  builtInConnectorManifests
+    .map(projectConnectorCapability)
+    .sort((left, right) =>
+      left.id < right.id ? -1 : left.id > right.id ? 1 : 0
+    );
+
+export function listConnectorCapabilities(
+  sandboxConnectors: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
+): readonly ConnectorCapability[] {
+  return listConnectorManifests(sandboxConnectors).map(
+    projectConnectorCapability
+  );
+}
 
 export function getBuiltInConnectorManifest(
   connectorId: string

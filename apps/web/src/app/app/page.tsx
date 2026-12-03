@@ -1,6 +1,7 @@
 import {
   ensureSqlitePersonalWorkspace,
   getSqliteGridSnapshot,
+  latestSqliteWorkerHeartbeat,
   listSqliteCredentialMetadata,
   listSqliteIngestionEndpoints,
   listSqliteSources,
@@ -12,10 +13,12 @@ import {
   listSqliteWorkspaceTables,
 } from '@byok-grid/db';
 import {
+  listConnectorCapabilities,
   listConnectorManifests,
   loadSandboxConnectorRegistry,
   summarizeInstalledSandboxConnectors,
 } from '@byok-grid/connectors';
+import { projectConnectorReadiness } from '@/lib/connector-readiness';
 import { getLocalOwner } from '@/lib/local-owner';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { SourcePanel } from './source-panel';
@@ -60,6 +63,8 @@ export default async function AppPage({
     revocations,
     sources,
     webhookDestinations,
+    workerHeartbeat,
+    communityWorkerHeartbeat,
     writebackDestinations,
     workflows,
   ] = await Promise.all([
@@ -91,6 +96,8 @@ export default async function AppPage({
       userId: user.id,
       workspaceId: workspace.id,
     }),
+    latestSqliteWorkerHeartbeat(sqliteDb),
+    latestSqliteWorkerHeartbeat(sqliteDb, 'community'),
     listSqliteWritebackDestinations(sqliteDb, {
       tableId: table.id,
       userId: user.id,
@@ -105,6 +112,18 @@ export default async function AppPage({
   const connectors = listConnectorManifests(sandboxConnectors);
   const installedConnectors =
     summarizeInstalledSandboxConnectors(sandboxConnectors);
+  const connectorReadiness = projectConnectorReadiness({
+    capabilities: listConnectorCapabilities(sandboxConnectors),
+    communityConnectors: sandboxConnectors,
+    communityWorkerHeartbeat,
+    credentials,
+    now: new Date(),
+    revocations,
+    sourceColumnCount: grid.columns.filter(
+      (column) => column.kind !== 'function'
+    ).length,
+    workerHeartbeat,
+  });
   const credentialConnectors = [
     ...builtInCredentialConnectors,
     ...sandboxConnectors.flatMap((connector) =>
@@ -160,6 +179,7 @@ export default async function AppPage({
         columns={grid.columns}
         connectors={connectors}
         credentials={credentials}
+        readiness={connectorReadiness}
         tableId={table.id}
         workspaceId={workspace.id}
       />

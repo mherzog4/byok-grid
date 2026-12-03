@@ -167,6 +167,7 @@ describe('SQLite row automation ledger', () => {
     await markSqliteCellRunSucceeded(handle.db, {
       ...runInput,
       connectorId: 'test_firmographics',
+      outcome: 'match',
       output: { employeeCount: 42 },
       value: { type: 'json', value: { employeeCount: 42 } },
     });

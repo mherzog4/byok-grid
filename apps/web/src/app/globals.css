@@ -1221,6 +1221,25 @@ input:focus {
   padding: 6px 8px;
 }
 
+.connector-run-history {
+  display: grid;
+  gap: 6px;
+  grid-column: 1 / -1;
+}
+
+.connector-run-history article {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+}
+
+.connector-run-history a,
+.connector-run-history span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
 .webhook-row-action {
   align-items: center;
   display: flex;

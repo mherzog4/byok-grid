@@ -8,18 +8,21 @@ import type {
   SqliteCredentialMetadata,
   SqliteGridSnapshot,
 } from '@byok-grid/db';
+import type { ConnectorActionReadiness } from '@/lib/connector-readiness';
 import { type FormEvent, useState } from 'react';
 
 export function ConnectorColumnForm({
   columns,
   connectors,
   credentials,
+  readiness,
   tableId,
   workspaceId,
 }: {
   columns: SqliteGridSnapshot['columns'];
   connectors: readonly ConnectorManifest[];
   credentials: SqliteCredentialMetadata[];
+  readiness: ConnectorActionReadiness[];
   tableId: string;
   workspaceId: string;
 }) {
@@ -38,6 +41,13 @@ export function ConnectorColumnForm({
       ({ action, connector }) => `${connector.id}:${action.id}` === selection
     ) ?? actions[0];
   const sourceColumns = columns.filter((column) => column.kind !== 'function');
+  const selectedReadiness = selected
+    ? readiness.find(
+        (item) =>
+          item.connectorId === selected.connector.id &&
+          item.actionId === selected.action.id
+      )
+    : undefined;
   const activeCredentials = selected
     ? credentials.filter(
         (credential) =>
@@ -212,6 +222,16 @@ export function ConnectorColumnForm({
           </span>
         </label>
         <div className="enrichment-submit">
+          {selectedReadiness && !selectedReadiness.ready ? (
+            <p className="field-hint" data-status="warning">
+              Readiness:{' '}
+              {selectedReadiness.reasons.map(readinessLabel).join('; ')}.
+            </p>
+          ) : (
+            <p className="field-hint" data-status="active">
+              Readiness: configured for execution.
+            </p>
+          )}
           {activeCredentials.length === 0 &&
           selected.connector.credentialRequired ? (
             <p className="form-error">
@@ -238,6 +258,12 @@ export function ConnectorColumnForm({
       </form>
     </section>
   );
+}
+
+function readinessLabel(
+  reason: ConnectorActionReadiness['reasons'][number]
+): string {
+  return reason.replaceAll('_', ' ');
 }
 
 function parseLiteralValue(

@@ -8,10 +8,99 @@ import {
   generateWorkspaceKey,
   parseMasterKey,
   parseMasterKeyRing,
+  projectRedactedRunEvidence,
   rewrapWorkspaceKey,
   unwrapWorkspaceKey,
   unwrapWorkspaceKeyFromRing,
 } from './index';
+
+describe('redacted run evidence', () => {
+  it('projects only allowlisted identity and bounded evidence fields', () => {
+    const evidence = projectRedactedRunEvidence({
+      actionId: 'domain_search',
+      allowedHosts: ['internal.example.test'],
+      artifactSha256: 'a'.repeat(64),
+      attempt: 2,
+      connectorId: 'community_enricher',
+      connectorVersion: '1.2.3',
+      credentialId: 'api-key-secret',
+      errorCode: 'upstream',
+      errorMessage:
+        'Community error for person@example.test with Bearer secret-token',
+      evidence: {
+        limitations: [
+          'provider_usage_unavailable',
+          'person@example.test Bearer secret-token',
+        ],
+        usage: { providerUnits: null },
+        version: 1,
+      },
+      finishedAt: new Date('2026-01-02T03:04:05.000Z'),
+      id: 'run-1',
+      input: { email: 'person@example.test', token: 'api-key-secret' },
+      inputFingerprint: 'low-entropy-input-hash',
+      manifestSha256: 'b'.repeat(64),
+      observedAt: new Date('2026-01-02T03:04:05.000Z'),
+      output: { authorization: 'Bearer secret-token' },
+      protocolVersion: '1.1',
+      publisherKeyIds: ['publisher-a'],
+      registrySha256: 'c'.repeat(64),
+      resultOutcome: 'terminal_failure',
+      runtimeUrl: 'http://127.0.0.1:4318/private',
+      startedAt: new Date('2026-01-02T03:04:00.000Z'),
+      status: 'failed',
+    });
+    const serialized = JSON.stringify(evidence);
+
+    expect(evidence).toMatchObject({
+      actionId: 'domain_search',
+      connectorId: 'community_enricher',
+      limitations: ['provider_usage_unavailable'],
+      outcome: 'terminal_failure',
+      status: 'failed',
+      version: 1,
+    });
+    for (const sentinel of [
+      'api-key-secret',
+      'person@example.test',
+      '127.0.0.1',
+      'authorization',
+      'Bearer',
+      'Community error',
+      'low-entropy-input-hash',
+      'internal.example.test',
+    ]) {
+      expect(serialized).not.toContain(sentinel);
+    }
+  });
+
+  it('labels historical rows without recorded identity as legacy unpinned', () => {
+    expect(
+      projectRedactedRunEvidence({
+        actionId: 'request',
+        artifactSha256: null,
+        attempt: 1,
+        connectorId: 'http',
+        connectorVersion: '1.0.0',
+        errorCode: null,
+        evidence: null,
+        finishedAt: null,
+        id: 'old-run',
+        manifestSha256: null,
+        observedAt: null,
+        protocolVersion: null,
+        publisherKeyIds: [],
+        registrySha256: null,
+        resultOutcome: null,
+        startedAt: null,
+        status: 'succeeded',
+      })
+    ).toMatchObject({
+      identity: { pinning: 'legacy_unpinned' },
+      limitations: ['legacy_unpinned'],
+    });
+  });
+});
 
 describe('workspace envelope encryption', () => {
   it('round-trips a credential only with its authenticated identifiers', () => {

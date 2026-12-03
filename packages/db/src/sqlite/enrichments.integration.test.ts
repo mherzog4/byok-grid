@@ -23,6 +23,7 @@ import {
 } from './enrichments';
 import { createSqliteGridRow, writeSqliteGridCell } from './grid';
 import { migrateSqliteDatabase } from './migrate';
+import { listSqliteCellRunHistory } from './run-evidence';
 import { cellRuns, cells, outboxEvents, rows } from './schema';
 import { createSqliteWorkspaceTable } from './tables';
 
@@ -142,6 +143,7 @@ describe('SQLite connector enrichment ledger', () => {
     await markSqliteCellRunSucceeded(handle.db, {
       ...run,
       connectorId: 'hunter',
+      outcome: 'no_match',
       output: { data: { domain: 'example.com', emails: [] } },
       value: {
         type: 'json',
@@ -185,6 +187,22 @@ describe('SQLite connector enrichment ledger', () => {
     expect(explicitRerun[0]?.runId).not.toBe(run.runId);
 
     await setSqliteCellRunFailureForTest(explicitRerun[0]!);
+    const history = await listSqliteCellRunHistory(handle.db, {
+      columnId: column.id,
+      rowId: row.id,
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    expect(history.map(({ outcome }) => outcome)).toEqual([
+      'terminal_failure',
+      'no_match',
+    ]);
+    expect(JSON.stringify(history)).not.toContain('example.com');
+    expect(history[0]).toMatchObject({
+      errorCode: 'test_failure',
+      identity: { pinning: 'legacy_unpinned' },
+    });
     await createSqliteWorkspaceConnectorRevocation(handle.db, {
       reason: 'Provider connector disabled during incident response.',
       target: { connectorId: 'hunter', kind: 'connector' },
@@ -334,6 +352,7 @@ describe('SQLite connector enrichment ledger', () => {
       ...run,
       errorCode: 'test_failure',
       errorMessage: 'Reset target state for the revocation assertion.',
+      outcome: 'terminal_failure',
       retrying: false,
     });
   }

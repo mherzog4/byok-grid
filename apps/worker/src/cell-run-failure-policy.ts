@@ -5,6 +5,11 @@ import { z } from 'zod';
 export interface CellRunFailure {
   code: string;
   message: string;
+  outcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown';
   retryable: boolean;
 }
 
@@ -13,6 +18,7 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
     return {
       code: 'connector_revoked',
       message: error.message,
+      outcome: 'terminal_failure',
       retryable: false,
     };
   }
@@ -20,6 +26,14 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
     return {
       code: error.code,
       message: error.message,
+      outcome:
+        error.code === 'unknown'
+          ? 'unknown'
+          : error.code === 'upstream' && error.retryable
+            ? 'provider_unavailable'
+            : error.retryable
+              ? 'retryable_failure'
+              : 'terminal_failure',
       retryable: error.retryable,
     };
   }
@@ -27,12 +41,14 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
     return {
       code: 'invalid_input',
       message: 'The connector input or credential is invalid.',
+      outcome: 'terminal_failure',
       retryable: false,
     };
   }
   return {
     code: 'internal',
     message: 'The connector run failed unexpectedly.',
-    retryable: true,
+    outcome: 'unknown',
+    retryable: false,
   };
 }

@@ -1,4 +1,5 @@
 import {
+  classifyConnectorResult,
   ConnectorError,
   executeAction,
   executeBuiltInAction,
@@ -10,6 +11,7 @@ import {
   guardedEgressFetch,
   httpConnector,
   loadSandboxConnectorRegistry,
+  projectConnectorCapability,
 } from '@byok-grid/connectors';
 import {
   cellRuns,
@@ -62,11 +64,17 @@ export async function executeSqliteCellRun(
         publisherKeyIds: execution.run.publisherKeyIds,
       }
     );
+    let outcome: 'match' | 'no_match' | 'partial';
     let output: unknown;
     let value: Parameters<typeof markSqliteCellRunSucceeded>[1]['value'];
     if (execution.run.connectorId === 'http_waterfall') {
-      output = await executeStoredWaterfall(execution, input.workspaceId);
-      value = extractConnectorCellValue(output, { valueType: 'json' });
+      const waterfallOutput = await executeStoredWaterfall(
+        execution,
+        input.workspaceId
+      );
+      output = waterfallOutput;
+      outcome = waterfallOutput.matchedProviderId ? 'match' : 'no_match';
+      value = extractConnectorCellValue(waterfallOutput, { valueType: 'json' });
     } else {
       const sandboxConnectors = loadSandboxConnectorRegistry();
       const manifest = getConnectorManifest(
@@ -84,6 +92,7 @@ export async function executeSqliteCellRun(
           false
         );
       }
+      assertRunManifestIdentity(manifest, execution.run.manifestSha256);
       const builtIn = getBuiltInConnectorManifest(execution.run.connectorId);
       const credential = resolveCredential(execution, input.workspaceId);
       const controller = new AbortController();
@@ -96,9 +105,9 @@ export async function executeSqliteCellRun(
             context: {
               abortSignal: controller.signal,
               allowedHosts: new Set(
-                (action.hostPolicy.kind === 'fixed'
-                  ? action.hostPolicy.hosts
-                  : execution.run.allowedHosts
+                resolveRunAllowedHosts(
+                  action.hostPolicy,
+                  execution.run.allowedHosts
                 ).map((host) => host.toLowerCase())
               ),
               fetch: guardedEgressFetch,
@@ -120,11 +129,13 @@ export async function executeSqliteCellRun(
       } finally {
         clearTimeout(timeout);
       }
+      outcome = classifyConnectorResult(output, action.resultSemantics);
       value = extractConnectorCellValue(output, action.cellOutput);
     }
     await markSqliteCellRunSucceeded(workflowDb, {
       ...input,
       connectorId: execution.run.connectorId,
+      outcome,
       output,
       value,
     });
@@ -142,21 +153,13 @@ export async function executeSqliteCellRun(
     return { runId: input.runId, status: 'succeeded' };
   } catch (error) {
     const failure = classifyFailure(error);
-    if (!failure) {
-      await setSqliteCellRunFailure(workflowDb, {
-        ...input,
-        errorCode: 'internal',
-        errorMessage: 'The connector run failed unexpectedly.',
-        retrying: false,
-      });
-      throw error;
-    }
     const retrying =
       failure.retryable && retryCount < MAXIMUM_SQLITE_CELL_RUN_RETRIES;
     await setSqliteCellRunFailure(workflowDb, {
       ...input,
       errorCode: failure.code,
       errorMessage: failure.message,
+      outcome: failure.outcome,
       retrying,
     });
     if (!retrying) throw new NonRetryableError(failure.message);
@@ -220,10 +223,48 @@ async function executeCommunityConnector(input: {
   );
 }
 
+function assertRunManifestIdentity(
+  manifest: NonNullable<ReturnType<typeof getConnectorManifest>>,
+  storedSha256: string | null
+): void {
+  if (
+    storedSha256 &&
+    projectConnectorCapability(manifest).manifestSha256 !== storedSha256
+  ) {
+    throw new ConnectorError(
+      'policy',
+      'The connector manifest no longer matches the queued run.',
+      false
+    );
+  }
+}
+
+function resolveRunAllowedHosts(
+  hostPolicy: NonNullable<
+    ReturnType<typeof getConnectorManifest>
+  >['actions'][number]['hostPolicy'],
+  storedHosts: readonly string[]
+): readonly string[] {
+  if (hostPolicy.kind === 'runtime') return storedHosts;
+  if (storedHosts.length === 0) return hostPolicy.hosts;
+  const expected = [...hostPolicy.hosts]
+    .map((host) => host.toLowerCase())
+    .sort();
+  const stored = [...storedHosts].map((host) => host.toLowerCase()).sort();
+  if (expected.join('\n') !== stored.join('\n')) {
+    throw new ConnectorError(
+      'policy',
+      'The connector fixed-host policy no longer matches the queued run.',
+      false
+    );
+  }
+  return stored;
+}
+
 async function executeStoredWaterfall(
   execution: Awaited<ReturnType<typeof loadExecution>>,
   workspaceId: string
-): Promise<unknown> {
+): Promise<Awaited<ReturnType<typeof executeWaterfallPlan>>> {
   const plan = httpWaterfallRunPlanSchema.parse(execution.run.input);
   return executeWaterfallPlan({
     plan,
@@ -436,12 +477,18 @@ function resolveCredential(
 function classifyFailure(error: unknown): {
   code: string;
   message: string;
+  outcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown';
   retryable: boolean;
-} | null {
+} {
   if (error instanceof SqliteConnectorRevokedError) {
     return {
       code: 'connector_revoked',
       message: error.message,
+      outcome: 'terminal_failure',
       retryable: false,
     };
   }
@@ -449,6 +496,14 @@ function classifyFailure(error: unknown): {
     return {
       code: error.code,
       message: error.message,
+      outcome:
+        error.code === 'unknown'
+          ? 'unknown'
+          : error.code === 'upstream' && error.retryable
+            ? 'provider_unavailable'
+            : error.retryable
+              ? 'retryable_failure'
+              : 'terminal_failure',
       retryable: error.retryable,
     };
   }
@@ -456,8 +511,14 @@ function classifyFailure(error: unknown): {
     return {
       code: 'invalid_input',
       message: 'The connector input or credential is invalid.',
+      outcome: 'terminal_failure',
       retryable: false,
     };
   }
-  return null;
+  return {
+    code: 'internal',
+    message: 'The connector run failed unexpectedly.',
+    outcome: 'unknown',
+    retryable: false,
+  };
 }

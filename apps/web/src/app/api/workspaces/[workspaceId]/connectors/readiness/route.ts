@@ -1,0 +1,83 @@
+import {
+  listConnectorCapabilities,
+  loadSandboxConnectorRegistry,
+} from '@byok-grid/connectors';
+import {
+  getSqliteGridSnapshot,
+  latestSqliteWorkerHeartbeat,
+  listSqliteCredentialMetadata,
+  listSqliteWorkspaceConnectorRevocations,
+  SqliteConnectorRevocationAccessError,
+  SqliteCredentialAccessError,
+  SqliteGridAccessError,
+} from '@byok-grid/db';
+import { projectConnectorReadiness } from '@/lib/connector-readiness';
+import { getApiUser } from '@/lib/grid-api';
+import { unexpectedApiErrorResponse } from '@/lib/request-correlation';
+import { sqliteDb } from '@/lib/sqlite-database';
+
+interface RouteContext {
+  params: Promise<{ workspaceId: string }>;
+}
+
+export async function GET(request: Request, context: RouteContext) {
+  const user = await getApiUser(request);
+  if (!user) return Response.json({ error: 'Unauthorized.' }, { status: 401 });
+  const tableId = new URL(request.url).searchParams.get('tableId');
+  if (!tableId) {
+    return Response.json({ error: 'tableId is required.' }, { status: 400 });
+  }
+
+  try {
+    const { workspaceId } = await context.params;
+    const communityConnectors = loadSandboxConnectorRegistry();
+    const [
+      credentials,
+      grid,
+      revocations,
+      workerHeartbeat,
+      communityWorkerHeartbeat,
+    ] = await Promise.all([
+      listSqliteCredentialMetadata(sqliteDb, {
+        userId: user.id,
+        workspaceId,
+      }),
+      getSqliteGridSnapshot(sqliteDb, {
+        tableId,
+        userId: user.id,
+        workspaceId,
+      }),
+      listSqliteWorkspaceConnectorRevocations(sqliteDb, {
+        userId: user.id,
+        workspaceId,
+      }),
+      latestSqliteWorkerHeartbeat(sqliteDb),
+      latestSqliteWorkerHeartbeat(sqliteDb, 'community'),
+    ]);
+    const readiness = projectConnectorReadiness({
+      capabilities: listConnectorCapabilities(communityConnectors),
+      communityConnectors,
+      communityWorkerHeartbeat,
+      credentials,
+      now: new Date(),
+      revocations,
+      sourceColumnCount: grid.columns.filter(
+        (column) => column.kind !== 'function'
+      ).length,
+      workerHeartbeat,
+    });
+    return Response.json(
+      { readiness },
+      { headers: { 'cache-control': 'private, no-store' } }
+    );
+  } catch (error) {
+    if (
+      error instanceof SqliteConnectorRevocationAccessError ||
+      error instanceof SqliteCredentialAccessError ||
+      error instanceof SqliteGridAccessError
+    ) {
+      return Response.json({ error: 'Not found.' }, { status: 404 });
+    }
+    return unexpectedApiErrorResponse('grid', error, request);
+  }
+}

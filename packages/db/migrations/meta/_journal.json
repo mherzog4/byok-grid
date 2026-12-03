@@ -267,6 +267,20 @@
       "when": 1785720875792,
       "tag": "0037_needy_marrow",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796271334108,
+      "tag": "0038_funny_mongoose",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796271459840,
+      "tag": "0039_eminent_fat_cobra",
+      "breakpoints": true
     }
   ]
 }

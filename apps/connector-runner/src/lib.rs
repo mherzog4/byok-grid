@@ -491,6 +491,7 @@ fn validate_result(output: &[u8]) -> Result<()> {
                             "rate_limited",
                             "response_too_large",
                             "transient",
+                            "unknown",
                             "upstream",
                         ]
                         .contains(&code)

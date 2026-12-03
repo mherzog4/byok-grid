@@ -111,7 +111,7 @@ async function executeWritebackDelivery(
       responseStatus: failure.responseStatus,
       retrying,
     });
-    if (!failure.retryable) throw new NonRetryableError(failure.message);
+    if (!retrying) throw new NonRetryableError(failure.message);
     throw new Error(failure.message, { cause: error });
   }
 }
@@ -237,6 +237,6 @@ function classifyFailure(error: unknown): {
     code: 'internal',
     message: 'The writeback delivery failed unexpectedly.',
     responseStatus: null,
-    retryable: true,
+    retryable: false,
   };
 }

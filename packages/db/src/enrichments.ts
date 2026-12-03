@@ -3,11 +3,13 @@ import {
   httpEnrichmentColumnConfigurationSchema,
   httpWaterfallColumnConfigurationSchema,
   type CellRunInput,
+  type CellValue,
   type ConnectorRunMode,
   type ConnectorActionInputBinding,
 } from '@byok-grid/domain';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+import { deserializeCellValue } from './cell-values';
 import type { Database } from './client';
 import { requireConnectorExecutionAllowed } from './connector-revocations';
 import {
@@ -44,11 +46,13 @@ export async function createConnectorActionColumn(
   db: Database,
   input: EnrichmentScope & {
     actionId: string;
+    allowedHosts?: readonly string[];
     artifactSha256?: string | null;
     connectorId: string;
     connectorVersion?: string;
     credentialId: string | null;
     inputBindings: Readonly<Record<string, ConnectorActionInputBinding>>;
+    manifestSha256?: string | null;
     name: string;
     outputValueType: 'boolean' | 'json' | 'number' | 'text';
     publisherKeyIds?: readonly string[];
@@ -59,12 +63,14 @@ export async function createConnectorActionColumn(
 ) {
   const configuration = connectorActionColumnConfigurationSchema.parse({
     actionId: input.actionId,
+    allowedHosts: input.allowedHosts,
     artifactSha256: input.artifactSha256,
     connectorId: input.connectorId,
     connectorVersion: input.connectorVersion ?? '1.0.0',
     credentialId: input.credentialId,
     inputBindings: input.inputBindings,
     kind: 'connector_action',
+    manifestSha256: input.manifestSha256,
     outputValueType: input.outputValueType,
     protocolVersion: input.protocolVersion,
     publisherKeyIds: input.publisherKeyIds,
@@ -318,6 +324,7 @@ export async function createHttpEnrichmentColumn(
     baseUrl: string;
     credentialId: string | null;
     inputColumnId: string;
+    manifestSha256?: string | null;
     name: string;
     queryParameter: string;
     runMode?: ConnectorRunMode;
@@ -329,6 +336,8 @@ export async function createHttpEnrichmentColumn(
     connectorId: 'http',
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
+    manifestSha256: input.manifestSha256,
+    protocolVersion: '1.1',
     queryParameter: input.queryParameter,
     runMode: input.runMode,
   });
@@ -623,12 +632,14 @@ async function queueEnrichmentCellRunForConfiguration(
   await tx.insert(cellRuns).values({
     actionId: configuration.data.actionId,
     allowedHosts: [requestUrl.hostname.toLowerCase()],
+    protocolVersion: '1.1',
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
     credentialId: configuration.data.credentialId,
     id: runId,
     input: requestInput,
     inputFingerprint,
+    manifestSha256: configuration.data.manifestSha256,
     workspaceId: input.workspaceId,
   });
   await tx.insert(outboxEvents).values({
@@ -736,7 +747,7 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
-    allowedHosts: [],
+    allowedHosts: configuration.allowedHosts,
     artifactSha256: configuration.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
@@ -745,6 +756,8 @@ async function queueConnectorActionRun(
     id: runId,
     input: actionInput,
     inputFingerprint,
+    manifestSha256: configuration.manifestSha256,
+    protocolVersion: configuration.protocolVersion,
     publisherKeyIds: configuration.publisherKeyIds,
     registrySha256: configuration.registrySha256,
     workspaceId: input.workspaceId,
@@ -843,6 +856,7 @@ async function queueHttpWaterfallRun(
   };
   await tx.insert(cellRuns).values({
     actionId: 'execute',
+    protocolVersion: '1.1',
     allowedHosts: [
       ...new Set(
         providers.map((provider) =>
@@ -955,19 +969,12 @@ function serializeSourceValue(cell: typeof cells.$inferSelect): string {
   }
 }
 
-function readSourceCellValue(cell: typeof cells.$inferSelect): unknown {
-  switch (cell.valueType) {
-    case 'text':
-      return cell.valueText ?? '';
-    case 'number':
-      return Number(cell.valueNumber);
-    case 'boolean':
-      return cell.valueBoolean;
-    case 'timestamp':
-      return cell.valueTimestamp?.toISOString() ?? null;
-    case 'json':
-      return cell.valueJson;
-    case 'empty':
-      throw new EnrichmentValidationError('The source cell is empty.');
+function readSourceCellValue(
+  cell: typeof cells.$inferSelect
+): CellValue['value'] {
+  const value = deserializeCellValue(cell);
+  if (value.type === 'empty') {
+    throw new EnrichmentValidationError('The source cell is empty.');
   }
+  return value.value;
 }

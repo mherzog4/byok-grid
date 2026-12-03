@@ -3,6 +3,7 @@ import {
   getConnectorManifest,
   getSandboxConnector,
   loadSandboxConnectorRegistry,
+  projectConnectorCapability,
   type ConnectorInputField,
 } from '@byok-grid/connectors';
 import { createSqliteConnectorActionColumn } from '@byok-grid/db';
@@ -98,8 +99,11 @@ export async function POST(request: Request, context: RouteContext) {
     return Response.json(
       await createSqliteConnectorActionColumn(sqliteDb, {
         ...parsed.data,
+        allowedHosts:
+          action.hostPolicy.kind === 'fixed' ? action.hostPolicy.hosts : [],
         artifactSha256: sandboxConnector?.artifact.sha256 ?? null,
         connectorVersion: manifest.version,
+        manifestSha256: projectConnectorCapability(manifest).manifestSha256,
         outputValueType: action.cellOutput.valueType,
         protocolVersion: manifest.protocolVersion,
         publisherKeyIds: sandboxConnector?.publisherKeyIds ?? [],

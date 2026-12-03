@@ -118,6 +118,7 @@ const generateTextAction: ConnectorAction<
   inputSchema: openAITextInputSchema,
   name: 'Generate Text',
   outputSchema: openAITextOutputSchema,
+  resultSemantics: { kind: 'always_match' },
   async execute({ context, credential, input }) {
     let response: Response;
     try {

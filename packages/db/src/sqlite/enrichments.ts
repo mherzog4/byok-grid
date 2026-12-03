@@ -19,7 +19,10 @@ import {
   type SqliteTransaction,
   withSqliteWriteTransaction,
 } from './client';
-import { serializeSqliteCellValue } from './cell-values';
+import {
+  deserializeSqliteCellValue,
+  serializeSqliteCellValue,
+} from './cell-values';
 import { requireSqliteConnectorExecutionAllowed } from './connector-revocations';
 import { recomputeDependentSqliteFormulasForRow } from './formulas';
 import { recordSqliteRowMutationAndMaybeQueueSettlement } from './row-mutations';
@@ -58,11 +61,13 @@ export async function createSqliteConnectorActionColumn(
   db: SqliteDatabase,
   input: EnrichmentScope & {
     actionId: string;
+    allowedHosts?: readonly string[];
     artifactSha256?: string | null;
     connectorId: string;
     connectorVersion?: string;
     credentialId: string | null;
     inputBindings: Readonly<Record<string, ConnectorActionInputBinding>>;
+    manifestSha256?: string | null;
     name: string;
     outputValueType: 'boolean' | 'json' | 'number' | 'text';
     protocolVersion: '1.0' | '1.1';
@@ -73,12 +78,14 @@ export async function createSqliteConnectorActionColumn(
 ) {
   const configuration = connectorActionColumnConfigurationSchema.parse({
     actionId: input.actionId,
+    allowedHosts: input.allowedHosts,
     artifactSha256: input.artifactSha256,
     connectorId: input.connectorId,
     connectorVersion: input.connectorVersion ?? '1.0.0',
     credentialId: input.credentialId,
     inputBindings: input.inputBindings,
     kind: 'connector_action',
+    manifestSha256: input.manifestSha256,
     outputValueType: input.outputValueType,
     protocolVersion: input.protocolVersion,
     publisherKeyIds: input.publisherKeyIds,
@@ -217,6 +224,7 @@ export async function createSqliteHttpEnrichmentColumn(
     baseUrl: string;
     credentialId: string | null;
     inputColumnId: string;
+    manifestSha256?: string | null;
     name: string;
     queryParameter: string;
     runMode?: ConnectorRunMode;
@@ -228,6 +236,8 @@ export async function createSqliteHttpEnrichmentColumn(
     connectorId: 'http',
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
+    manifestSha256: input.manifestSha256,
+    protocolVersion: '1.1',
     queryParameter: input.queryParameter,
     runMode: input.runMode,
   });
@@ -586,6 +596,7 @@ export async function markSqliteCellRunSucceeded(
   db: SqliteDatabase,
   input: CellRunInput & {
     connectorId: string;
+    outcome: 'match' | 'no_match' | 'partial';
     output: unknown;
     value: CellValue;
   }
@@ -604,13 +615,25 @@ export async function markSqliteCellRunSucceeded(
       .limit(1);
     if (!target)
       throw new SqliteEnrichmentAccessError('The target cell is missing.');
+    const providerUnits = providerUnitsForRun(input.connectorId, input.output);
+    const providerUnitCount = providerUnits
+      ? readProviderUnitCount(providerUnits)
+      : null;
     const [completed] = await tx
       .update(cellRuns)
       .set({
         errorCode: null,
         errorMessage: null,
+        evidence: {
+          limitations:
+            providerUnitCount === null ? ['provider_usage_unavailable'] : [],
+          usage: { providerUnits: providerUnitCount },
+          version: 1,
+        },
         finishedAt: now,
+        observedAt: now,
         output: input.output,
+        resultOutcome: input.outcome,
         status: 'succeeded',
         updatedAt: now,
       })
@@ -640,7 +663,6 @@ export async function markSqliteCellRunSucceeded(
       tableId: target.tableId,
       workspaceId: input.workspaceId,
     });
-    const providerUnits = providerUnitsForRun(input.connectorId, input.output);
     if (providerUnits) {
       await tx
         .insert(usageLedger)
@@ -660,6 +682,11 @@ export async function setSqliteCellRunFailure(
   input: CellRunInput & {
     errorCode: string;
     errorMessage: string;
+    outcome:
+      | 'provider_unavailable'
+      | 'retryable_failure'
+      | 'terminal_failure'
+      | 'unknown';
     retrying: boolean;
   }
 ): Promise<void> {
@@ -680,7 +707,14 @@ export async function setSqliteCellRunFailure(
       .set({
         errorCode: safeError(input.errorCode, 80),
         errorMessage: safeError(input.errorMessage, 500),
+        evidence: {
+          limitations: ['provider_usage_unavailable'],
+          usage: null,
+          version: 1,
+        },
         finishedAt: input.retrying ? null : now,
+        observedAt: now,
+        resultOutcome: input.outcome,
         status: input.retrying ? 'queued' : 'failed',
         updatedAt: now,
       })
@@ -851,7 +885,7 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.data.actionId,
-    allowedHosts: [],
+    allowedHosts: configuration.data.allowedHosts,
     artifactSha256: configuration.data.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
@@ -860,6 +894,8 @@ async function queueConnectorActionRun(
     id: input.runId,
     input: actionInput,
     inputFingerprint,
+    manifestSha256: configuration.data.manifestSha256,
+    protocolVersion: configuration.data.protocolVersion,
     publisherKeyIds: configuration.data.publisherKeyIds,
     registrySha256: configuration.data.registrySha256,
     workspaceId: input.workspaceId,
@@ -932,12 +968,14 @@ async function queueSqliteHttpRun(
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
     allowedHosts: [requestUrl.hostname.toLowerCase()],
+    protocolVersion: '1.1',
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
     credentialId: configuration.credentialId,
     id: input.runId,
     input: requestInput,
     inputFingerprint,
+    manifestSha256: configuration.manifestSha256,
     workspaceId: input.workspaceId,
   });
   if (input.dispatch) await insertCellRunOutboxEvent(tx, durableInput);
@@ -1014,6 +1052,7 @@ async function queueSqliteHttpWaterfallRun(
   };
   await tx.insert(cellRuns).values({
     actionId: 'execute',
+    protocolVersion: '1.1',
     allowedHosts: [
       ...new Set(
         providers.map((provider) =>
@@ -1217,21 +1256,14 @@ function deterministicCellRunId(input: {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function readSourceCellValue(cell: typeof cells.$inferSelect): unknown {
-  switch (cell.valueType) {
-    case 'text':
-      return cell.valueText ?? '';
-    case 'number':
-      return cell.valueNumber ?? 0;
-    case 'boolean':
-      return cell.valueBoolean ?? false;
-    case 'timestamp':
-      return cell.valueTimestamp?.toISOString() ?? null;
-    case 'json':
-      return cell.valueJson;
-    case 'empty':
-      throw new SqliteEnrichmentValidationError('The source cell is empty.');
+function readSourceCellValue(
+  cell: typeof cells.$inferSelect
+): CellValue['value'] {
+  const value = deserializeSqliteCellValue(cell);
+  if (value.type === 'empty') {
+    throw new SqliteEnrichmentValidationError('The source cell is empty.');
   }
+  return value.value;
 }
 
 function serializeSourceCellValue(cell: typeof cells.$inferSelect): string {
@@ -1265,6 +1297,18 @@ function providerUnitsForRun(
     return null;
   const usage = (output as { usage?: unknown }).usage;
   return usage && typeof usage === 'object' ? JSON.stringify(usage) : null;
+}
+
+function readProviderUnitCount(providerUnits: string): number | null {
+  const parsed: unknown = JSON.parse(providerUnits);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return null;
+  const totalTokens = (parsed as Record<string, unknown>).totalTokens;
+  return typeof totalTokens === 'number' &&
+    Number.isInteger(totalTokens) &&
+    totalTokens >= 0
+    ? totalTokens
+    : null;
 }
 
 function safeError(value: string, maximum: number): string {

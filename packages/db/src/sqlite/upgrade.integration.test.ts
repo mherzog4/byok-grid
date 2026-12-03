@@ -49,12 +49,58 @@ describe('SQLite N-1 upgrade compatibility', () => {
           args: ['upgrade-workspace', 'upgrade-user', 'owner'],
           sql: 'insert into workspace_members (workspace_id, user_id, role) values (?, ?, ?)',
         },
+        {
+          args: ['upgrade-table', 'upgrade-workspace', 'Upgrade table'],
+          sql: 'insert into data_tables (id, workspace_id, name) values (?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-column',
+            'upgrade-workspace',
+            'upgrade-table',
+            'Result',
+            'connector',
+            'json',
+            'a',
+            '{}',
+          ],
+          sql: 'insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, ?, ?, ?, ?)',
+        },
+        {
+          args: ['upgrade-row', 'upgrade-workspace', 'upgrade-table', 'a'],
+          sql: 'insert into rows (id, workspace_id, table_id, position) values (?, ?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-cell',
+            'upgrade-workspace',
+            'upgrade-table',
+            'upgrade-row',
+            'upgrade-column',
+          ],
+          sql: 'insert into cells (id, workspace_id, table_id, row_id, column_id) values (?, ?, ?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-run',
+            'upgrade-workspace',
+            'upgrade-cell',
+            'hunter',
+            '1.0.0',
+            'domain_search',
+            '{"domain":"example.com"}',
+            'legacy-input-digest',
+            '["api.hunter.io"]',
+            '{"data":{"emails":[]}}',
+          ],
+          sql: 'insert into cell_runs (id, workspace_id, cell_id, connector_id, connector_version, action_id, input, input_fingerprint, allowed_hosts, output) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        },
       ],
       'write'
     );
 
     const beforeUpgrade = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'workflow_runs'"
+      "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
     );
     expect(beforeUpgrade.rows).toHaveLength(0);
 
@@ -69,14 +115,26 @@ describe('SQLite N-1 upgrade compatibility', () => {
       'select count(*) from __drizzle_migrations'
     );
     const addedTable = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'workflow_runs'"
+      "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
     );
+    const migratedRun = await handle.client.execute({
+      args: ['upgrade-run'],
+      sql: 'select output, protocol_version, manifest_sha256, result_outcome, evidence, observed_at from cell_runs where id = ?',
+    });
     const integrity = await handle.client.execute('PRAGMA quick_check');
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(9);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(10);
     expect(addedTable.rows).toHaveLength(1);
+    expect(migratedRun.rows[0]).toEqual({
+      evidence: null,
+      manifest_sha256: null,
+      observed_at: null,
+      output: '{"data":{"emails":[]}}',
+      protocol_version: null,
+      result_outcome: null,
+    });
     expect(integrity.rows[0]?.[0]).toBe('ok');
     expect(foreignKeys.rows).toHaveLength(0);
   });

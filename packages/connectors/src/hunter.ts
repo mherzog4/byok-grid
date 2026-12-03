@@ -79,6 +79,11 @@ const domainSearchAction: ConnectorAction<
   inputSchema: hunterDomainSearchInputSchema,
   name: 'Domain Search',
   outputSchema: hunterDomainSearchOutputSchema,
+  resultSemantics: {
+    itemsPath: ['data', 'emails'],
+    kind: 'collection',
+    totalCountPath: ['meta', 'results'],
+  },
   async execute({ context, credential, input }) {
     const url = new URL('https://api.hunter.io/v2/domain-search');
     url.searchParams.set('domain', input.domain.toLowerCase());
