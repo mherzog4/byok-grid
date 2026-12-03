@@ -15,6 +15,7 @@ import {
 } from '@byok-grid/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { setTimeout as delay } from 'node:timers/promises';
+import { RetryableWorkerTaskError } from './retryable-worker-task-error';
 
 export interface WorkflowStepResult {
   activeOutputHandles: string[];
@@ -186,8 +187,10 @@ async function executeWithRetries<T>(
       await execute(item, retryCount);
       return;
     } catch (error) {
-      if (error instanceof NonRetryableError) throw error;
-      if (retryCount >= maximumRetries) throw error;
+      if (!(error instanceof RetryableWorkerTaskError)) throw error;
+      if (retryCount >= maximumRetries) {
+        throw new NonRetryableError(error.message);
+      }
       await delay(Math.min(8_000, 500 * 2 ** retryCount));
     }
   }

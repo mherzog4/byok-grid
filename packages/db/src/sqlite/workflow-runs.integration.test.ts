@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
 import { migrateSqliteDatabase } from './migrate';
+import { claimSqliteOutboxEvents } from './outbox';
 import {
   createSqliteWorkflowRun,
   claimSqliteWorkflowSteps,
@@ -87,6 +88,10 @@ describe('SQLite workflow run engine', () => {
       payload: { runId: run.id, workspaceId },
       publishedAt: null,
     });
+    await handle.db
+      .update(outboxEvents)
+      .set({ publishedAt: start })
+      .where(eq(outboxEvents.id, dispatch!.id));
 
     const [left, right] = await Promise.all([
       claimSqliteWorkflowSteps(handle.db, {
@@ -173,6 +178,40 @@ describe('SQLite workflow run engine', () => {
       stepId: filterId,
       workspaceId,
     });
+    const pendingWake = await handle.db
+      .select()
+      .from(outboxEvents)
+      .where(
+        and(
+          eq(outboxEvents.aggregateId, run.id),
+          isNull(outboxEvents.publishedAt)
+        )
+      );
+    expect(pendingWake).toEqual([
+      expect.objectContaining({
+        dispatchNextAttemptAt: retryAt,
+        eventType: 'workflow.run_requested',
+      }),
+    ]);
+    expect(
+      await claimSqliteOutboxEvents(handle.db, {
+        claimId: 'early-wake-dispatcher',
+        eventTypes: ['workflow.run_requested'],
+        now: new Date(retryAt.getTime() - 1),
+      })
+    ).toEqual([]);
+    expect(
+      await claimSqliteOutboxEvents(handle.db, {
+        claimId: 'wake-dispatcher',
+        eventTypes: ['workflow.run_requested'],
+        now: retryAt,
+      })
+    ).toEqual([
+      expect.objectContaining({
+        aggregateId: run.id,
+        eventType: 'workflow.run_requested',
+      }),
+    ]);
     expect(
       await claimSqliteWorkflowSteps(handle.db, {
         claimId: 'early-worker',

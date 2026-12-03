@@ -38,6 +38,7 @@ import { z } from 'zod';
 import { workflowWorkerConfig } from './config';
 import { workflowMasterKeys } from './master-keys';
 import { workflowDb } from './database';
+import { RetryableWorkerTaskError } from './retryable-worker-task-error';
 import { executeWaterfallPlan } from './waterfall';
 
 export const MAXIMUM_SQLITE_CELL_RUN_RETRIES = MAXIMUM_CELL_RUN_ATTEMPTS - 1;
@@ -141,6 +142,15 @@ export async function executeSqliteCellRun(
     return { runId: input.runId, status: 'succeeded' };
   } catch (error) {
     const failure = classifyFailure(error);
+    if (!failure) {
+      await setSqliteCellRunFailure(workflowDb, {
+        ...input,
+        errorCode: 'internal',
+        errorMessage: 'The connector run failed unexpectedly.',
+        retrying: false,
+      });
+      throw error;
+    }
     const retrying =
       failure.retryable && retryCount < MAXIMUM_SQLITE_CELL_RUN_RETRIES;
     await setSqliteCellRunFailure(workflowDb, {
@@ -149,8 +159,8 @@ export async function executeSqliteCellRun(
       errorMessage: failure.message,
       retrying,
     });
-    if (!failure.retryable) throw new NonRetryableError(failure.message);
-    throw new Error(failure.message, { cause: error });
+    if (!retrying) throw new NonRetryableError(failure.message);
+    throw new RetryableWorkerTaskError(failure.message, { cause: error });
   }
 }
 
@@ -427,7 +437,7 @@ function classifyFailure(error: unknown): {
   code: string;
   message: string;
   retryable: boolean;
-} {
+} | null {
   if (error instanceof SqliteConnectorRevokedError) {
     return {
       code: 'connector_revoked',
@@ -449,9 +459,5 @@ function classifyFailure(error: unknown): {
       retryable: false,
     };
   }
-  return {
-    code: 'internal',
-    message: 'The connector run failed unexpectedly.',
-    retryable: true,
-  };
+  return null;
 }

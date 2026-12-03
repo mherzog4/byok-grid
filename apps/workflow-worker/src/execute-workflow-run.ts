@@ -1,31 +1,45 @@
 import {
   claimSqliteWorkflowSteps,
   getSqliteWorkflowRunClaimState,
+  scheduleSqliteWorkflowRunWake,
+  type SqliteDatabase,
 } from '@byok-grid/db';
 import type { WorkflowRunDispatchInput } from '@byok-grid/domain';
 import { Layer } from 'effect';
 import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 import { workflowDb } from './database';
 import {
   makeWorkflowStepExecutorLayer,
   makeWorkflowStepStoreLayer,
   runClaimedWorkflowStep,
 } from './workflow-step-execution';
+
 export const MAXIMUM_WORKFLOW_RUN_RETRIES = 2;
 
-export async function executeWorkflowRun(input: WorkflowRunDispatchInput) {
+export function executeWorkflowRun(input: WorkflowRunDispatchInput) {
+  return executeWorkflowRunWithDatabase(workflowDb, input);
+}
+
+export async function executeWorkflowRunWithDatabase(
+  db: SqliteDatabase,
+  input: WorkflowRunDispatchInput
+) {
   let completedSteps = 0;
+  const layer = Layer.merge(
+    makeWorkflowStepStoreLayer(db),
+    makeWorkflowStepExecutorLayer(db)
+  );
+
   for (;;) {
     const claimId = randomUUID();
-    const [claim] = await claimSqliteWorkflowSteps(workflowDb, {
+    const [claim] = await claimSqliteWorkflowSteps(db, {
       claimId,
       limit: 1,
       runId: input.runId,
       workspaceId: input.workspaceId,
     });
     if (!claim) {
-      const claimState = await getSqliteWorkflowRunClaimState(workflowDb, {
+      const claimState = await getSqliteWorkflowRunClaimState(db, {
         runId: input.runId,
         workspaceId: input.workspaceId,
       });
@@ -36,16 +50,22 @@ export async function executeWorkflowRun(input: WorkflowRunDispatchInput) {
           status: 'drained' as const,
         };
       }
-      await delay(Math.max(25, claimState.nextClaimAt.getTime() - Date.now()));
-      continue;
+      await scheduleSqliteWorkflowRunWake(db, {
+        runId: input.runId,
+        wakeAt: claimState.nextClaimAt,
+        workspaceId: input.workspaceId,
+      });
+      return {
+        completedSteps,
+        nextClaimAt: claimState.nextClaimAt.toISOString(),
+        runId: input.runId,
+        status: 'pending' as const,
+      };
     }
 
     const status = await runClaimedWorkflowStep(
       { claim, claimId, maximumRetries: MAXIMUM_WORKFLOW_RUN_RETRIES },
-      Layer.merge(
-        makeWorkflowStepStoreLayer(workflowDb),
-        makeWorkflowStepExecutorLayer(workflowDb)
-      )
+      layer
     );
     if (status === 'completed') completedSteps += 1;
   }

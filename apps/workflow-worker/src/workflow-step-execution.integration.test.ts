@@ -2,25 +2,40 @@ import {
   claimSqliteWorkflowSteps,
   createSqliteWorkflow,
   createSqliteWorkflowRun,
+  createSqliteWorkspaceTable,
   migrateSqliteDatabase,
   openSqliteDatabase,
   publishSqliteWorkflow,
+  SqliteConnectorRevokedError,
+  SqliteWebhookConflictError,
   type SqliteClaimedWorkflowStep,
   type SqliteDatabaseHandle,
 } from '@byok-grid/db';
-import { workflowRuns, workflowStepRuns } from '@byok-grid/db/sqlite/schema';
+import { ConnectorError } from '@byok-grid/connectors';
+import {
+  outboxEvents,
+  workflowRuns,
+  workflowStepRuns,
+} from '@byok-grid/db/sqlite/schema';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
-import { eq } from 'drizzle-orm';
-import { Effect, Layer } from 'effect';
+import { eq, isNull } from 'drizzle-orm';
+import { Effect, Fiber, Layer } from 'effect';
+import { TestClock } from 'effect/testing';
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./database', () => ({ workflowDb: {} }));
+
+import { executeWorkflowRunWithDatabase } from './execute-workflow-run';
 import {
+  makeWorkflowStepExecutorLayer,
   makeWorkflowStepStore,
   makeWorkflowStepStoreLayer,
   runClaimedWorkflowStep,
+  runWorkflowStepStoreOperation,
   WorkflowStepExecutor,
   WorkflowStepPersistenceError,
   WorkflowStepRetryableError,
@@ -41,6 +56,7 @@ const maximumRetries = 2;
 describe('Effect workflow step execution seam', () => {
   let databasePath: string;
   let handle: SqliteDatabaseHandle;
+  let tableId: string;
   let workflowId: string;
 
   beforeEach(async () => {
@@ -58,8 +74,16 @@ describe('Effect workflow step execution seam', () => {
       insert into workspace_members (workspace_id, user_id, role)
         values ('${workspaceId}', '${userId}', 'owner');
     `);
+    const table = await createSqliteWorkspaceTable(handle.db, {
+      firstColumnName: 'Company',
+      firstColumnValueType: 'text',
+      name: 'Workflow input',
+      userId,
+      workspaceId,
+    });
+    tableId = table.id;
     const workflow = await createSqliteWorkflow(handle.db, {
-      graph: branchingGraph(),
+      graph: branchingGraph(tableId),
       name: 'Effect workflow',
       userId,
       workspaceId,
@@ -101,18 +125,40 @@ describe('Effect workflow step execution seam', () => {
     expect(runRecord).toMatchObject({ status: 'running' });
   });
 
-  it('durably schedules a retry that is immediately eligible', async () => {
+  it('executes a claimed step through the live executor layer', async () => {
     const { claim, claimId, runId } = await createClaimedRun();
 
     await expect(
-      run(
-        claim,
-        claimId,
-        failingExecutor(
-          new WorkflowStepRetryableError({
-            cause: new Error('provider timeout'),
-            code: 'workflow_step_execution_failed',
-            message: 'The workflow step execution failed.',
+      runClaimedWorkflowStep(
+        { claim, claimId, maximumRetries },
+        Layer.merge(
+          makeWorkflowStepStoreLayer(handle.db),
+          makeWorkflowStepExecutorLayer(handle.db)
+        )
+      )
+    ).resolves.toBe('completed');
+
+    expect(await readStep(runId, triggerId)).toMatchObject({
+      status: 'succeeded',
+    });
+    expect(await readRun(runId)).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('durably schedules a future retry with bounded backoff', async () => {
+    const { claim, claimId, runId } = await createClaimedRun();
+    const before = Date.now();
+
+    await expect(
+      runClaimedWorkflowStep(
+        { claim, claimId, maximumRetries },
+        Layer.merge(
+          makeWorkflowStepStoreLayer(handle.db),
+          makeWorkflowStepExecutorLayer(handle.db, async () => {
+            throw new ConnectorError(
+              'transient',
+              'The provider timed out.',
+              true
+            );
           })
         )
       )
@@ -122,11 +168,16 @@ describe('Effect workflow step execution seam', () => {
     expect(step).toMatchObject({
       claimId: null,
       claimedAt: null,
-      errorCode: 'workflow_step_execution_failed',
-      errorMessage: 'The workflow step execution failed.',
+      errorCode: 'workflow_step_transient',
+      errorMessage: 'The provider timed out.',
       status: 'ready',
     });
-    expect(step?.nextAttemptAt?.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(step?.nextAttemptAt?.getTime()).toBeGreaterThanOrEqual(
+      before + 1_000
+    );
+    expect(step?.nextAttemptAt?.getTime()).toBeLessThanOrEqual(
+      Date.now() + 1_000
+    );
     expect(await readRun(runId)).toMatchObject({ status: 'running' });
   });
 
@@ -142,13 +193,19 @@ describe('Effect workflow step execution seam', () => {
       message: 'The workflow step execution failed.',
     });
 
+    let claimed = await claimRun(run.id, 'retry-1');
     for (let attempt = 1; attempt <= 2; attempt += 1) {
-      const { claim, claimId } = await claimRun(run.id, `retry-${attempt}`);
       await expect(
-        runStep(claim, claimId, failingExecutor(error))
+        runStep(claimed.claim, claimed.claimId, failingExecutor(error))
       ).resolves.toBe('retry');
+      const step = await readStep(run.id, triggerId);
+      claimed = await claimRun(
+        run.id,
+        `retry-${attempt + 1}`,
+        step!.nextAttemptAt!
+      );
     }
-    const { claim, claimId } = await claimRun(run.id, 'retry-3');
+    const { claim, claimId } = claimed;
     await expect(
       runStep(claim, claimId, failingExecutor(error))
     ).rejects.toBeInstanceOf(NonRetryableError);
@@ -192,6 +249,28 @@ describe('Effect workflow step execution seam', () => {
     });
   });
 
+  it('preserves a NonRetryableError from a terminal child executor', async () => {
+    const { claim, claimId, runId } = await createClaimedRun();
+    const terminal = new NonRetryableError(
+      'The child delivery exhausted retries.'
+    );
+    const layer = Layer.merge(
+      makeWorkflowStepStoreLayer(handle.db),
+      makeWorkflowStepExecutorLayer(handle.db, async () => {
+        throw terminal;
+      })
+    );
+
+    await expect(
+      runClaimedWorkflowStep({ claim, claimId, maximumRetries }, layer)
+    ).rejects.toBe(terminal);
+    expect(await readStep(runId, triggerId)).toMatchObject({
+      errorCode: 'workflow_step_non_retryable',
+      errorMessage: 'The child delivery exhausted retries.',
+      status: 'failed',
+    });
+  });
+
   it('durably records a terminal failure without retrying', async () => {
     const { claim, claimId, runId } = await createClaimedRun();
 
@@ -217,6 +296,144 @@ describe('Effect workflow step execution seam', () => {
       errorCode: 'workflow_step_invalid',
       status: 'failed',
     });
+  });
+
+  it.each([
+    {
+      code: 'workflow_step_conflict',
+      error: new SqliteWebhookConflictError('The destination is paused.'),
+    },
+    {
+      code: 'workflow_step_policy',
+      error: new SqliteConnectorRevokedError(
+        'The connector is blocked by workspace policy.'
+      ),
+    },
+  ])(
+    'classifies terminal database and policy errors as $code',
+    async ({ code, error }) => {
+      const { claim, claimId, runId } = await createClaimedRun();
+      const layer = Layer.merge(
+        makeWorkflowStepStoreLayer(handle.db),
+        makeWorkflowStepExecutorLayer(handle.db, async () => {
+          throw error;
+        })
+      );
+
+      await expect(
+        runClaimedWorkflowStep({ claim, claimId, maximumRetries }, layer)
+      ).rejects.toBeInstanceOf(NonRetryableError);
+      expect(await readStep(runId, triggerId)).toMatchObject({
+        errorCode: code,
+        status: 'failed',
+      });
+    }
+  );
+
+  it('lets unexpected executor defects escape without scheduling a retry', async () => {
+    const { claim, claimId, runId } = await createClaimedRun();
+    const execute = vi.fn(async () => {
+      throw new Error('unexpected executor defect');
+    });
+    const layer = Layer.merge(
+      makeWorkflowStepStoreLayer(handle.db),
+      makeWorkflowStepExecutorLayer(handle.db, execute)
+    );
+
+    await expect(
+      runClaimedWorkflowStep({ claim, claimId, maximumRetries }, layer)
+    ).rejects.toThrow('unexpected executor defect');
+    expect(execute).toHaveBeenCalledOnce();
+    expect(await readStep(runId, triggerId)).toMatchObject({
+      claimId,
+      status: 'running',
+    });
+  });
+
+  it('retries transient persistence failures with the Effect clock', async () => {
+    const busy = Object.assign(new Error('database busy'), {
+      code: 'SQLITE_BUSY',
+    });
+    const operation = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(busy)
+      .mockRejectedValueOnce(busy)
+      .mockResolvedValue('stored');
+    const program = Effect.gen(function* () {
+      const fiber = yield* runWorkflowStepStoreOperation(
+        operation,
+        (cause) =>
+          new WorkflowStepPersistenceError({
+            cause,
+            message: 'The workflow step load operation could not be persisted.',
+            operation: 'load',
+          })
+      ).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      expect(operation).toHaveBeenCalledTimes(1);
+      yield* TestClock.adjust('50 millis');
+      expect(operation).toHaveBeenCalledTimes(2);
+      yield* TestClock.adjust('100 millis');
+      expect(yield* Fiber.join(fiber)).toBe('stored');
+      expect(operation).toHaveBeenCalledTimes(3);
+    });
+
+    await Effect.runPromise(program.pipe(Effect.provide(TestClock.layer())));
+  });
+
+  it('does not retry an unexpected persistence defect', async () => {
+    const operation = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new Error('unexpected persistence defect'));
+
+    await expect(
+      Effect.runPromise(
+        runWorkflowStepStoreOperation(operation, () => undefined)
+      )
+    ).rejects.toThrow('unexpected persistence defect');
+    expect(operation).toHaveBeenCalledOnce();
+  });
+
+  it('returns promptly and schedules a durable wake for a running lease', async () => {
+    const runRecord = await createSqliteWorkflowRun(handle.db, {
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    await claimRun(runRecord.id, 'active-worker', start);
+    await handle.db
+      .update(outboxEvents)
+      .set({ publishedAt: start })
+      .where(eq(outboxEvents.aggregateId, runRecord.id));
+
+    const result = await Promise.race([
+      executeWorkflowRunWithDatabase(handle.db, {
+        runId: runRecord.id,
+        workspaceId,
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error('executeWorkflowRun waited on the lease.')),
+          250
+        )
+      ),
+    ]);
+
+    expect(result).toMatchObject({
+      completedSteps: 0,
+      nextClaimAt: new Date(start.getTime() + 300_001).toISOString(),
+      status: 'pending',
+    });
+    const wakes = await handle.db
+      .select()
+      .from(outboxEvents)
+      .where(isNull(outboxEvents.publishedAt));
+    expect(wakes).toEqual([
+      expect.objectContaining({
+        dispatchNextAttemptAt: new Date(start.getTime() + 300_001),
+        eventType: 'workflow.run_requested',
+      }),
+    ]);
   });
 
   it('treats stale completion as a fenced no-op', async () => {
@@ -376,7 +593,7 @@ function failingExecutor(
   return { execute: () => Effect.fail(error) };
 }
 
-function branchingGraph() {
+function branchingGraph(tableId: string) {
   return {
     edges: [
       {
@@ -405,7 +622,7 @@ function branchingGraph() {
       {
         configuration: {
           searchQuery: null,
-          tableId: '00000000-0000-4000-8000-000000000701',
+          tableId,
           viewId: null,
         },
         id: triggerId,

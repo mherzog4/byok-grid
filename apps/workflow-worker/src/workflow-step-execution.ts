@@ -1,8 +1,16 @@
+import { ConnectorError } from '@byok-grid/connectors';
 import {
   completeSqliteWorkflowStep,
   failSqliteWorkflowStep,
   getClaimedSqliteWorkflowStepExecution,
   retrySqliteWorkflowStep,
+  SqliteConnectorRevokedError,
+  SqliteEnrichmentAccessError,
+  SqliteEnrichmentConflictError,
+  SqliteEnrichmentValidationError,
+  SqliteWebhookAccessError,
+  SqliteWebhookConflictError,
+  SqliteWebhookValidationError,
   SqliteWorkflowRunAccessError,
   SqliteWorkflowRunConflictError,
   SqliteWorkflowRunValidationError,
@@ -11,13 +19,13 @@ import {
   type SqliteDatabase,
 } from '@byok-grid/db';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
-import { Clock, Context, Data, Effect, Layer } from 'effect';
-import { setTimeout as delay } from 'node:timers/promises';
+import { Clock, Context, Data, Effect, Layer, Schedule } from 'effect';
 import { ZodError } from 'zod';
 import {
   executeClaimedWorkflowStep,
   type WorkflowStepResult,
 } from './execute-step';
+import { RetryableWorkerTaskError } from './retryable-worker-task-error';
 
 export class WorkflowStepRetryableError extends Data.TaggedError(
   'WorkflowStepRetryableError'
@@ -123,13 +131,18 @@ export function makeWorkflowStepStoreLayer(db: SqliteDatabase) {
   return Layer.succeed(WorkflowStepStore, makeWorkflowStepStore(db));
 }
 
-export function makeWorkflowStepExecutorLayer(db: SqliteDatabase) {
+export function makeWorkflowStepExecutorLayer(
+  db: SqliteDatabase,
+  execute: typeof executeClaimedWorkflowStep = executeClaimedWorkflowStep
+) {
   return Layer.succeed(WorkflowStepExecutor, {
     execute: (claim, execution) =>
-      Effect.tryPromise({
-        try: () => executeClaimedWorkflowStep(db, claim, execution),
-        catch: classifyExecutionError,
-      }),
+      Effect.promise(() => execute(db, claim, execution)).pipe(
+        Effect.catchDefect((cause) => {
+          const error = classifyExecutionError(cause);
+          return error ? Effect.fail(error) : Effect.die(cause);
+        })
+      ),
   });
 }
 
@@ -138,7 +151,7 @@ export function makeWorkflowStepStore(
 ): WorkflowStepStoreService {
   return {
     load: ({ claim, claimId }) =>
-      runStoreOperation(
+      runWorkflowStepStoreOperation(
         () =>
           getClaimedSqliteWorkflowStepExecution(db, {
             claimId,
@@ -149,7 +162,7 @@ export function makeWorkflowStepStore(
         classifyLoadError
       ),
     complete: ({ claim, claimId, result }) =>
-      runStoreOperation(
+      runWorkflowStepStoreOperation(
         () =>
           completeSqliteWorkflowStep(db, {
             activeOutputHandles: result.activeOutputHandles,
@@ -162,7 +175,7 @@ export function makeWorkflowStepStore(
         classifyCompletionError
       ),
     retry: ({ claim, claimId, code, message, retryAt }) =>
-      runStoreOperation(
+      runWorkflowStepStoreOperation(
         () =>
           retrySqliteWorkflowStep(db, {
             claimId,
@@ -176,7 +189,7 @@ export function makeWorkflowStepStore(
         (cause) => classifySettlementError('retry', cause)
       ),
     fail: ({ claim, claimId, code, message }) =>
-      runStoreOperation(
+      runWorkflowStepStoreOperation(
         () =>
           failSqliteWorkflowStep(db, {
             claimId,
@@ -248,6 +261,9 @@ export async function runClaimedWorkflowStep(
     case 'stale':
       return outcome.status;
     case 'terminal':
+      if (outcome.error.cause instanceof NonRetryableError) {
+        throw outcome.error.cause;
+      }
       throw new NonRetryableError(outcome.error.message);
     case 'persistence-failed':
       throw new Error(outcome.error.message, { cause: outcome.error });
@@ -275,7 +291,7 @@ function settleRetryableFailure(
       ...input,
       code: error.code,
       message: error.message,
-      retryAt: new Date(now),
+      retryAt: new Date(now + workflowStepRetryDelayMs(input.claim.attempt)),
     });
     return { status: 'retry', error } as const;
   }).pipe(
@@ -330,81 +346,115 @@ function staleOutcome(
   );
 }
 
-function runStoreOperation<A, E extends WorkflowStepExecutionError>(
+export function runWorkflowStepStoreOperation<
+  A,
+  E extends WorkflowStepExecutionError,
+>(
   operation: () => Promise<A>,
-  classify: (cause: unknown) => E
+  classify: (cause: unknown) => E | undefined
 ): Effect.Effect<A, E> {
-  return Effect.tryPromise({
-    try: async () => {
-      for (let attempt = 1; ; attempt += 1) {
-        try {
-          return await operation();
-        } catch (cause) {
-          const error = classify(cause);
-          if (
-            !(error instanceof WorkflowStepPersistenceError) ||
-            attempt >= 3
-          ) {
-            throw error;
-          }
-          await delay(50 * 2 ** (attempt - 1));
-        }
-      }
-    },
-    catch: (cause) =>
-      isWorkflowStepExecutionError(cause) ? (cause as E) : classify(cause),
-  });
-}
-
-function isWorkflowStepExecutionError(
-  cause: unknown
-): cause is WorkflowStepExecutionError {
-  return (
-    cause instanceof WorkflowStepRetryableError ||
-    cause instanceof WorkflowStepTerminalError ||
-    cause instanceof WorkflowStepClaimLostError ||
-    cause instanceof WorkflowStepPersistenceError
+  return Effect.promise(operation).pipe(
+    Effect.catchDefect((cause) => {
+      const error = classify(cause);
+      return error ? Effect.fail(error) : Effect.die(cause);
+    }),
+    Effect.retry({
+      schedule: Schedule.exponential('50 millis'),
+      times: 2,
+      while: (error) => error instanceof WorkflowStepPersistenceError,
+    })
   );
 }
 
 function classifyExecutionError(
   cause: unknown
-): WorkflowStepRetryableError | WorkflowStepTerminalError {
-  if (
-    cause instanceof WorkflowStepRetryableError ||
-    cause instanceof WorkflowStepTerminalError
-  ) {
-    return cause;
+): WorkflowStepRetryableError | WorkflowStepTerminalError | undefined {
+  for (const error of errorChain(cause)) {
+    if (
+      error instanceof WorkflowStepRetryableError ||
+      error instanceof WorkflowStepTerminalError
+    ) {
+      return error;
+    }
+    if (error instanceof NonRetryableError) {
+      return new WorkflowStepTerminalError({
+        cause: error,
+        code: 'workflow_step_non_retryable',
+        message: safeErrorMessage(
+          error,
+          'The workflow step cannot be retried.'
+        ),
+      });
+    }
+    if (error instanceof RetryableWorkerTaskError) {
+      return new WorkflowStepRetryableError({
+        cause: error,
+        code: 'workflow_step_execution_failed',
+        message: safeErrorMessage(error, 'The workflow step execution failed.'),
+      });
+    }
+    if (error instanceof ConnectorError) {
+      return error.retryable
+        ? new WorkflowStepRetryableError({
+            cause: error,
+            code: `workflow_step_${error.code}`,
+            message: safeErrorMessage(
+              error,
+              'The workflow step execution failed.'
+            ),
+          })
+        : new WorkflowStepTerminalError({
+            cause: error,
+            code: `workflow_step_${error.code}`,
+            message: safeErrorMessage(
+              error,
+              'The workflow step cannot be executed.'
+            ),
+          });
+    }
+    if (
+      error instanceof ZodError ||
+      error instanceof SqliteWorkflowRunValidationError ||
+      error instanceof SqliteEnrichmentValidationError ||
+      error instanceof SqliteWebhookValidationError
+    ) {
+      return new WorkflowStepTerminalError({
+        cause: error,
+        code: 'workflow_step_invalid',
+        message: 'The workflow step configuration or data is invalid.',
+      });
+    }
+    if (
+      error instanceof SqliteWorkflowRunAccessError ||
+      error instanceof SqliteEnrichmentAccessError ||
+      error instanceof SqliteWebhookAccessError
+    ) {
+      return new WorkflowStepTerminalError({
+        cause: error,
+        code: 'workflow_step_not_accessible',
+        message: 'The workflow step is not accessible.',
+      });
+    }
+    if (
+      error instanceof SqliteWorkflowRunConflictError ||
+      error instanceof SqliteEnrichmentConflictError ||
+      error instanceof SqliteWebhookConflictError
+    ) {
+      return new WorkflowStepTerminalError({
+        cause: error,
+        code: 'workflow_step_conflict',
+        message: 'The workflow step conflicts with current durable state.',
+      });
+    }
+    if (error instanceof SqliteConnectorRevokedError) {
+      return new WorkflowStepTerminalError({
+        cause: error,
+        code: 'workflow_step_policy',
+        message: 'The workflow step is blocked by connector policy.',
+      });
+    }
   }
-  if (cause instanceof NonRetryableError) {
-    return new WorkflowStepTerminalError({
-      cause,
-      code: 'workflow_step_non_retryable',
-      message: safeErrorMessage(cause, 'The workflow step cannot be retried.'),
-    });
-  }
-  if (
-    cause instanceof ZodError ||
-    cause instanceof SqliteWorkflowRunValidationError
-  ) {
-    return new WorkflowStepTerminalError({
-      cause,
-      code: 'workflow_step_invalid',
-      message: 'The workflow step configuration or data is invalid.',
-    });
-  }
-  if (cause instanceof SqliteWorkflowRunAccessError) {
-    return new WorkflowStepTerminalError({
-      cause,
-      code: 'workflow_step_not_accessible',
-      message: 'The workflow step is not accessible.',
-    });
-  }
-  return new WorkflowStepRetryableError({
-    cause,
-    code: 'workflow_step_execution_failed',
-    message: 'The workflow step execution failed.',
-  });
+  return undefined;
 }
 
 function classifyLoadError(
@@ -412,7 +462,8 @@ function classifyLoadError(
 ):
   | WorkflowStepTerminalError
   | WorkflowStepClaimLostError
-  | WorkflowStepPersistenceError {
+  | WorkflowStepPersistenceError
+  | undefined {
   if (cause instanceof SqliteWorkflowRunConflictError) {
     return claimLost('load', cause);
   }
@@ -438,7 +489,8 @@ function classifyCompletionError(
 ):
   | WorkflowStepTerminalError
   | WorkflowStepClaimLostError
-  | WorkflowStepPersistenceError {
+  | WorkflowStepPersistenceError
+  | undefined {
   if (cause instanceof SqliteWorkflowRunValidationError) {
     return new WorkflowStepTerminalError({
       cause,
@@ -452,7 +504,7 @@ function classifyCompletionError(
 function classifySettlementError(
   operation: Exclude<WorkflowStepStoreOperation, 'load'>,
   cause: unknown
-): WorkflowStepClaimLostError | WorkflowStepPersistenceError {
+): WorkflowStepClaimLostError | WorkflowStepPersistenceError | undefined {
   if (
     cause instanceof SqliteWorkflowRunConflictError ||
     cause instanceof SqliteWorkflowRunAccessError
@@ -476,12 +528,60 @@ function claimLost(
 function persistenceFailure(
   operation: WorkflowStepStoreOperation,
   cause: unknown
-): WorkflowStepPersistenceError {
-  return new WorkflowStepPersistenceError({
-    cause,
-    message: `The workflow step ${operation} operation could not be persisted.`,
-    operation,
+): WorkflowStepPersistenceError | undefined {
+  return isTransientPersistenceFailure(cause)
+    ? new WorkflowStepPersistenceError({
+        cause,
+        message: `The workflow step ${operation} operation could not be persisted.`,
+        operation,
+      })
+    : undefined;
+}
+
+function isTransientPersistenceFailure(cause: unknown): boolean {
+  const chain = errorChain(cause);
+  return chain.some((error) => {
+    const code = (error as { code?: unknown }).code;
+    if (code === 'SERVER_ERROR') {
+      return chain.some((candidate) => {
+        const status = (candidate as { status?: unknown }).status;
+        return (
+          typeof status === 'number' &&
+          (status === 429 || (status >= 500 && status <= 599))
+        );
+      });
+    }
+    return (
+      typeof code === 'string' &&
+      (code === 'HRANA_CLOSED_ERROR' ||
+        code === 'HRANA_WEBSOCKET_ERROR' ||
+        code === 'SQLITE_BUSY' ||
+        code.startsWith('SQLITE_BUSY_') ||
+        code === 'SQLITE_LOCKED' ||
+        code.startsWith('SQLITE_LOCKED_'))
+    );
   });
+}
+
+function errorChain(cause: unknown): unknown[] {
+  const chain: unknown[] = [];
+  const seen = new Set<unknown>();
+  let current = cause;
+  while (
+    current &&
+    (typeof current === 'object' || typeof current === 'function') &&
+    !seen.has(current) &&
+    chain.length < 8
+  ) {
+    seen.add(current);
+    chain.push(current);
+    current = (current as { cause?: unknown }).cause;
+  }
+  return chain;
+}
+
+function workflowStepRetryDelayMs(attempt: number): number {
+  return Math.min(30_000, 1_000 * 2 ** Math.max(0, attempt - 1));
 }
 
 function safeErrorMessage(cause: Error, fallback: string): string {
