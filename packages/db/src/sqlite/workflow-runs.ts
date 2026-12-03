@@ -4,6 +4,11 @@ import type {
   WorkflowNodeKind,
 } from '@byok-grid/domain';
 import {
+  canWorkflowStepTransition,
+  type WorkflowStepEvent,
+  type WorkflowStepState,
+} from '@byok-grid/domain/workflow-step-transition';
+import {
   and,
   asc,
   desc,
@@ -283,6 +288,7 @@ export async function claimSqliteWorkflowSteps(
     const candidates = await tx
       .select({
         runId: workflowStepRuns.runId,
+        status: workflowStepRuns.status,
         stepId: workflowStepRuns.stepId,
       })
       .from(workflowStepRuns)
@@ -290,6 +296,12 @@ export async function claimSqliteWorkflowSteps(
       .orderBy(asc(workflowStepRuns.updatedAt), asc(workflowStepRuns.stepId))
       .limit(limit);
     if (candidates.length === 0) return [];
+    for (const candidate of candidates) {
+      assertWorkflowStepTransition(
+        candidate.status,
+        candidate.status === 'ready' ? 'CLAIM' : 'RECLAIM'
+      );
+    }
 
     const candidateScope = or(
       ...candidates.map((candidate) =>
@@ -561,6 +573,52 @@ export async function completeSqliteWorkflowStep(
       );
     }
 
+    const activeTargets = new Set(
+      step.outboundRoutes
+        .filter((route) => activeHandles.has(route.sourceHandle))
+        .map((route) => route.targetStepId)
+    );
+    const inactiveTargets = step.outboundRoutes
+      .filter((route) => !activeHandles.has(route.sourceHandle))
+      .map((route) => route.targetStepId);
+    const skipped = collectSkippedDescendants(
+      execution.plan,
+      inactiveTargets,
+      activeTargets
+    );
+    const proposedTransitions = new Map<string, WorkflowStepEvent>([
+      [input.stepId, 'COMPLETE'],
+      ...[...activeTargets].map((stepId) => [stepId, 'ACTIVATE'] as const),
+      ...[...skipped].map((stepId) => [stepId, 'SKIP'] as const),
+    ]);
+    const transitionSteps = await tx
+      .select({
+        status: workflowStepRuns.status,
+        stepId: workflowStepRuns.stepId,
+      })
+      .from(workflowStepRuns)
+      .where(
+        and(
+          eq(workflowStepRuns.runId, input.runId),
+          eq(workflowStepRuns.workspaceId, input.workspaceId),
+          inArray(workflowStepRuns.stepId, [...proposedTransitions.keys()])
+        )
+      );
+    if (transitionSteps.length !== proposedTransitions.size) {
+      throw new SqliteWorkflowRunConflictError(
+        'A workflow step no longer exists.'
+      );
+    }
+    for (const transitionStep of transitionSteps) {
+      const event = proposedTransitions.get(transitionStep.stepId);
+      if (!event) {
+        throw new Error(
+          'A selected workflow step transition was not proposed.'
+        );
+      }
+      assertWorkflowStepTransition(transitionStep.status, event);
+    }
+
     const [completed] = await tx
       .update(workflowStepRuns)
       .set({
@@ -590,14 +648,6 @@ export async function completeSqliteWorkflowStep(
       );
     }
 
-    const activeTargets = new Set(
-      step.outboundRoutes
-        .filter((route) => activeHandles.has(route.sourceHandle))
-        .map((route) => route.targetStepId)
-    );
-    const inactiveTargets = step.outboundRoutes
-      .filter((route) => !activeHandles.has(route.sourceHandle))
-      .map((route) => route.targetStepId);
     if (activeTargets.size > 0) {
       await tx
         .update(workflowStepRuns)
@@ -611,11 +661,6 @@ export async function completeSqliteWorkflowStep(
           )
         );
     }
-    const skipped = collectSkippedDescendants(
-      execution.plan,
-      inactiveTargets,
-      activeTargets
-    );
     if (skipped.size > 0) {
       await tx
         .update(workflowStepRuns)
@@ -668,6 +713,8 @@ export async function retrySqliteWorkflowStep(
 ): Promise<void> {
   assertClaimId(input.claimId);
   await withSqliteWriteTransaction(db, async (tx) => {
+    const status = await loadWorkflowStepState(tx, input);
+    assertWorkflowStepTransition(status, 'RETRY');
     const [retried] = await tx
       .update(workflowStepRuns)
       .set({
@@ -720,6 +767,34 @@ export async function failSqliteWorkflowStep(
   const errorCode = safeCode(input.errorCode);
   const errorMessage = safeMessage(input.errorMessage);
   await withSqliteWriteTransaction(db, async (tx) => {
+    const unfinished = await tx
+      .select({
+        status: workflowStepRuns.status,
+        stepId: workflowStepRuns.stepId,
+      })
+      .from(workflowStepRuns)
+      .where(
+        and(
+          eq(workflowStepRuns.runId, input.runId),
+          eq(workflowStepRuns.workspaceId, input.workspaceId),
+          inArray(workflowStepRuns.status, ['blocked', 'ready', 'running'])
+        )
+      );
+    const current = unfinished.find((step) => step.stepId === input.stepId);
+    if (!current) {
+      const status = await loadWorkflowStepState(tx, input);
+      assertWorkflowStepTransition(status, 'FAIL');
+      throw new SqliteWorkflowRunConflictError(
+        'The workflow step is not available for failure recording.'
+      );
+    }
+    assertWorkflowStepTransition(current.status, 'FAIL');
+    for (const sibling of unfinished) {
+      if (sibling.stepId !== input.stepId) {
+        assertWorkflowStepTransition(sibling.status, 'CANCEL');
+      }
+    }
+
     const [failed] = await tx
       .update(workflowStepRuns)
       .set({
@@ -914,6 +989,40 @@ function collectSkippedDescendants(
     pending.push(...step.outboundRoutes.map((route) => route.targetStepId));
   }
   return skipped;
+}
+
+async function loadWorkflowStepState(
+  db: Pick<SqliteDatabase, 'select'>,
+  input: { runId: string; stepId: string; workspaceId: string }
+): Promise<WorkflowStepState> {
+  const [step] = await db
+    .select({ status: workflowStepRuns.status })
+    .from(workflowStepRuns)
+    .where(
+      and(
+        eq(workflowStepRuns.runId, input.runId),
+        eq(workflowStepRuns.stepId, input.stepId),
+        eq(workflowStepRuns.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  if (!step) {
+    throw new SqliteWorkflowRunConflictError(
+      'The workflow step no longer exists.'
+    );
+  }
+  return step.status;
+}
+
+function assertWorkflowStepTransition(
+  state: WorkflowStepState,
+  event: WorkflowStepEvent
+): void {
+  if (!canWorkflowStepTransition(state, event)) {
+    throw new SqliteWorkflowRunConflictError(
+      `Workflow step transition ${state} + ${event} is not allowed.`
+    );
+  }
 }
 
 function stepClaimScope(input: {

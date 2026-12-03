@@ -27,6 +27,7 @@ const triggerId = '00000000-0000-4000-8000-000000000011';
 const filterId = '00000000-0000-4000-8000-000000000012';
 const matchedId = '00000000-0000-4000-8000-000000000013';
 const rejectedId = '00000000-0000-4000-8000-000000000014';
+const alsoRejectedId = '00000000-0000-4000-8000-000000000015';
 const start = new Date('2030-01-01T12:00:00.000Z');
 
 describe('SQLite workflow run engine', () => {
@@ -281,6 +282,10 @@ describe('SQLite workflow run engine', () => {
         [filterId, { attempt: 2, status: 'succeeded', stepId: filterId }],
         [matchedId, { attempt: 1, status: 'succeeded', stepId: matchedId }],
         [rejectedId, { attempt: 0, status: 'skipped', stepId: rejectedId }],
+        [
+          alsoRejectedId,
+          { attempt: 0, status: 'skipped', stepId: alsoRejectedId },
+        ],
       ])
     );
     const [storedRun] = await handle.db
@@ -290,7 +295,169 @@ describe('SQLite workflow run engine', () => {
     expect(storedRun).toMatchObject({ status: 'succeeded' });
   });
 
-  it('recovers stale leases and fails the run with sibling cancellation', async () => {
+  it('rejects an illegal completion transition before writing any run rows', async () => {
+    const run = await createSqliteWorkflowRun(handle.db, {
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'trigger-worker',
+      limit: 1,
+      now: start,
+      runId: run.id,
+      workspaceId,
+    });
+    await completeSqliteWorkflowStep(handle.db, {
+      activeOutputHandles: ['rows'],
+      claimId: 'trigger-worker',
+      runId: run.id,
+      stepId: triggerId,
+      workspaceId,
+      now: start,
+    });
+    await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'filter-worker',
+      limit: 1,
+      now: start,
+      runId: run.id,
+      workspaceId,
+    });
+
+    await handle.db
+      .update(workflowStepRuns)
+      .set({ status: 'ready' })
+      .where(
+        and(
+          eq(workflowStepRuns.runId, run.id),
+          eq(workflowStepRuns.stepId, matchedId)
+        )
+      );
+    const beforeSteps = await handle.db
+      .select()
+      .from(workflowStepRuns)
+      .where(eq(workflowStepRuns.runId, run.id))
+      .orderBy(workflowStepRuns.stepId);
+    const [beforeRun] = await handle.db
+      .select()
+      .from(workflowRuns)
+      .where(eq(workflowRuns.id, run.id));
+    expect(
+      beforeSteps.map(({ status, stepId }) => ({ status, stepId }))
+    ).toEqual([
+      { status: 'succeeded', stepId: triggerId },
+      { status: 'running', stepId: filterId },
+      { status: 'ready', stepId: matchedId },
+      { status: 'blocked', stepId: rejectedId },
+      { status: 'blocked', stepId: alsoRejectedId },
+    ]);
+
+    await expect(
+      completeSqliteWorkflowStep(handle.db, {
+        activeOutputHandles: ['matched'],
+        claimId: 'filter-worker',
+        output: { matchedRows: 3 },
+        runId: run.id,
+        stepId: filterId,
+        workspaceId,
+        now: new Date(start.getTime() + 1_000),
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunConflictError);
+
+    expect(
+      await handle.db
+        .select()
+        .from(workflowStepRuns)
+        .where(eq(workflowStepRuns.runId, run.id))
+        .orderBy(workflowStepRuns.stepId)
+    ).toEqual(beforeSteps);
+    expect(
+      await handle.db
+        .select()
+        .from(workflowRuns)
+        .where(eq(workflowRuns.id, run.id))
+        .then((rows) => rows[0])
+    ).toEqual(beforeRun);
+  });
+
+  it('cancels ready and running siblings when a step fails', async () => {
+    const run = await createSqliteWorkflowRun(handle.db, {
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'trigger-worker',
+      limit: 1,
+      now: start,
+    });
+    await completeSqliteWorkflowStep(handle.db, {
+      activeOutputHandles: ['rows'],
+      claimId: 'trigger-worker',
+      runId: run.id,
+      stepId: triggerId,
+      workspaceId,
+      now: start,
+    });
+    await claimSqliteWorkflowSteps(handle.db, {
+      claimId: 'filter-worker',
+      limit: 1,
+      now: start,
+    });
+    await completeSqliteWorkflowStep(handle.db, {
+      activeOutputHandles: ['matched', 'rejected'],
+      claimId: 'filter-worker',
+      runId: run.id,
+      stepId: filterId,
+      workspaceId,
+      now: start,
+    });
+    expect(
+      await claimSqliteWorkflowSteps(handle.db, {
+        claimId: 'failed-destination-worker',
+        limit: 1,
+        now: start,
+      })
+    ).toEqual([expect.objectContaining({ stepId: matchedId })]);
+    expect(
+      await claimSqliteWorkflowSteps(handle.db, {
+        claimId: 'sibling-destination-worker',
+        limit: 1,
+        now: start,
+      })
+    ).toEqual([expect.objectContaining({ stepId: rejectedId })]);
+
+    await failSqliteWorkflowStep(handle.db, {
+      claimId: 'failed-destination-worker',
+      errorCode: 'destination_failed',
+      errorMessage: 'The destination failed.',
+      now: start,
+      runId: run.id,
+      stepId: matchedId,
+      workspaceId,
+    });
+
+    const siblings = await handle.db
+      .select({
+        claimId: workflowStepRuns.claimId,
+        status: workflowStepRuns.status,
+        stepId: workflowStepRuns.stepId,
+      })
+      .from(workflowStepRuns)
+      .where(eq(workflowStepRuns.runId, run.id));
+    expect(siblings.find((step) => step.stepId === rejectedId)).toEqual({
+      claimId: null,
+      status: 'cancelled',
+      stepId: rejectedId,
+    });
+    expect(siblings.find((step) => step.stepId === alsoRejectedId)).toEqual({
+      claimId: null,
+      status: 'cancelled',
+      stepId: alsoRejectedId,
+    });
+  });
+
+  it('recovers stale leases without allowing stale claims to write', async () => {
     const run = await createSqliteWorkflowRun(handle.db, {
       userId,
       workflowId,
@@ -430,6 +597,13 @@ function branchingGraph() {
         targetHandle: 'rows',
         targetNodeId: rejectedId,
       },
+      {
+        id: '00000000-0000-4000-8000-000000000104',
+        sourceHandle: 'rejected',
+        sourceNodeId: filterId,
+        targetHandle: 'rows',
+        targetNodeId: alsoRejectedId,
+      },
     ],
     nodes: [
       {
@@ -469,6 +643,15 @@ function branchingGraph() {
         kind: 'destination.send_webhook',
         name: 'Send rejected',
         position: { x: 600, y: 150 },
+      },
+      {
+        configuration: {
+          destinationId: '00000000-0000-4000-8000-000000000204',
+        },
+        id: alsoRejectedId,
+        kind: 'destination.send_webhook',
+        name: 'Send rejected backup',
+        position: { x: 600, y: 300 },
       },
     ],
     schemaVersion: 1,
