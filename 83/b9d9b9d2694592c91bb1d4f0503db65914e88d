@@ -1,0 +1,268 @@
+packages/db/src/worker-heartbeats.ts
+  s_19dba3477c458a::t_387bbed6179cde 1-17,21-28
+  s_19dba3477c458a::t_b9b6c804f5ffde 18-20
+packages/db/sqlite-migrations/0009_many_zarda.sql
+  s_19dba3477c458a::t_dcd358a4c0ae60 1-45,47-52
+  s_19dba3477c458a::t_bfbeb2fdea2c7c 46
+apps/worker/src/index.ts
+  s_19dba3477c458a::t_76f608ab75ed68 13,32,38
+packages/connectors/src/hunter.ts
+  s_9b21f6a1da0cb0::t_c6a715479b8ccb 82-86
+apps/connector-runner/src/lib.rs
+  s_19dba3477c458a::t_c805ea2d8516c3 494
+packages/db/sqlite-migrations/meta/0009_snapshot.json
+  s_19dba3477c458a::t_dcd358a4c0ae60 1-6988
+packages/db/migrations/0038_funny_mongoose.sql
+  s_19dba3477c458a::t_2fa42d6b146017 1-7
+packages/db/src/sqlite/enrichments.ts
+  s_19dba3477c458a::t_02becbb0c7a689 897-898,971,1055
+  s_19dba3477c458a::t_3e0ee09829c42c 239-240
+  s_19dba3477c458a::t_b9b6c804f5ffde 1304-1305
+  s_19dba3477c458a::t_8b1d162e8e8846 888
+  s_19dba3477c458a::t_d88f4897767146 22-25,1259-1264,1266
+  s_19dba3477c458a::t_1e575df4399e64 64,70,81,88
+  s_19dba3477c458a::t_6a3f063eb0a44c 599,618-621,627-632,634,636,685-689,710-714,716-717,1302-1303,1306-1311
+  s_19dba3477c458a::t_66cf64650c1001 978
+  s_19dba3477c458a::t_846ff372f0dc8c 227
+  s_1c05f5ad55404a::t_6926b991abd517 1312-1313
+apps/workflow-worker/src/worker-heartbeat.ts
+  s_19dba3477c458a::t_99b7e255fb7ef6 1-2,4-7,11,13,38-39
+  s_19dba3477c458a::t_4c54fde6701c3b 12
+  s_19dba3477c458a::t_b3df4aded3abf0 3,15-32
+  s_19dba3477c458a::t_b9b6c804f5ffde 8-10
+  s_19dba3477c458a::t_066a7c451c64a9 14,33-37
+packages/db/src/run-evidence.ts
+  s_19dba3477c458a::t_b9b6c804f5ffde 1-4
+  s_19dba3477c458a::t_ad9cfeff1f3626 5-86
+scripts/connector-catalog.ts
+  s_9b21f6a1da0cb0::t_f6def6b58c099f 4
+  s_9b21f6a1da0cb0::t_2492a6dd327f95 6,8-28
+  s_9b21f6a1da0cb0::t_f0a7ccb134409e 32-39,46,55-63
+  s_19dba3477c458a::t_4b8c93427d4454 40-45,51
+  s_9b21f6a1da0cb0::t_f493e250c3c34e 1-3,5,7,29-31,47-50,52-54,64
+packages/domain/src/index.ts
+  s_19dba3477c458a::t_3286c254708e0f 156-161
+  s_19dba3477c458a::t_2a3fa1b928f260 57-60,80-84,240-258
+  s_19dba3477c458a::t_2642a77d3b6b43 259
+apps/worker/src/execute-writeback-delivery.ts
+  s_19dba3477c458a::t_e7a61985800d95 114,240
+packages/security/src/index.test.ts
+  s_19dba3477c458a::t_65c62eb3a78f24 31-34,58
+  s_19dba3477c458a::t_6ad7b0084413f4 27,85
+  s_19dba3477c458a::t_d8fc50d60d290c 11,17-26,30,35-57,59-84,86-103
+  s_19dba3477c458a::t_b9b6c804f5ffde 28-29
+  s_19dba3477c458a::t_d6003af25d0795 104
+apps/workflow-worker/src/hatchet-worker.ts
+  s_19dba3477c458a::t_bfc6cbd9462af5 12,23
+apps/worker/src/cell-run-failure-policy.test.ts
+  s_19dba3477c458a::t_691cf51d975890 32-41
+  s_19dba3477c458a::t_1bda96e7fc539f 16,29,45-46,54
+apps/workflow-worker/src/execute-writeback-delivery.ts
+  s_19dba3477c458a::t_d98dd8b4c3b858 88,183
+apps/worker/src/cell-run-failure-policy.ts
+  s_19dba3477c458a::t_2e5dcaa561675e 30-36
+  s_19dba3477c458a::t_f3d06b5e5f81eb 8-12,21,29,44,51-52
+packages/db/src/index.ts
+  s_19dba3477c458a::t_c88f60f0b89406 47
+  s_19dba3477c458a::t_a3528074025185 22
+  s_19dba3477c458a::t_83289c243db3b6 60
+  s_19dba3477c458a::t_e42336320519b2 52
+packages/db/migrations/meta/0038_snapshot.json
+  s_19dba3477c458a::t_2fa42d6b146017 1-7062
+apps/web/src/app/app/connector-column-form.tsx
+  s_19dba3477c458a::t_a4b68aa604ca21 11,18,25,44-50,225-226,229-234,263-266
+  s_19dba3477c458a::t_b9b6c804f5ffde 227-228
+  s_19dba3477c458a::t_b23ee3f69a1d12 267-268
+apps/web/src/app/api/workspaces/[workspaceId]/tables/[tableId]/rows/[rowId]/columns/[columnId]/runs/route.ts
+  s_19dba3477c458a::t_f0a856fc9572da 1-38
+packages/db/src/sqlite/worker-heartbeats.ts
+  s_19dba3477c458a::t_cc0ef42a0df356 8,16,24-25,30
+  s_19dba3477c458a::t_3082251a0058c6 1-7,9-15,17-23,26-29,31-34
+apps/web/src/lib/connector-readiness.ts
+  s_19dba3477c458a::t_59051c6df5e53f 1-31,33-39,45-75,77-81,86-116,121
+  s_19dba3477c458a::t_912a56145ed00c 32,41-44,76,117-120
+  s_19dba3477c458a::t_39de61aa5c0e98 40
+  s_19dba3477c458a::t_b9b6c804f5ffde 82-85
+packages/db/src/sqlite/worker-heartbeats.integration.test.ts
+  s_19dba3477c458a::t_b9b6c804f5ffde 49-51
+  s_19dba3477c458a::t_6e117ff4646a92 42-48,52-54
+  s_19dba3477c458a::t_5fe4252f2f75ec 1-41,55-56
+packages/db/src/sqlite/enrichments.integration.test.ts
+  s_19dba3477c458a::t_1ee3b534defd4c 26,190-205
+  s_19dba3477c458a::t_744c39e1a0cef8 146,355
+packages/db/src/enrichments.ts
+  s_19dba3477c458a::t_95b7e5a4711d44 339-340
+  s_19dba3477c458a::t_edfc33e72added 972-977,979
+  s_19dba3477c458a::t_20b5c72aaf8090 327
+  s_19dba3477c458a::t_37ea426420c6fb 6,12
+  s_19dba3477c458a::t_3e176f721ee0a2 49,55,66,73
+  s_19dba3477c458a::t_6052d4abe60edd 642
+  s_19dba3477c458a::t_63dce7df86e1b0 635,750,759-760,859
+apps/web/src/app/app/page.tsx
+  s_19dba3477c458a::t_5e6009d34f5452 4,16,21,66,99,115-117,119-126,182
+  s_19dba3477c458a::t_9f7e2dc610ff1e 67,100,118
+.github/workflows/ci.yml
+  s_19dba3477c458a::t_95d1b3c69b3290 83-85
+apps/web/src/lib/connector-readiness.test.ts
+  s_19dba3477c458a::t_97acc5576d630f 1-49,53-55,57-87,111-125
+  s_19dba3477c458a::t_71b10810e4c8c2 56,88
+  s_19dba3477c458a::t_b9b6c804f5ffde 50-52,89-110
+packages/connectors/src/http.test.ts
+  s_19dba3477c458a::t_d3f5a8b749070b 133-152
+packages/db/src/sqlite/migration-status.integration.test.ts
+  s_19dba3477c458a::t_b25ab1f927b94a 25-26,33,45-46
+packages/db/migrations/meta/0039_snapshot.json
+  s_19dba3477c458a::t_9892dd65ea2f56 1-7121
+packages/db/src/sqlite/row-automations.integration.test.ts
+  s_19dba3477c458a::t_d49dc5392d0810 170
+packages/db/sqlite-migrations/meta/_journal.json
+  s_19dba3477c458a::t_dcd358a4c0ae60 67-73
+packages/connectors/src/index.test.ts
+  s_9b21f6a1da0cb0::t_dbb2874fb79d4d 1,4,9,25-42,57-58
+  s_9b21f6a1da0cb0::t_815d2c2637247c 8,10,43-56
+  s_1c05f5ad55404a::t_67a10d5375074b 59
+apps/web/src/app/api/workspaces/[workspaceId]/tables/[tableId]/columns/http/route.ts
+  s_19dba3477c458a::t_503becc7517fe8 2-5,41-42,46
+packages/db/migrations/0039_eminent_fat_cobra.sql
+  s_19dba3477c458a::t_9892dd65ea2f56 1-8
+packages/connectors/src/openai.ts
+  s_9b21f6a1da0cb0::t_64226e8c0bc161 121
+apps/workflow-worker/src/local-worker.ts
+  s_19dba3477c458a::t_377bb6c68260ef 10,17
+apps/worker/src/execute-cell-run.ts
+  s_19dba3477c458a::t_15789d22d6a24b 255-258,291-300,304-312
+  s_19dba3477c458a::t_41adab42edc7fd 126-127,153-158,167-171,173-174
+  s_19dba3477c458a::t_afad7f111027cf 313,748-749,752-759
+  s_19dba3477c458a::t_b9b6c804f5ffde 301-303,750-751
+  s_19dba3477c458a::t_929d684df04ca5 10,254,277-290
+  s_19dba3477c458a::t_8788cc6a671f22 99-101,318,765-770
+  s_19dba3477c458a::t_f9abf9bbe37eba 2,113-114,137-138,212-216,272,650-651,679-682,685-700,798-802,804-805
+  s_19dba3477c458a::t_ef57a394ebb7b3 223-228
+  s_19dba3477c458a::t_8bc1f6eff4e2a8 314
+packages/db/src/schema.ts
+  s_19dba3477c458a::t_1de3766344be4d 1714-1721,1728-1729
+  s_19dba3477c458a::t_b9b6c804f5ffde 1722-1727
+  s_19dba3477c458a::t_db50172bf74e4d 4-5,1669-1670,1684-1686,1696
+apps/workflow-worker/src/execute-cell-run.ts
+  s_19dba3477c458a::t_6c6d00f58cf07e 14,95,226-239
+  s_19dba3477c458a::t_284b3af077971f 71-77
+  s_19dba3477c458a::t_987c4564f2ed81 240,242-249,253-263,267,480-484,486,491,499,514,518-523
+  s_19dba3477c458a::t_b9b6c804f5ffde 250-252
+  s_19dba3477c458a::t_56fe06b3708a8e 2,67,108-110,132,138,162
+  s_19dba3477c458a::t_fecfd957ed4f12 500-506
+  s_19dba3477c458a::t_ef7c57353007e5 241
+packages/db/migrations/meta/_journal.json
+  s_19dba3477c458a::t_9892dd65ea2f56 277-283
+  s_19dba3477c458a::t_2fa42d6b146017 270-276
+apps/worker/src/worker-heartbeat.ts
+  s_19dba3477c458a::t_b9b6c804f5ffde 5-7
+  s_19dba3477c458a::t_241a7cb7069211 1-4,8,10,22-23
+  s_19dba3477c458a::t_3a945e3f123370 11-21
+  s_19dba3477c458a::t_3047c6a6666e09 9
+apps/web/src/app/api/workspaces/[workspaceId]/tables/[tableId]/rows/[rowId]/columns/[columnId]/runs/[runId]/evidence/route.ts
+  s_19dba3477c458a::t_aff295b6fde00f 1-45
+packages/db/src/sqlite/upgrade.integration.test.ts
+  s_19dba3477c458a::t_201f040cfe07af 130-137
+  s_19dba3477c458a::t_75d3aaab8fd164 128
+  s_19dba3477c458a::t_a62f5c46134030 103,118
+  s_19dba3477c458a::t_a81068f41ffc2a 52-97,120-123
+apps/web/src/app/api/workspaces/[workspaceId]/connectors/readiness/route.ts
+  s_19dba3477c458a::t_838041d97488c8 1-33,57-59,61-80,82-83
+  s_19dba3477c458a::t_39de61aa5c0e98 41-56
+  s_19dba3477c458a::t_f857f66b9d0594 34-40,60
+  s_19dba3477c458a::t_c90240f798c839 81
+packages/db/src/connector-actions.integration.test.ts
+  s_19dba3477c458a::t_ff7c25cf4cca32 84,91,118,122-123
+packages/db/src/sqlite/schema.ts
+  s_19dba3477c458a::t_e3578bd732a54d 3-4,2017-2018,2056
+  s_19dba3477c458a::t_0b34450b27dd2b 2036-2038
+  s_19dba3477c458a::t_c8c5b6ba2523b0 2074-2077,2079-2081,2088-2089
+  s_19dba3477c458a::t_7935687f389d81 2078
+  s_19dba3477c458a::t_b9b6c804f5ffde 2082-2087
+package.json
+  s_9b21f6a1da0cb0::t_c922672a5dd290 16-17
+  s_9b21f6a1da0cb0::t_eb26ddbbd7c129 69
+packages/connectors/src/sandbox-registry.test.ts
+  s_9b21f6a1da0cb0::t_6fda94f23e914f 83-97
+packages/connector-sdk/src/index.ts
+  s_9b21f6a1da0cb0::t_761569a5c215f8 606-614
+  s_19dba3477c458a::t_a37f131747b77e 16,88
+  s_9b21f6a1da0cb0::t_dcf22ff4cbdf11 162-171,185,196,223-226,231,249-262,330-332,405-416,447,468-471,485-506,508-509,596-601,603-605,615-616,621-631,635-652
+  s_19dba3477c458a::t_d8c9d5b3fca98a 602,653,672-677,683-697
+  s_9b21f6a1da0cb0::t_870b2d9bf85a65 617-620,632-634
+  s_9b21f6a1da0cb0::t_0575befcee3e5b 246-248,472-484
+  s_9b21f6a1da0cb0::t_38c901ff75dda0 507
+  s_19dba3477c458a::t_022b712145c598 654
+apps/web/src/app/app/grid-editor.tsx
+  s_19dba3477c458a::t_3b122fff81f9ae 20,43-46,209-236,909,913-914,918-927,930,934-946
+  s_19dba3477c458a::t_d969da7e7d4a72 1130-1133
+  s_19dba3477c458a::t_b9b6c804f5ffde 910-912,915-917,928-929,931-933
+  s_19dba3477c458a::t_7faa2d8770ad91 1129
+packages/connectors/src/index.ts
+  s_9b21f6a1da0cb0::t_ad5c6987925920 2-3,6,10,70-81,85-92
+  s_19dba3477c458a::t_cad524a5f79906 82-84
+  s_9b21f6a1da0cb0::t_0035172ef6da88 93
+packages/connector-sdk/src/index.test.ts
+  s_9b21f6a1da0cb0::t_a90021c5c6607b 7-9,35-39,72-107
+  s_9b21f6a1da0cb0::t_1d408101ee6d0c 108
+packages/db/src/sqlite/run-evidence.ts
+  s_19dba3477c458a::t_fea303b9e13277 5-43,45-53,55-58,64-80,84-93
+  s_19dba3477c458a::t_2df856723470c0 44,54,59-63,81-83
+  s_19dba3477c458a::t_b9b6c804f5ffde 1-4
+packages/connectors/src/http.ts
+  s_9b21f6a1da0cb0::t_6787fd897763e5 46
+  s_19dba3477c458a::t_07c1951a933add 80,82-86
+packages/connectors/catalog/built-in-capabilities.json
+  s_9b21f6a1da0cb0::t_809e92912e3b6e 1-4,6,8-13,19,22-29,31,33,35-38,40-41,43,45-52,56,58-59,61-70,73-77,80,82-86,90,92-106,108,110-123,125-131,133-142,146-151,154-155,162-171,173-175,177-179,181-184,188,190-210,212-214,216-218,220,222-231,233,235-247,249,251-307,309,311-317,321-341,343-344,346-348,350-351,353-361,363,365-375
+  s_9b21f6a1da0cb0::t_2c9c556d82c226 5,7,14-18,20-21,30,32,34,39,42,44,53-55,57,60,71-72,78-79,81,87-89,91,107,109,124,132,143-145,152-153,156-161,172,176,180,185-187,189,211,215,219,221,232,234,248,250,308,310,318-320,342,345,349,352,362,364
+apps/web/src/app/api/workspaces/[workspaceId]/tables/[tableId]/columns/connector/route.ts
+  s_19dba3477c458a::t_d6d5cf0f489b8c 6,102-103,106
+apps/web/src/app/api/workspaces/[workspaceId]/tables/[tableId]/rows/[rowId]/columns/[columnId]/runs/[runId]/evidence/route.test.ts
+  s_19dba3477c458a::t_6bc4f07ff33425 1-13,19-34,38-90
+  s_19dba3477c458a::t_cbc0efc2915c8a 14-18
+  s_19dba3477c458a::t_343239bd25d8e1 35-37
+packages/security/src/index.ts
+  s_19dba3477c458a::t_5f7d2001609897 6-17,22-24,26-37,42-44,49-57,74-78,80-83,87-101
+  s_19dba3477c458a::t_1bc84535429802 4-5,63-67
+  s_19dba3477c458a::t_b9b6c804f5ffde 18-21,38-41,45-48
+  s_19dba3477c458a::t_c58d38158bcc32 58-62
+  s_19dba3477c458a::t_edada17f339c8c 25,79
+  s_19dba3477c458a::t_1172c389c85575 68-73,84-86
+packages/db/src/sqlite/index.ts
+  s_19dba3477c458a::t_80ebd52783c7e0 25
+  s_19dba3477c458a::t_9f7f319670a356 34
+apps/web/src/app/globals.css
+  s_19dba3477c458a::t_d31f6b58e80cda 1224-1242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83b9d9b9d2694592c91bb1d4f0503db65914e88d",
+  "prompts": {},
+  "sessions": {
+    "s_19dba3477c458a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23a0d-c93d-7660-bc0b-060331b7605e",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    },
+    "s_1c05f5ad55404a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23843-4e10-70fb-8266-c896f6cdf779",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    },
+    "s_9b21f6a1da0cb0": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23a10-bac0-7660-bc0b-060d0dcc90c0",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
