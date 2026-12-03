@@ -1,0 +1,116 @@
+apps/worker/src/execute-writeback-delivery.ts
+  s_1be8650b3a375b::t_41917f63f928f7 82
+apps/worker/src/sandbox-runner.test.ts
+  s_1be8650b3a375b::t_ed62ce203b7db2 272-273
+  s_1be8650b3a375b::t_505f8abebcd410 39
+  s_1be8650b3a375b::t_7c095977cf17ae 156-182,213-222
+  s_1be8650b3a375b::t_e6f6b420653620 5,50-75,183-201,223-271,274
+  s_1be8650b3a375b::t_baa0bd31f44884 202-212
+  s_1be8650b3a375b::t_5f790397a554f6 275
+packages/security/src/index.ts
+  s_1be8650b3a375b::t_746d8e5b3c3d9b 60,69-72,74,76-79,92-94
+packages/security/src/index.test.ts
+  s_1be8650b3a375b::t_bf6b3e9915b206 77-103
+docs/COMMUNITY_CONNECTORS.md
+  s_1be8650b3a375b::t_f5266a2409cb3d 15-16,152-155,161-165
+packages/connectors/src/index.ts
+  s_1be8650b3a375b::t_dd50d6de43934b 65-85,160-163,211-234
+  s_1be8650b3a375b::t_c6aa252d25615b 54
+apps/workflow-worker/src/worker-heartbeat.ts
+  s_1be8650b3a375b::t_ed62ce203b7db2 36
+  s_1be8650b3a375b::t_2aef59d2e79533 1-4,20-35,37-49
+packages/connectors/src/hubspot.ts
+  s_1be8650b3a375b::t_8fb8ccd6897fd7 27,51-52,55,106,126,191,198,223,228,277
+  s_1be8650b3a375b::t_03bfbf956f953b 39
+  s_1be8650b3a375b::t_64b7e16dd1c79d 103-105,107-119,172-190,192-197,199-203
+  s_1be8650b3a375b::t_a509eb4d07a4fc 145-147,152,292-293,313,334-336,345-350
+  s_1be8650b3a375b::t_123696e4176a67 351-353
+packages/connectors/src/http.test.ts
+  s_1be8650b3a375b::t_41bffe8080b552 168,170-187
+  s_1be8650b3a375b::t_21ca0ec99b4178 153-167,169
+docs/adr/0005-versioned-connector-protocol.md
+  s_1be8650b3a375b::t_fbae62853d3431 37-43,91-93
+packages/domain/src/index.ts
+  s_1be8650b3a375b::t_07579bc1c3ba54 88,161
+packages/connector-sdk/src/index.test.ts
+  s_1be8650b3a375b::t_2e52e8baa786a2 65,96,103,105-107,109-114,237-258
+  s_1be8650b3a375b::t_6d82009b9a386d 259
+apps/workflow-worker/src/execute-cell-run.ts
+  s_1be8650b3a375b::t_7ca3d04fa17302 216-217
+  s_1be8650b3a375b::t_afc1f67a40ba5c 498-506,510
+packages/connector-sdk/README.md
+  s_1be8650b3a375b::t_f4c9a0f1c24c32 9-13,21-24
+packages/connectors/catalog/built-in-capabilities.json
+  s_1be8650b3a375b::t_0eb0ac8f087d75 100,151-152,307
+  s_1be8650b3a375b::t_07470b0e02b316 101,104-150,153-306,308-310,448-449,578-579
+packages/db/src/sqlite/enrichments.ts
+  s_1be8650b3a375b::t_634e860122499e 73,240,971
+apps/worker/src/sandbox-runner.ts
+  s_1be8650b3a375b::t_2ec87fffa52374 3
+packages/db/src/enrichments.ts
+  s_1be8650b3a375b::t_714447f2edf2de 60,340,635
+packages/connectors/src/sandbox-runner-client.ts
+  s_1be8650b3a375b::t_79c2a08011e2bb 157-162
+  s_1be8650b3a375b::t_0288ad07107cfd 41
+  s_1be8650b3a375b::t_07c1109370a148 209
+  s_1be8650b3a375b::t_231db3fb93c59c 223,229
+  s_1be8650b3a375b::t_c0f29d3b2ceb4c 310-313,318
+  s_1be8650b3a375b::t_3832fcbcf0d101 9,87,90-114,142,146-156,163-178,202-208,210-222,224-228,230-237,324-350
+  s_1be8650b3a375b::t_ed62ce203b7db2 129
+  s_1be8650b3a375b::t_9076ee2d63455e 238-239,351-352
+apps/worker/src/execute-cell-run.ts
+  s_1be8650b3a375b::t_a1f706fdacb23e 436-437
+packages/connectors/src/hubspot.test.ts
+  s_1be8650b3a375b::t_d36a0285a602d0 89,91-113
+  s_1be8650b3a375b::t_7c0e6d8fba1ef9 10,46,49,51,71-85,87-88
+  s_1be8650b3a375b::t_85904aec0b6a16 37,65,86,144-145
+  s_1be8650b3a375b::t_ed62ce203b7db2 115
+  s_1be8650b3a375b::t_ecbaa9ca327dfb 90
+apps/connector-runner/src/main.rs
+  s_1be8650b3a375b::t_2dbf4631140f3a 98
+  s_1be8650b3a375b::t_5981f073c1d3de 12,14,24,59,61,86-97,99-100
+  s_1be8650b3a375b::t_5a9c3b46845f8d 71,85
+  s_1be8650b3a375b::t_b3bc6e3161237e 101-102
+apps/web/src/lib/connector-readiness.test.ts
+  s_1be8650b3a375b::t_2f9cd128f19cf5 85-96
+packages/connectors/src/index.test.ts
+  s_1be8650b3a375b::t_3fe9bc17ffe162 6,22-24
+  s_1be8650b3a375b::t_1adeeb61b3a047 18,40-42,53,77-79
+  s_1be8650b3a375b::t_1477776b3b577a 39
+  s_1be8650b3a375b::t_c68eb2493ce95e 80
+apps/workflow-worker/src/execute-writeback-delivery.ts
+  s_1be8650b3a375b::t_c4bc02521e3ea9 61
+apps/worker/src/execute-source-run.ts
+  s_1be8650b3a375b::t_989585bf400d21 386-387
+packages/connector-sdk/src/index.ts
+  s_1be8650b3a375b::t_8e9c49af239507 3-8,10-12,81-84,91-107,109,122-135,137-138,143-146,148-155,277,353-357,359-364,374-387,389-400,402-405
+  s_1be8650b3a375b::t_ed62ce203b7db2 9,147
+  s_1be8650b3a375b::t_aae098cae25031 358,388,401
+packages/connectors/src/http.ts
+  s_1be8650b3a375b::t_d6c157577bf1ac 64,108,125,245-250
+  s_1be8650b3a375b::t_ffa581860a8204 251-252
+apps/connector-runner/src/lib.rs
+  s_1be8650b3a375b::t_4e0e7d8498c52b 15-16,231,278,440-442,463,470,501
+  s_1be8650b3a375b::t_6567d09ca11c7f 609-617
+  s_1be8650b3a375b::t_2e988ad10bbacc 608
+docs/adr/0022-capability-constrained-community-connectors.md
+  s_1be8650b3a375b::t_5a874fe80ec8db 24-30,51-53,64-68
+apps/workflow-worker/src/execute-source-run.ts
+  s_1be8650b3a375b::t_ec3b41dcbfce8d 356-357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5c188b4ac7fd6876060d4802d30f9c7cb530deda",
+  "prompts": {},
+  "sessions": {
+    "s_1be8650b3a375b": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23e10-af25-7659-b0e5-289dc3f49734",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
