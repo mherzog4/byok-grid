@@ -1,0 +1,47 @@
+packages/db/src/sqlite/workflow-runs.ts
+  s_03e8301395e361::t_9c1740c6673ff3 587-588,590-596,601-602,604-605,607,610-612,617
+  s_03e8301395e361::t_94dc85218e914e 589,613-615
+  s_03e8301395e361::t_e7a085dbe98d4e 785-787,789
+  s_03e8301395e361::t_f70b390fcb65cd 1008-1010
+  s_03e8301395e361::t_9b663e3c3c5e44 1-7,289,297-302,574-586,597-600,603,606,608-609,616,618-619,714-715,768-784,788,790-795,992-1007,1011-1024
+  s_03e8301395e361::t_d1e9cd940900f5 1025
+packages/domain/src/index.ts
+  s_03e8301395e361::t_1c4cd14b768e31 33
+packages/domain/src/workflow-step-transition.ts
+  s_03e8301395e361::t_4810fcb006184a 1-64
+docs/adr/0036-portable-visual-workflow-execution.md
+  s_03e8301395e361::t_c62c2a95ab3b80 53-61
+packages/domain/package.json
+  s_03e8301395e361::t_4529390b7f7e47 16
+packages/db/src/sqlite/workflow-runs.integration.test.ts
+  s_03e8301395e361::t_2e66f28d957233 30,285-288,298-375,515-521,562-569
+  s_46d076171889b4::t_b0176e85948716 570
+packages/domain/src/workflow-step-transition.test.ts
+  s_03e8301395e361::t_739cdb897b881e 1-53
+package-lock.json
+  s_03e8301395e361::t_19ba71110cdc25 10485-10494,10707
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f274038055a198eb2b8736e933ae1cf6fe254f00",
+  "prompts": {},
+  "sessions": {
+    "s_03e8301395e361": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a239db-f4a3-716c-90f1-2ec8786e68d8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    },
+    "s_46d076171889b4": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a23845-2f78-7659-b0e5-2858de3decf4",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Mherzog4 <matthewherzog4@gmail.com>"
+    }
+  }
+}
