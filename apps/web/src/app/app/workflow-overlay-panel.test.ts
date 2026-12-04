@@ -36,6 +36,34 @@ describe('workflow overlay accessibility', () => {
     expect(html).toContain(rowHref.replaceAll('&', '&amp;'));
   });
 
+  it('renders an omitted simulation trigger reason as accessible text', () => {
+    const note =
+      'Sample rows were not loaded because the 20-row simulation budget was exhausted.';
+    const html = renderToStaticMarkup(
+      createElement(WorkflowOverlayPanel, {
+        data: {
+          accessibleDescription: `Rows rows branch to Send. ${note}`,
+          branchLabel: 'Rows',
+          branchTone: 'neutral',
+          diagnostics: [],
+          overlay: {
+            active: false,
+            attempt: 0,
+            note,
+            reason: 'indeterminate',
+            rowCount: null,
+            rowLinks: [],
+            status: 'indeterminate',
+          },
+        },
+      })
+    );
+
+    expect(html).toContain('data-status="indeterminate"');
+    expect(html).toContain(note);
+    expect(html).not.toContain('No rows matched this route.');
+  });
+
   it('renders pending durable routes with explicit status and reason text', () => {
     const html = renderToStaticMarkup(
       createElement(WorkflowOverlayPanel, {

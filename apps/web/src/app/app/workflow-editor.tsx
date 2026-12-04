@@ -10,6 +10,7 @@ import {
   type WorkflowDraftGraph,
   type WorkflowGraph,
   type WorkflowNodeKind,
+  type WorkflowSimulationOmittedTriggerReason,
 } from '@byok-grid/domain';
 import {
   Background,
@@ -83,6 +84,7 @@ interface LoadedWorkflowSamples {
         viewId: string | null;
       };
       rows: GridSnapshot['rows'];
+      status: 'budget_exhausted' | 'load_failed' | 'loaded';
     }
   >;
 }
@@ -220,9 +222,6 @@ export function WorkflowEditor({
   const publishBlocked =
     !draft || diagnostics.some((diagnostic) => diagnostic.severity === 'error');
   const selectedSampleCount = activeSamples?.selectedRows.size ?? 0;
-  const hasSampleRows = Object.values(activeSamples?.triggers ?? {}).some(
-    ({ rows }) => rows.length > 0
-  );
   const selectedFixtureRows = Object.entries(
     activeSamples?.triggers ?? {}
   ).flatMap(([triggerId, { rows }]) => {
@@ -339,40 +338,51 @@ export function WorkflowEditor({
       const loaded: LoadedWorkflowSamples['triggers'] = {};
       const selectedRows = new Set<string>();
       let remaining = 20;
+      let failedTriggerCount = 0;
       for (const trigger of triggers) {
-        if (remaining === 0) break;
         if (trigger.data.node.kind !== 'trigger.table_rows') continue;
         const configuration = trigger.data.node.configuration;
-        const query = new URLSearchParams({ limit: String(remaining) });
-        if (configuration.viewId) query.set('view', configuration.viewId);
-        if (configuration.searchQuery) {
-          query.set('search', configuration.searchQuery);
-        }
-        const response = await fetch(
-          `/api/workspaces/${workspaceId}/tables/${configuration.tableId}?${query}`,
-          { cache: 'no-store' }
-        );
-        if (!response.ok) {
-          throw new Error(
-            `Sample rows could not load for ${trigger.data.node.name}.`
-          );
-        }
-        const snapshot = (await response.json()) as GridSnapshot;
-        const rows = snapshot.rows.slice(0, remaining);
-        loaded[trigger.id] = {
-          provenance: {
-            graphIdentity: draftIdentity,
-            searchQuery: configuration.searchQuery,
-            tableId: configuration.tableId,
-            triggerNodeId: trigger.id,
-            viewId: configuration.viewId,
-          },
-          rows,
+        const provenance = {
+          graphIdentity: draftIdentity,
+          searchQuery: configuration.searchQuery,
+          tableId: configuration.tableId,
+          triggerNodeId: trigger.id,
+          viewId: configuration.viewId,
         };
-        for (const row of rows) {
-          selectedRows.add(sampleRowKey(trigger.id, row.id));
+        if (remaining === 0) {
+          loaded[trigger.id] = {
+            provenance,
+            rows: [],
+            status: 'budget_exhausted',
+          };
+          continue;
         }
-        remaining -= rows.length;
+        try {
+          const query = new URLSearchParams({ limit: String(remaining) });
+          if (configuration.viewId) query.set('view', configuration.viewId);
+          if (configuration.searchQuery) {
+            query.set('search', configuration.searchQuery);
+          }
+          const response = await fetch(
+            `/api/workspaces/${workspaceId}/tables/${configuration.tableId}?${query}`,
+            { cache: 'no-store' }
+          );
+          if (!response.ok) throw new Error('Sample row request failed.');
+          const snapshot = (await response.json()) as GridSnapshot;
+          const rows = snapshot.rows.slice(0, remaining);
+          loaded[trigger.id] = { provenance, rows, status: 'loaded' };
+          for (const row of rows) {
+            selectedRows.add(sampleRowKey(trigger.id, row.id));
+          }
+          remaining -= rows.length;
+        } catch {
+          failedTriggerCount += 1;
+          loaded[trigger.id] = {
+            provenance,
+            rows: [],
+            status: 'load_failed',
+          };
+        }
       }
       setLoadedSamples({
         graphIdentity: draftIdentity,
@@ -385,6 +395,12 @@ export function WorkflowEditor({
       setSyntheticFixtureDrafts({});
       setSyntheticFixtureLimitError(undefined);
       setSimulation(undefined);
+      if (failedTriggerCount > 0) {
+        setMessage({
+          kind: 'error',
+          text: `Sample rows could not load for ${failedTriggerCount} trigger${failedTriggerCount === 1 ? '' : 's'}. Their simulation paths will remain indeterminate.`,
+        });
+      }
     } catch (cause) {
       setMessage({ kind: 'error', text: readableError(cause) });
     } finally {
@@ -483,8 +499,29 @@ export function WorkflowEditor({
           ]
         )
       );
+      const omittedTriggerReasons: Record<
+        string,
+        WorkflowSimulationOmittedTriggerReason
+      > = {};
+      for (const [triggerId, { rows, status }] of Object.entries(
+        activeSamples.triggers
+      )) {
+        if (status !== 'loaded') {
+          omittedTriggerReasons[triggerId] = status;
+          continue;
+        }
+        if (
+          rows.length > 0 &&
+          !rows.some((row) =>
+            activeSamples.selectedRows.has(sampleRowKey(triggerId, row.id))
+          )
+        ) {
+          omittedTriggerReasons[triggerId] = 'not_selected';
+        }
+      }
       const simulation = simulateWorkflowGraph({
         graph: draft,
+        omittedTriggerReasons,
         rowsByTriggerId,
         syntheticNodeOutputs: syntheticFixtureValidation.outputs,
       });
@@ -581,11 +618,7 @@ export function WorkflowEditor({
           {loadingSamples ? 'Loading…' : 'Load sample rows'}
         </button>
         <button
-          disabled={
-            !hasSampleRows ||
-            selectedSampleCount === 0 ||
-            hasSyntheticFixtureErrors
-          }
+          disabled={!activeSamples || hasSyntheticFixtureErrors}
           onClick={simulate}
           type="button"
         >
@@ -597,12 +630,18 @@ export function WorkflowEditor({
           </button>
         ) : null}
         {Object.entries(activeSamples?.triggers ?? {}).map(
-          ([triggerId, { rows }]) => {
+          ([triggerId, { rows, status }]) => {
             const trigger = nodes.find((node) => node.id === triggerId);
             return (
               <fieldset key={triggerId}>
                 <legend>{trigger?.data.node.name ?? 'Table trigger'}</legend>
-                {rows.length === 0 ? <span>No sample rows.</span> : null}
+                {status === 'budget_exhausted' ? (
+                  <span>Pending: the 20-row sample budget was exhausted.</span>
+                ) : status === 'load_failed' ? (
+                  <span>Pending: sample rows could not load.</span>
+                ) : rows.length === 0 ? (
+                  <span>No sample rows.</span>
+                ) : null}
                 {rows.map((row, index) => (
                   <label key={row.id}>
                     <input

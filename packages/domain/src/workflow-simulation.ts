@@ -65,10 +65,17 @@ export type WorkflowSimulationNodeOutputs = Readonly<
   Record<string, Readonly<Record<string, CellValue | undefined>> | undefined>
 >;
 
+export type WorkflowSimulationOmittedTriggerReason =
+  'budget_exhausted' | 'load_failed' | 'not_selected';
+
 /** Input for deterministic local workflow simulation. */
 export interface SimulateWorkflowGraphInput {
   /** Structurally valid portable workflow draft to compile and simulate. */
   readonly graph: WorkflowDraftGraph;
+  /** Triggers whose input is unknown because no representative sample was available. */
+  readonly omittedTriggerReasons?: Readonly<
+    Record<string, WorkflowSimulationOmittedTriggerReason | undefined>
+  >;
   /** Selected sample rows keyed by trigger node ID. */
   readonly rowsByTriggerId: Readonly<
     Record<string, readonly WorkflowSimulationRow[] | undefined>
@@ -97,6 +104,8 @@ export type WorkflowSimulationRouteReason =
 export interface WorkflowSimulationRouteResult {
   /** Whether at least one row used the route. */
   readonly active: boolean;
+  /** Optional explanation when the route cannot be determined. */
+  readonly note?: string;
   /** Why the route has its current result. */
   readonly reason: WorkflowSimulationRouteReason;
   /** Number of rows that used the route, or null when it cannot be known. */
@@ -138,6 +147,7 @@ export function parseWorkflowSimulationFixtureDraft(
  */
 export function simulateWorkflowGraph({
   graph,
+  omittedTriggerReasons = {},
   rowsByTriggerId,
   syntheticNodeOutputs = {},
 }: SimulateWorkflowGraphInput): WorkflowSimulation {
@@ -159,7 +169,12 @@ export function simulateWorkflowGraph({
   const resultsByRouteId = new Map<string, SimulatedRouteResult>();
 
   for (const step of plan.steps) {
-    const input = workflowStepInput(step, rowsByTriggerId, resultsByRouteId);
+    const input = workflowStepInput(
+      step,
+      omittedTriggerReasons,
+      rowsByTriggerId,
+      resultsByRouteId
+    );
     const output = simulateWorkflowStep(
       step,
       input,
@@ -183,7 +198,7 @@ type SimulatedRow = Readonly<{
 }>;
 
 type SimulatedStepInput =
-  | Readonly<{ kind: 'indeterminate' }>
+  | Readonly<{ kind: 'indeterminate'; note: string }>
   | Readonly<{ kind: 'rows'; rows: readonly SimulatedRow[] }>
   | Readonly<{ kind: 'upstream_inactive' }>;
 
@@ -200,10 +215,20 @@ type SimulatedRouteResult = WorkflowSimulationRouteResult &
 
 function workflowStepInput(
   step: CompiledWorkflowStep,
+  omittedTriggerReasons: NonNullable<
+    SimulateWorkflowGraphInput['omittedTriggerReasons']
+  >,
   rowsByTriggerId: SimulateWorkflowGraphInput['rowsByTriggerId'],
   resultsByRouteId: ReadonlyMap<string, SimulatedRouteResult>
 ): SimulatedStepInput {
   if (step.kind === 'trigger.table_rows') {
+    const omittedReason = omittedTriggerReasons[step.stepId];
+    if (omittedReason) {
+      return {
+        kind: 'indeterminate',
+        note: omittedTriggerNote(omittedReason),
+      };
+    }
     return {
       kind: 'rows',
       rows: (rowsByTriggerId[step.stepId] ?? []).map((row) => ({
@@ -219,7 +244,14 @@ function workflowStepInput(
   if (!inbound || inbound.reason === 'upstream_inactive') {
     return { kind: 'upstream_inactive' };
   }
-  if (inbound.reason === 'indeterminate') return { kind: 'indeterminate' };
+  if (inbound.reason === 'indeterminate') {
+    return {
+      kind: 'indeterminate',
+      note:
+        inbound.note ??
+        'Cannot determine this step because an upstream result is unknown.',
+    };
+  }
   return { kind: 'rows', rows: inbound.simulatedRows };
 }
 
@@ -242,9 +274,7 @@ function simulateWorkflowStep(
     };
   }
   if (input.kind === 'indeterminate') {
-    return indeterminateStep(
-      'Cannot determine this step because an upstream synthetic output is missing.'
-    );
+    return indeterminateStep(input.note);
   }
   if (step.kind !== 'trigger.table_rows' && input.rows.length === 0) {
     return {
@@ -377,6 +407,7 @@ function routeResult(
   if (output.routeReason) {
     return {
       active: false,
+      ...(output.result.note ? { note: output.result.note } : {}),
       reason: output.routeReason,
       rowCount: output.routeReason === 'indeterminate' ? null : 0,
       rows: [],
@@ -391,6 +422,18 @@ function routeResult(
     rows: simulatedRows.map(({ row }) => row),
     simulatedRows,
   };
+}
+
+function omittedTriggerNote(
+  reason: WorkflowSimulationOmittedTriggerReason
+): string {
+  if (reason === 'budget_exhausted') {
+    return 'Sample rows were not loaded because the 20-row simulation budget was exhausted.';
+  }
+  if (reason === 'load_failed') {
+    return 'Sample rows could not be loaded for this trigger.';
+  }
+  return 'No loaded sample rows were selected for this trigger.';
 }
 
 function outputRowsForRoute(

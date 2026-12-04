@@ -25,7 +25,7 @@ export function WorkflowOverlayPanel({
       createElement(
         'span',
         { key: 'reason' },
-        workflowRouteReasonText(data.overlay.reason)
+        data.overlay.note ?? workflowRouteReasonText(data.overlay.reason)
       )
     );
     if (data.overlay.errorMessage) {

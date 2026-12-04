@@ -120,6 +120,40 @@ function simulationRow(rowId: string, value: number): WorkflowSimulationRow {
   };
 }
 
+function directTriggerGraph(triggerCount: number): WorkflowDraftGraph {
+  return {
+    edges: Array.from({ length: triggerCount }, (_, index) => ({
+      id: simulationId(1000 + index),
+      sourceHandle: 'rows',
+      sourceNodeId: simulationId(2000 + index),
+      targetHandle: 'rows',
+      targetNodeId: simulationId(3000 + index),
+    })),
+    nodes: Array.from({ length: triggerCount }, (_, index) => [
+      {
+        configuration: { searchQuery: null, tableId: ids.table, viewId: null },
+        id: simulationId(2000 + index),
+        kind: 'trigger.table_rows' as const,
+        name: `Trigger ${index + 1}`,
+        position: { x: 0, y: index * 100 },
+      },
+      {
+        configuration: { destinationId: simulationId(4000 + index) },
+        id: simulationId(3000 + index),
+        kind: 'destination.send_webhook' as const,
+        name: `Destination ${index + 1}`,
+        position: { x: 200, y: index * 100 },
+      },
+    ]).flat(),
+    schemaVersion: 1,
+    viewport: { x: 0, y: 0, zoom: 1 },
+  };
+}
+
+function simulationId(index: number): string {
+  return `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
 function simulate(
   rows: readonly WorkflowSimulationRow[],
   syntheticNodeOutputs: Parameters<
@@ -180,13 +214,13 @@ describe('workflow simulation', () => {
   it('marks branches that depend on missing synthetic enrichment output indeterminate', () => {
     const result = simulate([matchedRow, rejectedRow], {}, 'all');
 
-    expect(result.routes[ids.edgeFilterMatched]).toEqual({
+    expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
       active: false,
       reason: 'indeterminate',
       rowCount: null,
       rows: [],
     });
-    expect(result.routes[ids.edgeFilterRejected]).toEqual({
+    expect(result.routes[ids.edgeFilterRejected]).toMatchObject({
       active: false,
       reason: 'indeterminate',
       rowCount: null,
@@ -461,6 +495,82 @@ describe('workflow simulation', () => {
       rowCount: 0,
       rows: [],
     });
+  });
+
+  it('keeps a second trigger indeterminate when the first consumes the row budget', () => {
+    const multiTriggerGraph = directTriggerGraph(2);
+    const firstTriggerId = simulationId(2000);
+    const secondTriggerId = simulationId(2001);
+    const secondEdgeId = simulationId(1001);
+    const secondDestinationId = simulationId(3001);
+    const rows = Array.from({ length: 20 }, (_, index) => ({
+      ...simulationRow(simulationId(5000 + index), index),
+      triggerNodeId: firstTriggerId,
+    }));
+
+    const result = simulateWorkflowGraph({
+      graph: multiTriggerGraph,
+      omittedTriggerReasons: { [secondTriggerId]: 'budget_exhausted' },
+      rowsByTriggerId: { [firstTriggerId]: rows },
+    });
+
+    expect(result.steps[secondTriggerId]).toMatchObject({
+      note: expect.stringContaining('20-row simulation budget'),
+      rowCount: null,
+      status: 'indeterminate',
+    });
+    expect(result.routes[secondEdgeId]).toMatchObject({
+      active: false,
+      note: expect.stringContaining('20-row simulation budget'),
+      reason: 'indeterminate',
+      rowCount: null,
+    });
+    expect(result.steps[secondDestinationId]).toMatchObject({
+      rowCount: null,
+      status: 'indeterminate',
+    });
+    expect(Object.values(result.routes)).not.toContainEqual(
+      expect.objectContaining({ reason: 'upstream_inactive' })
+    );
+  });
+
+  it('keeps triggers beyond the 20-row budget indeterminate', () => {
+    const triggerCount = 21;
+    const multiTriggerGraph = directTriggerGraph(triggerCount);
+    const rowsByTriggerId = Object.fromEntries(
+      Array.from({ length: 20 }, (_, index) => {
+        const triggerNodeId = simulationId(2000 + index);
+        return [
+          triggerNodeId,
+          [
+            {
+              ...simulationRow(simulationId(6000 + index), index),
+              triggerNodeId,
+            },
+          ],
+        ];
+      })
+    );
+    const omittedTriggerId = simulationId(2020);
+    const omittedEdgeId = simulationId(1020);
+
+    const result = simulateWorkflowGraph({
+      graph: multiTriggerGraph,
+      omittedTriggerReasons: {
+        [omittedTriggerId]: 'budget_exhausted',
+      },
+      rowsByTriggerId,
+    });
+
+    expect(result.steps[omittedTriggerId]).toMatchObject({
+      rowCount: null,
+      status: 'indeterminate',
+    });
+    expect(result.routes[omittedEdgeId]).toMatchObject({
+      reason: 'indeterminate',
+      rowCount: null,
+    });
+    expect(result.routes[omittedEdgeId]?.reason).not.toBe('no_match');
   });
 
   it('rejects more than 20 selected rows', () => {

@@ -49,6 +49,7 @@ export interface WorkflowSampleSelection {
       {
         provenance: WorkflowGridContext & { graphIdentity: string };
         rows: readonly { id: string }[];
+        status: 'budget_exhausted' | 'load_failed' | 'loaded';
       }
     >
   >;
@@ -340,7 +341,7 @@ export function decorateWorkflowCanvas(
       const targetName =
         nodesById.get(edge.target)?.data.node.name ?? 'workflow node';
       const statusText = routeOverlay
-        ? ` ${workflowRowCountText(routeOverlay.rowCount)}. ${routeOverlay.status}. ${workflowRouteReasonText(routeOverlay.reason)} Attempt ${routeOverlay.attempt}.`
+        ? ` ${workflowRowCountText(routeOverlay.rowCount)}. ${routeOverlay.status}. ${routeOverlay.note ?? workflowRouteReasonText(routeOverlay.reason)} Attempt ${routeOverlay.attempt}.`
         : '';
       const accessibleDescription = `${sourceName} ${edge.data.branchLabel.toLowerCase()} branch to ${targetName}.${statusText}`;
       return {
@@ -385,6 +386,7 @@ export function workflowSimulationToCanvasOverlay(
                 ? 1
                 : 0,
             ...(completeRowsLink ? { completeRowsLink } : {}),
+            ...(route.note ? { note: route.note } : {}),
             reason: route.reason,
             rowCount: route.rowCount,
             rowLinks: route.rows.slice(0, 5).map((row, index) => ({
@@ -656,7 +658,11 @@ export function workflowSampleSelectionIdentity(
     selectedRows: [...selection.selectedRows].sort(),
     triggers: Object.entries(selection.triggers)
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([triggerId, trigger]) => [triggerId, trigger.provenance]),
+      .map(([triggerId, trigger]) => [
+        triggerId,
+        trigger.provenance,
+        trigger.status,
+      ]),
   });
 }
 

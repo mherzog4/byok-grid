@@ -276,6 +276,34 @@ describe('workflow editor model', () => {
     });
   });
 
+  it('includes an omitted-trigger reason in the route accessibility label', () => {
+    const note =
+      'Sample rows were not loaded because the 20-row simulation budget was exhausted.';
+    const overlay = workflowSimulationToCanvasOverlay(
+      {
+        routes: {
+          '00000000-0000-4000-8000-000000000101': {
+            active: false,
+            note,
+            reason: 'indeterminate',
+            rowCount: null,
+            rows: [],
+          },
+        },
+        steps: {},
+      },
+      'workspace-1'
+    );
+    const decorated = decorateWorkflowCanvas(
+      workflowDraftToCanvas(draft()),
+      [],
+      overlay
+    );
+
+    expect(decorated.edges[0]?.ariaLabel).toContain(note);
+    expect(decorated.edges[0]?.ariaLabel).not.toContain('inactive');
+  });
+
   it('validates typed synthetic fixtures with bounded accessible errors', () => {
     const numberKey = workflowSyntheticFixtureKey(filterId, rowId);
     const valid = validateWorkflowSyntheticFixtureDrafts({
@@ -368,6 +396,7 @@ describe('workflow editor model', () => {
         viewId: null as string | null,
       },
       rows: [{ id: 'row-1' }, { id: 'row-2' }],
+      status: 'loaded' as const,
     };
     const identity = (
       selectedRows: ReadonlySet<string>,
@@ -417,6 +446,9 @@ describe('workflow editor model', () => {
         ...trigger,
         provenance: { ...trigger.provenance, searchQuery: 'new search' },
       })
+    ).not.toBe(identity(oneSelected));
+    expect(
+      identity(oneSelected, { ...trigger, status: 'budget_exhausted' })
     ).not.toBe(identity(oneSelected));
 
     const fixtures = updateWorkflowSyntheticFixtureDrafts(
