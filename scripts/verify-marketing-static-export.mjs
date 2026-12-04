@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,13 +22,9 @@ export function verifyMarketingStaticExport(outputDirectory) {
     }
   }
 
-  const openGraphImage = readdirSync(outputDirectory, {
-    withFileTypes: true,
-  }).find(
-    (entry) => entry.isFile() && entry.name.startsWith('opengraph-image')
-  )?.name;
-  if (!openGraphImage) {
-    throw new Error('Marketing static export is missing its Open Graph image.');
+  const openGraphImage = 'opengraph-image.png';
+  if (!existsSync(path.join(outputDirectory, openGraphImage))) {
+    throw new Error('Marketing static export is missing opengraph-image.png.');
   }
   const image = readFileSync(path.join(outputDirectory, openGraphImage));
   if (!image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {

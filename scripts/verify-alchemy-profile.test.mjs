@@ -6,6 +6,12 @@ import { productionDomainForStage } from '../deploy/alchemy/stage.mjs';
 const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
 );
+const marketingPackageJson = JSON.parse(
+  readFileSync(
+    new URL('../apps/marketing/package.json', import.meta.url),
+    'utf8'
+  )
+);
 const stack = readFileSync(
   new URL('../deploy/alchemy/alchemy.run.ts', import.meta.url),
   'utf8'
@@ -28,6 +34,8 @@ test('only prod can attach the configured marketing domain', () => {
     productionDomainForStage('staging', 'www.example.test'),
     undefined
   );
+  assert.equal(productionDomainForStage('prod', undefined), undefined);
+  assert.equal(productionDomainForStage('prod', '   '), undefined);
 });
 
 test('rejects non-hostname production domain values', () => {
@@ -43,7 +51,7 @@ test('rejects non-hostname production domain values', () => {
   }
 });
 
-test('Alchemy scripts do not bypass interactive approval', () => {
+test('Alchemy scripts keep deploy approval and plan non-interactive', () => {
   for (const name of [
     'alchemy:dev',
     'alchemy:plan',
@@ -54,6 +62,11 @@ test('Alchemy scripts do not bypass interactive approval', () => {
     assert.equal(typeof command, 'string');
     assert.doesNotMatch(command, /(?:^|\s)(?:--yes|-y)(?:\s|$)/u);
   }
+  assert.match(packageJson.scripts['alchemy:plan'], /--no-input/u);
+});
+
+test('the exported marketing app has no incompatible Next.js server command', () => {
+  assert.equal(marketingPackageJson.scripts.start, undefined);
 });
 
 test('CI checks the profile without cloud operations', () => {
@@ -75,9 +88,11 @@ test('the static marketing stack has no product data or secret bindings', () => 
   }
   assert.doesNotMatch(stack, /\bmain\s*:/u);
   assert.match(stack, /Cloudflare\.Website\.StaticSite/u);
-  assert.match(
-    stack,
-    /dev \? Alchemy\.localState\(\) : Cloudflare\.state\(\)/u
-  );
+  assert.match(stack, /state: Alchemy\.localState\(\)/u);
+  assert.doesNotMatch(stack, /Cloudflare\.state\(/u);
+  assert.match(stack, /NEXT_PUBLIC_SITE_URL/u);
+  assert.match(stack, /NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL/u);
+  assert.match(stack, /domain: domain \?\? null/u);
+  assert.match(stack, /workersDev: domain === undefined/u);
   assert.match(stack, /port: 8788/u);
 });

@@ -7,7 +7,6 @@
     "build": "next build",
     "dev": "next dev --port 3001",
     "lint": "eslint .",
-    "start": "next start --port 3001",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

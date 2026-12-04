@@ -12,7 +12,7 @@
     "alchemy:deploy": "alchemy deploy --config deploy/alchemy/alchemy.run.ts --detailed",
     "alchemy:destroy": "alchemy destroy --config deploy/alchemy/alchemy.run.ts",
     "alchemy:dev": "alchemy dev --config deploy/alchemy/alchemy.run.ts",
-    "alchemy:plan": "alchemy plan --config deploy/alchemy/alchemy.run.ts --detailed",
+    "alchemy:plan": "alchemy plan --no-input --config deploy/alchemy/alchemy.run.ts --detailed",
     "alchemy:typecheck": "tsc --noEmit -p deploy/alchemy/tsconfig.json",
     "benchmark:grid": "npm run benchmark:grid --workspace=@byok-grid/db",
     "build": "turbo run build",

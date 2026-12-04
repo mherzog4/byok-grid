@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -61,7 +67,23 @@ test('rejects an export without an Open Graph image', () => {
     rmSync(path.join(directory, 'opengraph-image.png'));
     assert.throws(
       () => verifyMarketingStaticExport(directory),
-      /missing its Open Graph image/u
+      /missing opengraph-image\.png/u
+    );
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+});
+
+test('rejects an extensionless Open Graph image', () => {
+  const directory = fixture();
+  try {
+    renameSync(
+      path.join(directory, 'opengraph-image.png'),
+      path.join(directory, 'opengraph-image')
+    );
+    assert.throws(
+      () => verifyMarketingStaticExport(directory),
+      /missing opengraph-image\.png/u
     );
   } finally {
     rmSync(directory, { force: true, recursive: true });

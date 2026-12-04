@@ -12,7 +12,8 @@ From the repository root:
 npm run dev:marketing
 ```
 
-Open <http://localhost:3001>. Validate the production output with:
+Open <http://localhost:3001>. The app uses static export, so it has no
+`next start` command. Validate the production output with:
 
 ```text
 npm run build:marketing
@@ -31,9 +32,11 @@ deployments from the self-hosted product app.
 The site requires no secret environment variables. Set the provider-neutral
 `NEXT_PUBLIC_SITE_URL` when a host needs an explicit canonical origin. Vercel's
 `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` remains a compatibility fallback,
-and local production builds fall back to `byok-grid.vercel.app`. The checked-in
-`vercel.json` keeps the security headers that the former runtime Next.js header
-configuration supplied.
+and local production builds fall back to `byok-grid.vercel.app`. The Open Graph
+image is the static `public/opengraph-image.png` asset, so every host uploads it
+with a `.png` path and `image/png` media type. The checked-in `vercel.json` keeps
+the security headers that the former runtime Next.js header configuration
+supplied.
 
 Use Vercel's ordinary Git integration:
 
