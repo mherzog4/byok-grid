@@ -111,6 +111,7 @@ export async function executeSqliteCellRun(
           output = await executeBuiltInAction({
             actionId: execution.run.actionId,
             connectorId: execution.run.connectorId,
+            connectorVersion: execution.run.connectorVersion,
             context: {
               abortSignal: controller.signal,
               allowedHosts: new Set(

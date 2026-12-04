@@ -30,10 +30,7 @@ export function ConnectorColumnForm({
     connector.actions.map((action) => ({
       action,
       connector,
-      unsupportedReason:
-        connector.id === 'http'
-          ? 'Use the HTTPS lookup form for HTTP columns.'
-          : null,
+      unsupportedReason: connectorUnsupportedReason(connector.id),
     }))
   );
   const initialAction =
@@ -300,6 +297,16 @@ function readinessLabel(
   reason: ConnectorActionReadiness['reasons'][number]
 ): string {
   return reason.replaceAll('_', ' ');
+}
+
+function connectorUnsupportedReason(connectorId: string): string | null {
+  if (connectorId === 'http') {
+    return 'Use the HTTPS lookup form for HTTP columns.';
+  }
+  if (connectorId === 'hubspot') {
+    return 'Creation is blocked until this connector has a previous executable release for safe rollback.';
+  }
+  return null;
 }
 
 function parseLiteralValue(

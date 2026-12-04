@@ -5,13 +5,17 @@ import {
 import {
   getSqliteGridSnapshot,
   latestSqliteWorkerHeartbeat,
+  listSqliteConnectorColumnIdentities,
   listSqliteCredentialMetadata,
   listSqliteWorkspaceConnectorRevocations,
   SqliteConnectorRevocationAccessError,
   SqliteCredentialAccessError,
   SqliteGridAccessError,
 } from '@byok-grid/db';
-import { projectConnectorReadiness } from '@/lib/connector-readiness';
+import {
+  projectConnectorColumnReadiness,
+  projectConnectorReadiness,
+} from '@/lib/connector-readiness';
 import { getApiUser } from '@/lib/grid-api';
 import { unexpectedApiErrorResponse } from '@/lib/request-correlation';
 import { sqliteDb } from '@/lib/sqlite-database';
@@ -34,6 +38,7 @@ export async function GET(request: Request, context: RouteContext) {
     const [
       credentials,
       grid,
+      connectorColumns,
       revocations,
       workerHeartbeat,
       communityWorkerHeartbeat,
@@ -43,6 +48,11 @@ export async function GET(request: Request, context: RouteContext) {
         workspaceId,
       }),
       getSqliteGridSnapshot(sqliteDb, {
+        tableId,
+        userId: user.id,
+        workspaceId,
+      }),
+      listSqliteConnectorColumnIdentities(sqliteDb, {
         tableId,
         userId: user.id,
         workspaceId,
@@ -70,8 +80,17 @@ export async function GET(request: Request, context: RouteContext) {
       ).length,
       workerHeartbeat,
     });
+    const columnReadiness = projectConnectorColumnReadiness({
+      columns: connectorColumns,
+      communityConnectors,
+      communityWorkerHeartbeat,
+      credentials,
+      now: new Date(),
+      revocations,
+      workerHeartbeat,
+    });
     return Response.json(
-      { readiness },
+      { columnReadiness, readiness },
       { headers: { 'cache-control': 'private, no-store' } }
     );
   } catch (error) {

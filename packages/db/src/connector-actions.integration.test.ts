@@ -91,6 +91,7 @@ describe.skipIf(!testDatabaseUrl)('connector action queue', () => {
         actionId: 'domain_search',
         allowedHosts: ['api.hunter.io'],
         connectorId: 'hunter',
+        connectorVersion: '1.1.0',
         credentialId: credential.id,
         inputBindings: {
           domain: { columnId: domainColumn!.id, kind: 'column' },
@@ -99,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)('connector action queue', () => {
         manifestSha256: 'a'.repeat(64),
         name: 'Hunter contacts',
         outputValueType: 'json',
-        protocolVersion: '1.1',
+        protocolVersion: '1.2',
         tableId: table!.id,
         userId: owner!.id,
         workspaceId: workspace.id,
@@ -115,11 +116,21 @@ describe.skipIf(!testDatabaseUrl)('connector action queue', () => {
         .where(eq(connectorColumnPins.columnId, connectorColumn.id));
       expect(storedColumn?.configuration).not.toHaveProperty('allowedHosts');
       expect(storedColumn?.configuration).not.toHaveProperty('manifestSha256');
+      expect(storedColumn?.configuration).toMatchObject({
+        connectorVersion: '1.0.0',
+        protocolVersion: '1.1',
+      });
       expect(storedPin).toEqual({
         allowedHosts: ['api.hunter.io'],
+        artifactSha256: null,
         columnId: connectorColumn.id,
+        connectorVersion: '1.1.0',
         manifestSha256: 'a'.repeat(64),
-        protocolVersion: '1.1',
+        protocolVersion: '1.2',
+        publisherKeyIds: [],
+        registrySha256: null,
+        tableId: table!.id,
+        workspaceId: workspace.id,
       });
 
       const queued = await queueEnrichmentCellRun(db, {
@@ -142,10 +153,11 @@ describe.skipIf(!testDatabaseUrl)('connector action queue', () => {
         actionId: 'domain_search',
         allowedHosts: ['api.hunter.io'],
         connectorId: 'hunter',
+        connectorVersion: '1.1.0',
         credentialId: credential.id,
         input: { domain: 'acme.example', limit: 7 },
         manifestSha256: 'a'.repeat(64),
-        protocolVersion: '1.1',
+        protocolVersion: '1.2',
         status: 'queued',
       });
       expect(event?.payload).toMatchObject({

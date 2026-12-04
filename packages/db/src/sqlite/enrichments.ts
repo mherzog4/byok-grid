@@ -1,3 +1,7 @@
+import {
+  getBuiltInConnectorManifest,
+  getRollbackCompatibleConnectorIdentity,
+} from '@byok-grid/connectors';
 import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import {
   connectorActionColumnConfigurationSchema,
@@ -94,22 +98,34 @@ export async function createSqliteConnectorActionColumn(
     registrySha256: input.registrySha256,
     runMode: input.runMode,
   });
+  const rollbackIdentity = getRollbackCompatibleConnectorIdentity({
+    id: configuration.connectorId,
+    protocolVersion: configuration.protocolVersion,
+    version: configuration.connectorVersion,
+  });
+  if (!rollbackIdentity) {
+    throw new SqliteEnrichmentValidationError(
+      `Connector ${configuration.connectorId}@${configuration.connectorVersion} cannot be created during the rollback-safe release window.`
+    );
+  }
+  const rollbackIsBuiltIn = Boolean(
+    getBuiltInConnectorManifest(
+      configuration.connectorId,
+      rollbackIdentity.version
+    )
+  );
   const persistedConfiguration = {
     actionId: configuration.actionId,
-    artifactSha256: configuration.artifactSha256,
+    artifactSha256: rollbackIsBuiltIn ? null : configuration.artifactSha256,
     connectorId: configuration.connectorId,
-    connectorVersion: configuration.connectorVersion,
+    connectorVersion: rollbackIdentity.version,
     credentialId: configuration.credentialId,
     inputBindings: configuration.inputBindings,
     kind: configuration.kind,
     outputValueType: configuration.outputValueType,
-    // Rollback readers reject protocol 1.2; the pin row carries the actual protocol.
-    protocolVersion:
-      configuration.protocolVersion === '1.2'
-        ? ('1.1' as const)
-        : configuration.protocolVersion,
-    publisherKeyIds: configuration.publisherKeyIds,
-    registrySha256: configuration.registrySha256,
+    protocolVersion: rollbackIdentity.protocolVersion,
+    publisherKeyIds: rollbackIsBuiltIn ? [] : configuration.publisherKeyIds,
+    registrySha256: rollbackIsBuiltIn ? null : configuration.registrySha256,
     runMode: configuration.runMode,
   };
   const name = input.name.trim();
@@ -226,9 +242,15 @@ export async function createSqliteConnectorActionColumn(
     if (!created) throw new Error('The connector column could not be created.');
     await tx.insert(connectorColumnPins).values({
       allowedHosts: configuration.allowedHosts,
+      artifactSha256: configuration.artifactSha256,
       columnId: created.id,
+      connectorVersion: configuration.connectorVersion,
       manifestSha256: configuration.manifestSha256,
       protocolVersion: configuration.protocolVersion,
+      publisherKeyIds: configuration.publisherKeyIds,
+      registrySha256: configuration.registrySha256,
+      tableId: input.tableId,
+      workspaceId: input.workspaceId,
     });
     if (sourceColumnIds.length > 0) {
       await tx.insert(columnDependencies).values(
@@ -268,8 +290,26 @@ export async function createSqliteHttpEnrichmentColumn(
     runMode: input.runMode,
   });
   assertCredentialFreeHttpsUrl(configuration.baseUrl, 'Enrichment endpoints');
+  const url = new URL(configuration.baseUrl);
   return createSqliteHttpColumn(db, {
-    configuration,
+    configuration: {
+      actionId: configuration.actionId,
+      baseUrl: configuration.baseUrl,
+      connectorId: configuration.connectorId,
+      credentialId: configuration.credentialId,
+      inputColumnId: configuration.inputColumnId,
+      queryParameter: configuration.queryParameter,
+      runMode: configuration.runMode,
+    },
+    connectorPin: {
+      allowedHosts: [url.hostname.toLowerCase()],
+      artifactSha256: null,
+      connectorVersion: configuration.connectorVersion,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+      publisherKeyIds: [],
+      registrySha256: null,
+    },
     credentialIds: configuration.credentialId
       ? [configuration.credentialId]
       : [],
@@ -334,6 +374,15 @@ async function createSqliteHttpColumn(
   db: SqliteDatabase,
   input: EnrichmentScope & {
     configuration: Readonly<Record<string, unknown>>;
+    connectorPin?: Readonly<{
+      allowedHosts: readonly string[];
+      artifactSha256: string | null;
+      connectorVersion: string;
+      manifestSha256: string | null;
+      protocolVersion: '1.0' | '1.1' | '1.2';
+      publisherKeyIds: readonly string[];
+      registrySha256: string | null;
+    }>;
     credentialIds: readonly string[];
     errorLabel: 'enrichment' | 'waterfall';
     inputColumnId: string;
@@ -434,6 +483,14 @@ async function createSqliteHttpColumn(
         valueType: columns.valueType,
       });
     if (!created) throw new Error('The HTTP column could not be created.');
+    if (input.connectorPin) {
+      await tx.insert(connectorColumnPins).values({
+        ...input.connectorPin,
+        columnId: created.id,
+        tableId: input.tableId,
+        workspaceId: input.workspaceId,
+      });
+    }
     await tx.insert(columnDependencies).values({
       columnId: created.id,
       dependsOnColumnId: sourceColumn.id,
@@ -859,17 +916,28 @@ async function queueConnectorActionRun(
   const [pin] = await tx
     .select({
       allowedHosts: connectorColumnPins.allowedHosts,
+      artifactSha256: connectorColumnPins.artifactSha256,
+      connectorVersion: connectorColumnPins.connectorVersion,
       manifestSha256: connectorColumnPins.manifestSha256,
       protocolVersion: connectorColumnPins.protocolVersion,
+      publisherKeyIds: connectorColumnPins.publisherKeyIds,
+      registrySha256: connectorColumnPins.registrySha256,
     })
     .from(connectorColumnPins)
-    .where(eq(connectorColumnPins.columnId, input.columnId))
+    .where(
+      and(
+        eq(connectorColumnPins.columnId, input.columnId),
+        eq(connectorColumnPins.tableId, input.tableId),
+        eq(connectorColumnPins.workspaceId, input.workspaceId)
+      )
+    )
     .limit(1);
+  const identity = pin ?? configuration.data;
   await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
-    artifactSha256: configuration.data.artifactSha256,
+    artifactSha256: identity.artifactSha256,
     connectorId: configuration.data.connectorId,
-    connectorVersion: configuration.data.connectorVersion,
-    publisherKeyIds: configuration.data.publisherKeyIds,
+    connectorVersion: identity.connectorVersion,
+    publisherKeyIds: identity.publisherKeyIds,
   });
   if (configuration.data.credentialId) {
     const [credential] = await tx
@@ -946,23 +1014,19 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.data.actionId,
-    allowedHosts: pin ? pin.allowedHosts : configuration.data.allowedHosts,
-    artifactSha256: configuration.data.artifactSha256,
+    allowedHosts: identity.allowedHosts,
+    artifactSha256: identity.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
-    connectorVersion: configuration.data.connectorVersion,
+    connectorVersion: identity.connectorVersion,
     credentialId: configuration.data.credentialId,
     id: input.runId,
     input: actionInput,
     inputFingerprint,
-    manifestSha256: pin
-      ? pin.manifestSha256
-      : configuration.data.manifestSha256,
-    protocolVersion: pin
-      ? pin.protocolVersion
-      : configuration.data.protocolVersion,
-    publisherKeyIds: configuration.data.publisherKeyIds,
-    registrySha256: configuration.data.registrySha256,
+    manifestSha256: identity.manifestSha256,
+    protocolVersion: identity.protocolVersion,
+    publisherKeyIds: identity.publisherKeyIds,
+    registrySha256: identity.registrySha256,
     workspaceId: input.workspaceId,
   });
   if (input.dispatch) {
@@ -988,6 +1052,33 @@ async function queueSqliteHttpRun(
     typeof httpEnrichmentColumnConfigurationSchema.parse
   >
 ): Promise<CellRunInput> {
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      artifactSha256: connectorColumnPins.artifactSha256,
+      connectorVersion: connectorColumnPins.connectorVersion,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+      publisherKeyIds: connectorColumnPins.publisherKeyIds,
+      registrySha256: connectorColumnPins.registrySha256,
+    })
+    .from(connectorColumnPins)
+    .where(
+      and(
+        eq(connectorColumnPins.columnId, input.columnId),
+        eq(connectorColumnPins.tableId, input.tableId),
+        eq(connectorColumnPins.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  const connectorVersion =
+    pin?.connectorVersion ?? configuration.connectorVersion;
+  await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
+    artifactSha256: pin?.artifactSha256 ?? null,
+    connectorId: configuration.connectorId,
+    connectorVersion,
+    publisherKeyIds: pin?.publisherKeyIds ?? [],
+  });
   if (configuration.credentialId) {
     const [credential] = await tx
       .select({ id: credentials.id })
@@ -1032,16 +1123,19 @@ async function queueSqliteHttpRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
-    allowedHosts: [requestUrl.hostname.toLowerCase()],
-    protocolVersion: configuration.protocolVersion,
+    allowedHosts: pin?.allowedHosts ?? [requestUrl.hostname.toLowerCase()],
+    artifactSha256: pin?.artifactSha256 ?? null,
+    protocolVersion: pin?.protocolVersion ?? configuration.protocolVersion,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
-    connectorVersion: configuration.connectorVersion,
+    connectorVersion,
     credentialId: configuration.credentialId,
     id: input.runId,
     input: requestInput,
     inputFingerprint,
-    manifestSha256: configuration.manifestSha256,
+    manifestSha256: pin?.manifestSha256 ?? configuration.manifestSha256,
+    publisherKeyIds: pin?.publisherKeyIds ?? [],
+    registrySha256: pin?.registrySha256 ?? null,
     workspaceId: input.workspaceId,
   });
   if (input.dispatch) await insertCellRunOutboxEvent(tx, durableInput);

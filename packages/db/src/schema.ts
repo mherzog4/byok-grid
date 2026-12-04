@@ -24,6 +24,7 @@ import {
   jsonb,
   numeric,
   pgEnum,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -526,27 +527,52 @@ export const columns = pgTable(
 export const connectorColumnPins = pgTable(
   'connector_column_pins',
   {
-    columnId: uuid('column_id')
-      .primaryKey()
-      .references(() => columns.id, { onDelete: 'cascade' }),
+    columnId: uuid('column_id').primaryKey(),
+    workspaceId: uuid('workspace_id').notNull(),
+    tableId: uuid('table_id').notNull(),
+    connectorVersion: text('connector_version').notNull(),
     allowedHosts: text('allowed_hosts')
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
     manifestSha256: text('manifest_sha256'),
+    artifactSha256: text('artifact_sha256'),
+    registrySha256: text('registry_sha256'),
+    publisherKeyIds: text('publisher_key_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     protocolVersion: text('protocol_version').notNull(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.columnId, table.tableId, table.workspaceId],
+      foreignColumns: [columns.id, columns.tableId, columns.workspaceId],
+      name: 'connector_column_pins_column_table_workspace_fk',
+    }).onDelete('cascade'),
+    index('connector_column_pins_workspace_table_idx').on(
+      table.workspaceId,
+      table.tableId
+    ),
     check(
-      'connector_column_pins_manifest_digest_shape',
-      sql`${table.manifestSha256} is null or ${table.manifestSha256} ~ '^[0-9a-f]{64}$'`
+      'connector_column_pins_version_shape',
+      sql`${table.connectorVersion} ~ '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$'`
+    ),
+    check(
+      'connector_column_pins_digest_shape',
+      sql`(${table.manifestSha256} is null or ${table.manifestSha256} ~ '^[0-9a-f]{64}$') and (${table.artifactSha256} is null or ${table.artifactSha256} ~ '^[0-9a-f]{64}$') and (${table.registrySha256} is null or ${table.registrySha256} ~ '^[0-9a-f]{64}$')`
     ),
     check(
       'connector_column_pins_protocol_version',
       sql`${table.protocolVersion} in ('1.0', '1.1', '1.2')`
     ),
+    pgPolicy('tenant_member_access', {
+      for: 'all',
+      using: sql`byok_grid_private.is_workspace_member(${table.workspaceId})`,
+      withCheck: sql`byok_grid_private.is_workspace_member(${table.workspaceId})`,
+    }),
   ]
-);
+).enableRLS();
 
 export const savedGridViews = pgTable(
   'saved_grid_views',

@@ -1,7 +1,13 @@
-import { projectConnectorCapability } from '@byok-grid/connectors';
-import type { ConnectorManifest } from '@byok-grid/connectors';
+import {
+  getBuiltInConnectorManifest,
+  projectConnectorCapability,
+  type ConnectorManifest,
+} from '@byok-grid/connectors';
 import { describe, expect, it } from 'vitest';
-import { projectConnectorReadiness } from './connector-readiness';
+import {
+  projectConnectorColumnReadiness,
+  projectConnectorReadiness,
+} from './connector-readiness';
 
 const manifest = {
   actions: [
@@ -175,6 +181,110 @@ describe('connector readiness projection', () => {
         ],
       })
     ).toMatchObject({ ready: false, reasons: ['publisher_revoked'] });
+  });
+
+  it('projects old built-in versions and applies only matching version revocations', () => {
+    const oldHunter = getBuiltInConnectorManifest('hunter', '1.0.0')!;
+    const column = {
+      actionId: 'domain_search',
+      artifactSha256: null,
+      columnId: 'column-old-hunter',
+      connectorId: 'hunter',
+      connectorVersion: '1.0.0',
+      credentialId: 'hunter-credential',
+      manifestSha256: projectConnectorCapability(oldHunter).manifestSha256,
+      protocolVersion: '1.1' as const,
+      publisherKeyIds: [],
+      registrySha256: null,
+    };
+    const base = {
+      columns: [column],
+      communityConnectors: [],
+      communityWorkerHeartbeat: null,
+      credentials: [
+        {
+          connectorId: 'hunter',
+          createdAt: new Date(0),
+          id: 'hunter-credential',
+          lastUsedAt: null,
+          name: 'Hunter key',
+          revokedAt: null,
+        },
+      ],
+      now: new Date('2026-01-01T00:00:30.000Z'),
+      workerHeartbeat: {
+        observedAt: new Date('2026-01-01T00:00:00.000Z'),
+        registrySha256: null,
+      },
+    };
+    const versionRevocation = (connectorVersion: string) => ({
+      createdAt: new Date(0),
+      createdByUserId: null,
+      id: `revocation-${connectorVersion}`,
+      liftedAt: null,
+      liftedByUserId: null,
+      reason: 'Version incident response.',
+      target: {
+        connectorId: 'hunter',
+        connectorVersion,
+        kind: 'version' as const,
+      },
+      targetKey: `version:hunter@${connectorVersion}`,
+    });
+
+    expect(
+      projectConnectorColumnReadiness({
+        ...base,
+        revocations: [versionRevocation('1.1.0')],
+      })
+    ).toEqual([expect.objectContaining({ ready: true, reasons: [] })]);
+    expect(
+      projectConnectorColumnReadiness({
+        ...base,
+        revocations: [versionRevocation('1.0.0')],
+      })
+    ).toEqual([
+      expect.objectContaining({
+        connectorVersion: '1.0.0',
+        ready: false,
+        reasons: ['version_revoked'],
+      }),
+    ]);
+  });
+
+  it('blocks a column when its exact pinned version is unavailable', () => {
+    expect(
+      projectConnectorColumnReadiness({
+        columns: [
+          {
+            actionId: 'domain_search',
+            artifactSha256: null,
+            columnId: 'missing-version',
+            connectorId: 'hunter',
+            connectorVersion: '9.9.9',
+            credentialId: null,
+            manifestSha256: null,
+            protocolVersion: '1.1',
+            publisherKeyIds: [],
+            registrySha256: null,
+          },
+        ],
+        communityConnectors: [],
+        communityWorkerHeartbeat: null,
+        credentials: [],
+        now: new Date('2026-01-01T00:00:30.000Z'),
+        revocations: [],
+        workerHeartbeat: {
+          observedAt: new Date('2026-01-01T00:00:00.000Z'),
+          registrySha256: null,
+        },
+      })
+    ).toEqual([
+      expect.objectContaining({
+        ready: false,
+        reasons: ['version_unavailable'],
+      }),
+    ]);
   });
 
   it('reports deterministic credential, input, runner, worker, and trust reasons', () => {

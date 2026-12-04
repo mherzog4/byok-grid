@@ -1,6 +1,7 @@
 import { readApiJsonBody } from '@/lib/request-body';
 import {
   getConnectorManifest,
+  getRollbackCompatibleConnectorIdentity,
   getSandboxConnector,
   loadSandboxConnectorRegistry,
   projectConnectorCapability,
@@ -60,6 +61,20 @@ export async function POST(request: Request, context: RouteContext) {
   if (!manifest || !action) {
     return Response.json(
       { error: 'The connector action is not installed.' },
+      { status: 422 }
+    );
+  }
+  if (
+    !getRollbackCompatibleConnectorIdentity({
+      id: manifest.id,
+      protocolVersion: manifest.protocolVersion,
+      version: manifest.version,
+    })
+  ) {
+    return Response.json(
+      {
+        error: `${manifest.displayName} cannot create rollback-safe columns until a previous executable release exists.`,
+      },
       { status: 422 }
     );
   }

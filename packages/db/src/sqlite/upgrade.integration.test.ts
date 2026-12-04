@@ -67,6 +67,15 @@ describe('SQLite N-1 upgrade compatibility', () => {
           sql: 'insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, ?, ?, ?, ?)',
         },
         {
+          args: [
+            'upgrade-column',
+            '["api.hunter.io"]',
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            '1.1',
+          ],
+          sql: 'insert into connector_column_pins (column_id, allowed_hosts, manifest_sha256, protocol_version) values (?, ?, ?, ?)',
+        },
+        {
           args: ['upgrade-row', 'upgrade-workspace', 'upgrade-table', 'a'],
           sql: 'insert into rows (id, workspace_id, table_id, position) values (?, ?, ?, ?)',
         },
@@ -109,7 +118,7 @@ describe('SQLite N-1 upgrade compatibility', () => {
       "select name from sqlite_master where type = 'table' and name = 'connector_column_pins'"
     );
     expect(beforeUpgrade.rows).toHaveLength(1);
-    expect(beforePins.rows).toHaveLength(0);
+    expect(beforePins.rows).toHaveLength(1);
     expect(
       beforeHeartbeatColumns.rows.some(
         (column) => column.name === 'registry_sha256'
@@ -140,14 +149,15 @@ describe('SQLite N-1 upgrade compatibility', () => {
       args: ['upgrade-column'],
       sql: 'select configuration from columns where id = ?',
     });
-    const pinCount = await handle.client.execute(
-      'select count(*) from connector_column_pins'
-    );
+    const migratedPin = await handle.client.execute({
+      args: ['upgrade-column'],
+      sql: 'select workspace_id, table_id, connector_version, allowed_hosts, manifest_sha256, artifact_sha256, registry_sha256, publisher_key_ids, protocol_version from connector_column_pins where column_id = ?',
+    });
     const integrity = await handle.client.execute('PRAGMA quick_check');
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(12);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(13);
     expect(addedTable.rows).toHaveLength(1);
     expect(
       heartbeatColumns.rows.some((column) => column.name === 'registry_sha256')
@@ -163,7 +173,18 @@ describe('SQLite N-1 upgrade compatibility', () => {
     expect(migratedColumn.rows[0]?.configuration).toContain(
       '"protocolVersion":"1.1"'
     );
-    expect(Number(pinCount.rows[0]?.[0])).toBe(0);
+    expect(migratedPin.rows[0]).toEqual({
+      allowed_hosts: '["api.hunter.io"]',
+      artifact_sha256: null,
+      connector_version: '1.0.0',
+      manifest_sha256:
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      protocol_version: '1.1',
+      publisher_key_ids: '[]',
+      registry_sha256: null,
+      table_id: 'upgrade-table',
+      workspace_id: 'upgrade-workspace',
+    });
     expect(integrity.rows[0]?.[0]).toBe('ok');
     expect(foreignKeys.rows).toHaveLength(0);
   });

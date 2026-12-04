@@ -2,6 +2,7 @@ import {
   ensureSqlitePersonalWorkspace,
   getSqliteGridSnapshot,
   latestSqliteWorkerHeartbeat,
+  listSqliteConnectorColumnIdentities,
   listSqliteCredentialMetadata,
   listSqliteIngestionEndpoints,
   listSqliteSources,
@@ -17,7 +18,10 @@ import {
   loadSandboxConnectorRegistry,
   summarizeInstalledSandboxConnectors,
 } from '@byok-grid/connectors';
-import { projectConnectorReadiness } from '@/lib/connector-readiness';
+import {
+  projectConnectorColumnReadiness,
+  projectConnectorReadiness,
+} from '@/lib/connector-readiness';
 import { getLocalOwner } from '@/lib/local-owner';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { SourcePanel } from './source-panel';
@@ -59,6 +63,7 @@ export default async function AppPage({
   const [
     credentials,
     grid,
+    connectorColumnIdentities,
     ingestionEndpoints,
     revocations,
     sources,
@@ -73,6 +78,11 @@ export default async function AppPage({
       workspaceId: workspace.id,
     }),
     getSqliteGridSnapshot(sqliteDb, {
+      tableId: table.id,
+      userId: user.id,
+      workspaceId: workspace.id,
+    }),
+    listSqliteConnectorColumnIdentities(sqliteDb, {
       tableId: table.id,
       userId: user.id,
       workspaceId: workspace.id,
@@ -128,6 +138,24 @@ export default async function AppPage({
     ).length,
     workerHeartbeat,
   });
+  const columnReadiness = projectConnectorColumnReadiness({
+    columns: connectorColumnIdentities,
+    communityConnectors: sandboxConnectors,
+    communityWorkerHeartbeat,
+    credentials,
+    now: new Date(),
+    revocations,
+    workerHeartbeat,
+  });
+  const gridWithReadiness = {
+    ...grid,
+    columns: grid.columns.map((column) => {
+      const readiness = columnReadiness.find(
+        (item) => item.columnId === column.id
+      );
+      return readiness ? { ...column, readiness } : column;
+    }),
+  };
   const credentialConnectors = [
     ...builtInCredentialConnectors,
     ...sandboxConnectors.flatMap((connector) =>
@@ -168,7 +196,7 @@ export default async function AppPage({
       />
 
       <GridEditor
-        initial={grid}
+        initial={gridWithReadiness}
         webhookDestinations={webhookDestinations}
         writebackDestinations={writebackDestinations}
       />

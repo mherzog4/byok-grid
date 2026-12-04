@@ -5,6 +5,7 @@ export * from './cell-values';
 export * from './client';
 export * from './collaboration';
 export * from './config';
+export * from './connector-column-identities';
 export * from './connector-revocations';
 export * from './credentials';
 export * from './enrichments';

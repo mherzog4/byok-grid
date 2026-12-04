@@ -23,6 +23,15 @@ describe('connector column catalog UI', () => {
     expect(httpForm).toContain('/columns/http`');
   });
 
+  it('blocks runs with an accessible pinned-connector readiness warning', () => {
+    const grid = readFileSync(join(appDirectory, 'grid-editor.tsx'), 'utf8');
+
+    expect(grid).toContain('Run blocked:');
+    expect(grid).toContain('id={`column-readiness-${column.id}`}');
+    expect(grid).toContain('aria-describedby={');
+    expect(grid).toContain('!column.readiness.ready');
+  });
+
   it('keeps older run evidence reachable through an accessible load-more control', () => {
     const grid = readFileSync(join(appDirectory, 'grid-editor.tsx'), 'utf8');
 

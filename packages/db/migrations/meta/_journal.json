@@ -295,6 +295,13 @@
       "when": 1796401208488,
       "tag": "0041_free_marvel_boy",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796403905860,
+      "tag": "0042_stiff_omega_red",
+      "breakpoints": true
     }
   ]
 }

@@ -275,26 +275,50 @@ export const columns = sqliteTable(
 export const connectorColumnPins = sqliteTable(
   'connector_column_pins',
   {
-    columnId: text('column_id')
-      .primaryKey()
-      .references(() => columns.id, { onDelete: 'cascade' }),
+    columnId: text('column_id').primaryKey(),
+    workspaceId: text('workspace_id').notNull(),
+    tableId: text('table_id').notNull(),
+    connectorVersion: text('connector_version').notNull(),
     allowedHosts: text('allowed_hosts', { mode: 'json' })
       .$type<ReadonlyArray<string>>()
       .notNull()
       .default([]),
     manifestSha256: text('manifest_sha256'),
+    artifactSha256: text('artifact_sha256'),
+    registrySha256: text('registry_sha256'),
+    publisherKeyIds: text('publisher_key_ids', { mode: 'json' })
+      .$type<ReadonlyArray<string>>()
+      .notNull()
+      .default([]),
     protocolVersion: text('protocol_version', {
       enum: ['1.0', '1.1', '1.2'],
     }).notNull(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.columnId, table.tableId, table.workspaceId],
+      foreignColumns: [columns.id, columns.tableId, columns.workspaceId],
+      name: 'connector_column_pins_column_table_workspace_fk',
+    }).onDelete('cascade'),
+    index('connector_column_pins_workspace_table_idx').on(
+      table.workspaceId,
+      table.tableId
+    ),
     check(
       'connector_column_pins_allowed_hosts_json',
       sql`json_valid(${table.allowedHosts}) and json_type(${table.allowedHosts}) = 'array'`
     ),
     check(
-      'connector_column_pins_manifest_digest_shape',
-      sql`${table.manifestSha256} is null or (length(${table.manifestSha256}) = 64 and ${table.manifestSha256} not glob '*[^0-9a-f]*')`
+      'connector_column_pins_publisher_key_ids_json',
+      sql`json_valid(${table.publisherKeyIds}) and json_type(${table.publisherKeyIds}) = 'array'`
+    ),
+    check(
+      'connector_column_pins_version_shape',
+      sql`${table.connectorVersion} glob '[0-9]*.[0-9]*.[0-9]*'`
+    ),
+    check(
+      'connector_column_pins_digest_shape',
+      sql`(${table.manifestSha256} is null or (length(${table.manifestSha256}) = 64 and ${table.manifestSha256} not glob '*[^0-9a-f]*')) and (${table.artifactSha256} is null or (length(${table.artifactSha256}) = 64 and ${table.artifactSha256} not glob '*[^0-9a-f]*')) and (${table.registrySha256} is null or (length(${table.registrySha256}) = 64 and ${table.registrySha256} not glob '*[^0-9a-f]*'))`
     ),
     check(
       'connector_column_pins_protocol_version',

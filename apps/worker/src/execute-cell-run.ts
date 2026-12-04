@@ -496,6 +496,7 @@ async function executeRegisteredAction(input: {
       output: await executeBuiltInAction({
         actionId: input.actionId,
         connectorId: input.connectorId,
+        connectorVersion: input.connectorVersion,
         context: {
           abortSignal: abortController.signal,
           allowedHosts: new Set(

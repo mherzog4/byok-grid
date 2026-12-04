@@ -91,3 +91,9 @@ hold provider credentials.
 - Protocol 1.1 manifests remain readable with their legacy result default.
   New built-ins and manifests use protocol 1.2 and must declare result
   semantics explicitly.
+- During an N-1 rollback-safe release window, a new column stores the previous
+  executable built-in identity in its rollback-readable configuration and the
+  current identity in `connector_column_pins`. Column creation is blocked when
+  no previous worker can execute that connector version. This currently blocks
+  catalog-based HubSpot action columns; HubSpot source and writeback features
+  remain available through their existing adapters.

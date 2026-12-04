@@ -78,6 +78,10 @@ export function GridEditor({
   const [startingBulk, setStartingBulk] = useState(false);
   const [cancellingBulk, setCancellingBulk] = useState(false);
   const gridScrollRef = useRef<HTMLElement>(null);
+  const bulkColumn = snapshot.columns.find(
+    (column) => column.id === bulkColumnId
+  );
+  const bulkReadiness = bulkColumn?.readiness;
 
   useEffect(() => {
     setSnapshot(initial);
@@ -692,8 +696,21 @@ export function GridEditor({
                   <option value="all">Rerun completed</option>
                 </select>
               </label>
+              {bulkReadiness && !bulkReadiness.ready ? (
+                <span
+                  className="field-hint"
+                  data-status="warning"
+                  role="status"
+                >
+                  Run blocked: {readinessReasonsLabel(bulkReadiness.reasons)}.
+                </span>
+              ) : null}
               <button
-                disabled={previewingBulk || startingBulk}
+                disabled={
+                  previewingBulk ||
+                  startingBulk ||
+                  (bulkReadiness !== undefined && !bulkReadiness.ready)
+                }
                 onClick={() => void previewBulkRun()}
                 type="button"
               >
@@ -883,6 +900,15 @@ export function GridEditor({
                 <small>{formatColumnType(column.valueType)}</small>
               ) : null}
               {column.runMode === 'on_change' ? <small>Auto</small> : null}
+              {column.readiness && !column.readiness.ready ? (
+                <small
+                  data-status="warning"
+                  id={`column-readiness-${column.id}`}
+                  role="status"
+                >
+                  Run blocked: {readinessReasonsLabel(column.readiness.reasons)}
+                </small>
+              ) : null}
             </span>
           ))}
           {hasOutboundActions ? <span>Outbound</span> : null}
@@ -943,10 +969,17 @@ export function GridEditor({
                             <code title={connectorValue}>{connectorValue}</code>
                           ) : null}
                           <button
+                            aria-describedby={
+                              column.readiness && !column.readiness.ready
+                                ? `column-readiness-${column.id}`
+                                : undefined
+                            }
                             disabled={
                               runningCell === cellKey ||
                               cell?.status === 'queued' ||
-                              cell?.status === 'running'
+                              cell?.status === 'running' ||
+                              (column.readiness !== undefined &&
+                                !column.readiness.ready)
                             }
                             onClick={() => void runCell(row.id, column.id)}
                             type="button"
@@ -1188,6 +1221,10 @@ function formatColumnType(valueType: CellValue['type']): string {
     case 'text':
       return 'Text';
   }
+}
+
+function readinessReasonsLabel(reasons: readonly string[]): string {
+  return reasons.map((reason) => reason.replaceAll('_', ' ')).join('; ');
 }
 
 function runOutcomeLabel(run: RedactedRunEvidence): string {

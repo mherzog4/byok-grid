@@ -91,21 +91,60 @@ const builtInConnectorRegistry = [
 export const builtInConnectorManifests: readonly ConnectorManifest[] =
   builtInConnectorRegistry.map(({ manifest }) => manifest);
 
+const previousBuiltInVersions = new Map([
+  ['http', '1.0.0'],
+  ['hunter', '1.0.0'],
+  ['openai', '1.0.0'],
+]);
+
 const historicalBuiltInConnectorManifests: readonly ConnectorManifest[] =
-  builtInConnectorManifests.map((manifest) => ({
-    ...manifest,
-    actions: manifest.actions.map((action) => ({
-      ...action,
-      resultSemantics: { kind: 'always_match' as const },
-    })),
-    protocolVersion: '1.1' as const,
-    version: manifest.id === 'hubspot' ? '1.1.0' : '1.0.0',
-  }));
+  builtInConnectorManifests.flatMap((manifest) => {
+    const version = previousBuiltInVersions.get(manifest.id);
+    return version
+      ? [
+          {
+            ...manifest,
+            actions: manifest.actions.map((action) => ({
+              ...action,
+              resultSemantics: { kind: 'always_match' as const },
+            })),
+            protocolVersion: '1.1' as const,
+            version,
+          },
+        ]
+      : [];
+  });
 
 const allBuiltInConnectorManifests = [
   ...builtInConnectorManifests,
   ...historicalBuiltInConnectorManifests,
 ];
+
+export function getRollbackCompatibleConnectorIdentity(input: {
+  id: string;
+  protocolVersion: '1.0' | '1.1' | '1.2';
+  version: string;
+}): { protocolVersion: '1.0' | '1.1'; version: string } | undefined {
+  const previous = historicalBuiltInConnectorManifests.find(
+    (manifest) => manifest.id === input.id
+  );
+  const current = builtInConnectorManifests.find(
+    (manifest) => manifest.id === input.id && manifest.version === input.version
+  );
+  if (current) {
+    return previous
+      ? { protocolVersion: '1.1', version: previous.version }
+      : undefined;
+  }
+  if (
+    previous?.version === input.version ||
+    !builtInConnectorManifests.some((manifest) => manifest.id === input.id)
+  ) {
+    if (input.protocolVersion === '1.2') return undefined;
+    return { protocolVersion: input.protocolVersion, version: input.version };
+  }
+  return undefined;
+}
 
 export function projectConnectorCapability(
   manifest: ConnectorManifest
@@ -237,10 +276,16 @@ export function getBuiltInActionCellOutput(
 export async function executeBuiltInAction(args: {
   actionId: string;
   connectorId: string;
+  connectorVersion: string;
   context: ConnectorExecutionContext;
   credential: unknown;
   input: unknown;
 }): Promise<unknown> {
+  if (!getBuiltInConnectorManifest(args.connectorId, args.connectorVersion)) {
+    throw new Error(
+      `Unknown built-in connector ${args.connectorId}@${args.connectorVersion}.`
+    );
+  }
   if (args.connectorId === httpConnector.id && args.actionId === 'request') {
     return executeAction({
       action: httpConnector.actions.request,

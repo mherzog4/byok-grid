@@ -1,3 +1,7 @@
+import {
+  executeBuiltInAction,
+  getBuiltInConnectorManifest,
+} from '@byok-grid/connectors';
 import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import {
   connectorActionInputBindingSchema,
@@ -8,13 +12,14 @@ import {
 } from '@byok-grid/domain';
 import { parseMasterKey } from '@byok-grid/security';
 import { eq } from 'drizzle-orm';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
+import { listSqliteConnectorColumnIdentities } from './connector-column-identities';
 import { createSqliteEncryptedCredential } from './credentials';
 import {
   createSqliteWorkspaceConnectorRevocation,
@@ -308,7 +313,7 @@ describe('SQLite connector enrichment ledger', () => {
     ).rejects.toBeInstanceOf(SqliteConnectorRevokedError);
   });
 
-  it('keeps new connector columns queueable by the previous strict reader after rollback', async () => {
+  it('executes new columns through the previous built-in resolver after rollback', async () => {
     const table = await createSqliteWorkspaceTable(handle.db, {
       firstColumnName: 'Domain',
       firstColumnValueType: 'text',
@@ -316,6 +321,23 @@ describe('SQLite connector enrichment ledger', () => {
       userId,
       workspaceId,
     });
+    await expect(
+      createSqliteConnectorActionColumn(handle.db, {
+        actionId: 'search_changed_contacts',
+        allowedHosts: ['api.hubapi.com'],
+        connectorId: 'hubspot',
+        connectorVersion: '1.2.0',
+        credentialId: '00000000-0000-4000-8000-000000000598',
+        inputBindings: { after: { kind: 'literal', value: 'cursor' } },
+        manifestSha256: 'b'.repeat(64),
+        name: 'Unsupported rollback connector',
+        outputValueType: 'json',
+        protocolVersion: '1.2',
+        tableId: table.id,
+        userId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteEnrichmentValidationError);
     const row = await createSqliteGridRow(handle.db, {
       tableId: table.id,
       userId,
@@ -357,7 +379,13 @@ describe('SQLite connector enrichment ledger', () => {
       );
     expect(storedColumn?.configuration).not.toHaveProperty('allowedHosts');
     expect(storedColumn?.configuration).not.toHaveProperty('manifestSha256');
-    expect(previousConfiguration.protocolVersion).toBe('1.1');
+    expect(previousConfiguration).toMatchObject({
+      artifactSha256: null,
+      connectorVersion: '1.0.0',
+      protocolVersion: '1.1',
+      publisherKeyIds: [],
+      registrySha256: null,
+    });
 
     const [pin] = await handle.db
       .select()
@@ -365,10 +393,36 @@ describe('SQLite connector enrichment ledger', () => {
       .where(eq(connectorColumnPins.columnId, column.id));
     expect(pin).toEqual({
       allowedHosts: ['api.hunter.io'],
+      artifactSha256: null,
       columnId: column.id,
+      connectorVersion: '1.1.0',
       manifestSha256: 'a'.repeat(64),
       protocolVersion: '1.2',
+      publisherKeyIds: [],
+      registrySha256: null,
+      tableId: table.id,
+      workspaceId,
     });
+    await expect(
+      listSqliteConnectorColumnIdentities(handle.db, {
+        tableId: table.id,
+        userId,
+        workspaceId,
+      })
+    ).resolves.toEqual([
+      expect.objectContaining({
+        columnId: column.id,
+        connectorVersion: '1.1.0',
+        protocolVersion: '1.2',
+      }),
+    ]);
+    await expect(
+      listSqliteConnectorColumnIdentities(handle.db, {
+        tableId: table.id,
+        userId: '00000000-0000-4000-8000-000000000599',
+        workspaceId,
+      })
+    ).resolves.toEqual([]);
 
     const currentRun = await queueSqliteEnrichmentCellRun(handle.db, {
       columnId: column.id,
@@ -383,55 +437,55 @@ describe('SQLite connector enrichment ledger', () => {
       .where(eq(cellRuns.id, currentRun.runId));
     expect(storedCurrentRun).toMatchObject({
       allowedHosts: ['api.hunter.io'],
+      connectorVersion: '1.1.0',
       manifestSha256: 'a'.repeat(64),
       protocolVersion: '1.2',
     });
 
-    const rollbackRunId = randomUUID();
-    const input = { domain: 'rollback.example' };
-    await handle.db.insert(cellRuns).values({
+    const previousManifest = getBuiltInConnectorManifest(
+      previousConfiguration.connectorId,
+      previousConfiguration.connectorVersion
+    );
+    const previousAction = previousManifest?.actions.find(
+      (action) => action.id === previousConfiguration.actionId
+    );
+    expect(previousManifest?.version).toBe('1.0.0');
+    expect(previousAction?.hostPolicy).toEqual({
+      hosts: ['api.hunter.io'],
+      kind: 'fixed',
+    });
+    if (previousAction?.hostPolicy.kind !== 'fixed') {
+      throw new Error('The previous Hunter release must use fixed hosts.');
+    }
+    let requestedUrl = '';
+    const output = await executeBuiltInAction({
       actionId: previousConfiguration.actionId,
-      allowedHosts: [],
-      artifactSha256: previousConfiguration.artifactSha256,
-      cellId: currentRun.cellId,
       connectorId: previousConfiguration.connectorId,
       connectorVersion: previousConfiguration.connectorVersion,
-      credentialId: previousConfiguration.credentialId,
-      id: rollbackRunId,
-      input,
-      inputFingerprint: createHash('sha256')
-        .update(JSON.stringify(input))
-        .digest('hex'),
-      publisherKeyIds: previousConfiguration.publisherKeyIds,
-      registrySha256: previousConfiguration.registrySha256,
-      workspaceId,
-    });
-    await handle.db.insert(outboxEvents).values({
-      aggregateId: rollbackRunId,
-      aggregateType: 'cell_run',
-      eventType: 'cell.run_requested',
-      payload: {
-        cellId: currentRun.cellId,
-        columnId: column.id,
-        credentialId: previousConfiguration.credentialId,
-        inputFingerprint: createHash('sha256')
-          .update(JSON.stringify(input))
-          .digest('hex'),
-        rowId: row.id,
-        runId: rollbackRunId,
-        workspaceId,
+      context: {
+        abortSignal: new AbortController().signal,
+        allowedHosts: new Set(previousAction.hostPolicy.hosts),
+        fetch: async (url) => {
+          requestedUrl = String(url);
+          return new Response(
+            JSON.stringify({
+              data: { domain: 'rollback.example', emails: [] },
+              meta: { limit: 10, offset: 0, results: 0 },
+            }),
+            { headers: { 'content-type': 'application/json' }, status: 200 }
+          );
+        },
+        idempotencyKey: randomUUID(),
+        maxResponseBytes: 1_048_576,
       },
-      workspaceId,
+      credential: { apiKey: 'rollback-test-key' },
+      input: { domain: 'rollback.example' },
     });
-    const [rollbackRun] = await handle.db
-      .select()
-      .from(cellRuns)
-      .where(eq(cellRuns.id, rollbackRunId));
-    expect(rollbackRun).toMatchObject({
-      actionId: 'domain_search',
-      allowedHosts: [],
-      connectorId: 'hunter',
-      status: 'queued',
+    expect(requestedUrl).toContain(
+      'https://api.hunter.io/v2/domain-search?domain=rollback.example'
+    );
+    expect(output).toMatchObject({
+      data: { domain: 'rollback.example', emails: [] },
     });
   });
 

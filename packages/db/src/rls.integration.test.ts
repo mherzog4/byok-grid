@@ -15,6 +15,7 @@ import {
 import {
   bulkRunBatches,
   columns,
+  connectorColumnPins,
   credentials,
   dataTables,
   rowSettlements,
@@ -91,6 +92,43 @@ describe.skipIf(!adminDatabaseUrl || !webDatabaseUrl || !workerDatabaseUrl)(
         const firstColumnByWorkspace = new Map(
           starterTables.map((item) => [item.workspaceId, item])
         );
+        const connectorColumns = await admin.db
+          .insert(columns)
+          .values(
+            [workspaceA, workspaceB].map((workspace) => {
+              const table = firstColumnByWorkspace.get(workspace.id)!;
+              return {
+                configuration: {},
+                kind: 'connector' as const,
+                name: `RLS connector ${workspace.id}`,
+                position: `rls-connector-${workspace.id}`,
+                tableId: table.tableId,
+                valueType: 'json' as const,
+                workspaceId: workspace.id,
+              };
+            })
+          )
+          .returning({
+            id: columns.id,
+            tableId: columns.tableId,
+            workspaceId: columns.workspaceId,
+          });
+        const pinFixtures = await admin.db
+          .insert(connectorColumnPins)
+          .values(
+            connectorColumns.map((column) => ({
+              allowedHosts: ['api.example.test'],
+              columnId: column.id,
+              connectorVersion: '1.0.0',
+              protocolVersion: '1.1',
+              tableId: column.tableId,
+              workspaceId: column.workspaceId,
+            }))
+          )
+          .returning({
+            columnId: connectorColumnPins.columnId,
+            workspaceId: connectorColumnPins.workspaceId,
+          });
         const batchFixtures = await admin.db
           .insert(bulkRunBatches)
           .values(
@@ -340,6 +378,81 @@ describe.skipIf(!adminDatabaseUrl || !webDatabaseUrl || !workerDatabaseUrl)(
         expect(visibleToOwnerA.map((workspace) => workspace.id)).toEqual([
           workspaceA.id,
         ]);
+        const pinsVisibleToOwnerA = await withAuthenticatedDatabase(
+          web.db,
+          ownerA!.id,
+          (scopedDb) =>
+            scopedDb
+              .select({ columnId: connectorColumnPins.columnId })
+              .from(connectorColumnPins)
+        );
+        expect(pinsVisibleToOwnerA).toEqual([
+          {
+            columnId: pinFixtures.find(
+              (pin) => pin.workspaceId === workspaceA.id
+            )!.columnId,
+          },
+        ]);
+        const ownPinUpdate = await withAuthenticatedDatabase(
+          web.db,
+          ownerA!.id,
+          (scopedDb) =>
+            scopedDb
+              .update(connectorColumnPins)
+              .set({ allowedHosts: ['api.owner-a.test'] })
+              .where(
+                eq(
+                  connectorColumnPins.columnId,
+                  pinFixtures.find((pin) => pin.workspaceId === workspaceA.id)!
+                    .columnId
+                )
+              )
+              .returning({ columnId: connectorColumnPins.columnId })
+        );
+        expect(ownPinUpdate).toHaveLength(1);
+        const crossTenantPinUpdate = await withAuthenticatedDatabase(
+          web.db,
+          ownerA!.id,
+          (scopedDb) =>
+            scopedDb
+              .update(connectorColumnPins)
+              .set({ allowedHosts: ['stolen.example.test'] })
+              .where(
+                eq(
+                  connectorColumnPins.columnId,
+                  pinFixtures.find((pin) => pin.workspaceId === workspaceB.id)!
+                    .columnId
+                )
+              )
+              .returning({ columnId: connectorColumnPins.columnId })
+        );
+        expect(crossTenantPinUpdate).toEqual([]);
+        const crossTenantPinDelete = await withAuthenticatedDatabase(
+          web.db,
+          ownerA!.id,
+          (scopedDb) =>
+            scopedDb
+              .delete(connectorColumnPins)
+              .where(
+                eq(
+                  connectorColumnPins.columnId,
+                  pinFixtures.find((pin) => pin.workspaceId === workspaceB.id)!
+                    .columnId
+                )
+              )
+              .returning({ columnId: connectorColumnPins.columnId })
+        );
+        expect(crossTenantPinDelete).toEqual([]);
+        await expect(
+          admin.db.insert(connectorColumnPins).values({
+            columnId: crypto.randomUUID(),
+            connectorVersion: '1.0.0',
+            protocolVersion: '1.1',
+            tableId: connectorColumns[0]!.tableId,
+            workspaceId: workspaceB.id,
+          })
+        ).rejects.toThrow();
+
         const batchesVisibleToOwnerA = await withAuthenticatedDatabase(
           web.db,
           ownerA!.id,
@@ -522,6 +635,11 @@ describe.skipIf(!adminDatabaseUrl || !webDatabaseUrl || !workerDatabaseUrl)(
         ).toEqual([]);
         expect(
           await web.db
+            .select({ columnId: connectorColumnPins.columnId })
+            .from(connectorColumnPins)
+        ).toEqual([]);
+        expect(
+          await web.db
             .select({ id: sourceDefinitions.id })
             .from(sourceDefinitions)
         ).toEqual([]);
@@ -564,6 +682,12 @@ describe.skipIf(!adminDatabaseUrl || !webDatabaseUrl || !workerDatabaseUrl)(
         expect(new Set(workerVisible.map((workspace) => workspace.id))).toEqual(
           new Set(workspaceIds)
         );
+        expect(
+          await worker.db
+            .select({ columnId: connectorColumnPins.columnId })
+            .from(connectorColumnPins)
+            .where(inArray(connectorColumnPins.workspaceId, workspaceIds))
+        ).toHaveLength(2);
         const workerVisibleBatches = await worker.db
           .select({ id: bulkRunBatches.id })
           .from(bulkRunBatches)

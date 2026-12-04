@@ -8,6 +8,7 @@ import {
   getBuiltInActionPolicy,
   getBuiltInCredentialSchema,
   getConnectorManifest,
+  getRollbackCompatibleConnectorIdentity,
   listConnectorCapabilities,
   projectConnectorCapability,
   type InstalledSandboxConnector,
@@ -82,7 +83,6 @@ describe('built-in connector registry', () => {
     expect(
       [
         ['http', '1.0.0'],
-        ['hubspot', '1.1.0'],
         ['hunter', '1.0.0'],
         ['openai', '1.0.0'],
       ].map(([id, version]) => getConnectorManifest(id!, version!))
@@ -94,6 +94,7 @@ describe('built-in connector registry', () => {
     expect(
       getConnectorManifest('hunter', '1.0.0')?.actions[0]?.resultSemantics
     ).toEqual({ kind: 'always_match' });
+    expect(getConnectorManifest('hubspot', '1.1.0')).toBeUndefined();
     expect(
       getConnectorManifest('hunter', '1.1.0')?.actions[0]?.resultSemantics
     ).toEqual({
@@ -101,6 +102,23 @@ describe('built-in connector registry', () => {
       kind: 'collection',
       totalCountPath: ['meta', 'results'],
     });
+  });
+
+  it('blocks rollback-safe creation without a previous executable built-in', () => {
+    expect(
+      getRollbackCompatibleConnectorIdentity({
+        id: 'hunter',
+        protocolVersion: '1.2',
+        version: '1.1.0',
+      })
+    ).toEqual({ protocolVersion: '1.1', version: '1.0.0' });
+    expect(
+      getRollbackCompatibleConnectorIdentity({
+        id: 'hubspot',
+        protocolVersion: '1.2',
+        version: '1.2.0',
+      })
+    ).toBeUndefined();
   });
 
   it('keeps provider host policy in trusted definitions', () => {

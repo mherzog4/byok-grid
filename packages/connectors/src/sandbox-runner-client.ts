@@ -475,7 +475,9 @@ function sanitizeResponseHeaders(input: Headers): Record<string, string> {
   return output;
 }
 
-function decodeBase64Body(value: string | null): BodyInit | null {
+function decodeBase64Body(
+  value: string | null
+): Uint8Array<ArrayBuffer> | null {
   if (value === null) return null;
   if (
     !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
