@@ -18,6 +18,8 @@
     "build": "turbo run build",
     "ci:verify-community": "node scripts/verify-community-health.mjs",
     "ci:verify-workflows": "node scripts/verify-workflows.mjs",
+    "connector:catalog:check": "npm run build --workspace=@byok-grid/connector-sdk && tsx scripts/connector-catalog.ts check",
+    "connector:catalog:generate": "npm run build --workspace=@byok-grid/connector-sdk && tsx scripts/connector-catalog.ts generate",
     "connector:keygen": "tsx packages/connectors/src/registry-signing-cli.ts keygen",
     "connector:sign-registry": "tsx packages/connectors/src/registry-signing-cli.ts sign",
     "db:backup": "npm run db:backup --workspace=@byok-grid/db --",
@@ -70,7 +72,7 @@
     "release:verify-published": "node scripts/verify-published-release.mjs",
     "release:verify-protection": "node scripts/verify-release-protection.mjs",
     "release:verify-version": "node scripts/verify-release-version.mjs",
-    "test": "npm run ci:verify-community && npm run test:release-tools && turbo run test",
+    "test": "npm run ci:verify-community && npm run connector:catalog:check && npm run test:release-tools && turbo run test",
     "test:connector-runner": "cargo test --locked --package byok-grid-connector-runner",
     "test:release-tools": "node --test scripts/*.test.mjs",
     "typecheck": "turbo run typecheck"

@@ -1,6 +1,8 @@
 import {
   ensureSqlitePersonalWorkspace,
   getSqliteGridSnapshot,
+  latestSqliteWorkerHeartbeat,
+  listSqliteConnectorColumnIdentities,
   listSqliteCredentialMetadata,
   listSqliteIngestionEndpoints,
   listSqliteSources,
@@ -12,14 +14,19 @@ import {
   listSqliteWorkspaceTables,
 } from '@byok-grid/db';
 import {
-  listConnectorManifests,
+  listConnectorCapabilities,
   loadSandboxConnectorRegistry,
   summarizeInstalledSandboxConnectors,
 } from '@byok-grid/connectors';
+import {
+  projectConnectorColumnReadiness,
+  projectConnectorReadiness,
+} from '@/lib/connector-readiness';
 import { getLocalOwner } from '@/lib/local-owner';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { SourcePanel } from './source-panel';
 import { CredentialPanel } from './credential-panel';
+import { EnrichmentColumnForm } from './enrichment-column-form';
 import { ConnectorColumnForm } from './connector-column-form';
 import { ConnectorTrustPanel } from './connector-trust-panel';
 import { GridEditor } from './grid-editor';
@@ -56,10 +63,13 @@ export default async function AppPage({
   const [
     credentials,
     grid,
+    connectorColumnIdentities,
     ingestionEndpoints,
     revocations,
     sources,
     webhookDestinations,
+    workerHeartbeat,
+    communityWorkerHeartbeat,
     writebackDestinations,
     workflows,
   ] = await Promise.all([
@@ -68,6 +78,11 @@ export default async function AppPage({
       workspaceId: workspace.id,
     }),
     getSqliteGridSnapshot(sqliteDb, {
+      tableId: table.id,
+      userId: user.id,
+      workspaceId: workspace.id,
+    }),
+    listSqliteConnectorColumnIdentities(sqliteDb, {
       tableId: table.id,
       userId: user.id,
       workspaceId: workspace.id,
@@ -91,6 +106,8 @@ export default async function AppPage({
       userId: user.id,
       workspaceId: workspace.id,
     }),
+    latestSqliteWorkerHeartbeat(sqliteDb),
+    latestSqliteWorkerHeartbeat(sqliteDb, 'community'),
     listSqliteWritebackDestinations(sqliteDb, {
       tableId: table.id,
       userId: user.id,
@@ -102,9 +119,43 @@ export default async function AppPage({
     }),
   ]);
   const sandboxConnectors = loadSandboxConnectorRegistry();
-  const connectors = listConnectorManifests(sandboxConnectors);
+  const connectors = listConnectorCapabilities(sandboxConnectors);
+  const communityRegistrySha256 =
+    sandboxConnectors.find(({ registrySha256 }) => registrySha256 !== null)
+      ?.registrySha256 ?? null;
   const installedConnectors =
     summarizeInstalledSandboxConnectors(sandboxConnectors);
+  const connectorReadiness = projectConnectorReadiness({
+    capabilities: connectors,
+    communityConnectors: sandboxConnectors,
+    communityWorkerHeartbeat,
+    credentials,
+    expectedCommunityRegistrySha256: communityRegistrySha256,
+    now: new Date(),
+    revocations,
+    sourceColumnCount: grid.columns.filter(
+      (column) => column.kind !== 'function'
+    ).length,
+    workerHeartbeat,
+  });
+  const columnReadiness = projectConnectorColumnReadiness({
+    columns: connectorColumnIdentities,
+    communityConnectors: sandboxConnectors,
+    communityWorkerHeartbeat,
+    credentials,
+    now: new Date(),
+    revocations,
+    workerHeartbeat,
+  });
+  const gridWithReadiness = {
+    ...grid,
+    columns: grid.columns.map((column) => {
+      const readiness = columnReadiness.find(
+        (item) => item.columnId === column.id
+      );
+      return readiness ? { ...column, readiness } : column;
+    }),
+  };
   const credentialConnectors = [
     ...builtInCredentialConnectors,
     ...sandboxConnectors.flatMap((connector) =>
@@ -145,7 +196,7 @@ export default async function AppPage({
       />
 
       <GridEditor
-        initial={grid}
+        initial={gridWithReadiness}
         webhookDestinations={webhookDestinations}
         writebackDestinations={writebackDestinations}
       />
@@ -156,10 +207,18 @@ export default async function AppPage({
         workspaceId={workspace.id}
       />
 
+      <EnrichmentColumnForm
+        columns={grid.columns}
+        credentials={credentials}
+        tableId={table.id}
+        workspaceId={workspace.id}
+      />
+
       <ConnectorColumnForm
         columns={grid.columns}
         connectors={connectors}
         credentials={credentials}
+        readiness={connectorReadiness}
         tableId={table.id}
         workspaceId={workspace.id}
       />

@@ -1,7 +1,15 @@
 import { z } from 'zod';
 
-export const CONNECTOR_PROTOCOL_VERSION = '1.1' as const;
-export const CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.0' as const;
+export const CONNECTOR_PROTOCOL_VERSION = '1.2' as const;
+export const CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.1' as const;
+export const LEGACY_CONNECTOR_PROTOCOL_VERSION = '1.1' as const;
+export const LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.0' as const;
+
+export type ConnectorProtocolVersion =
+  typeof LEGACY_CONNECTOR_PROTOCOL_VERSION | typeof CONNECTOR_PROTOCOL_VERSION;
+export type ConnectorSandboxProtocolVersion =
+  | typeof LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION
+  | typeof CONNECTOR_SANDBOX_PROTOCOL_VERSION;
 
 const identifierPattern = /^[a-z][a-z0-9_-]{0,63}$/;
 const semanticVersionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -13,6 +21,7 @@ export type ConnectorErrorCode =
   | 'rate_limited'
   | 'response_too_large'
   | 'transient'
+  | 'unknown'
   | 'upstream';
 
 export class ConnectorError extends Error {
@@ -68,24 +77,48 @@ export const sandboxConnectorInvocationSchema = z.strictObject({
     })
     .nullable(),
   credential: z.record(z.string(), connectorJsonSchema),
+  expectedArtifactSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  expectedPublisherKeyIds: z
+    .array(sandboxIdentifierSchema)
+    .max(32)
+    .refine(
+      (keyIds) => new Set(keyIds).size === keyIds.length,
+      'Expected publisher key IDs must be unique.'
+    ),
+  expectedRegistrySha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
   input: connectorJsonSchema,
-  protocolVersion: z.literal(CONNECTOR_SANDBOX_PROTOCOL_VERSION),
+  protocolVersion: z.enum([
+    LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION,
+    CONNECTOR_SANDBOX_PROTOCOL_VERSION,
+  ]),
   runId: z.string().uuid(),
 });
 export type SandboxConnectorInvocation = z.infer<
   typeof sandboxConnectorInvocationSchema
 >;
 
+const sandboxConnectorFailureCodeSchema = z.enum([
+  'authentication',
+  'invalid_input',
+  'policy',
+  'rate_limited',
+  'response_too_large',
+  'transient',
+  'upstream',
+]);
+
+const legacySandboxConnectorFailureSchema = z.strictObject({
+  code: sandboxConnectorFailureCodeSchema,
+  kind: z.literal('failure'),
+  message: z.string().min(1).max(2_048),
+  retryable: z.boolean(),
+});
+
 const sandboxConnectorFailureSchema = z.strictObject({
-  code: z.enum([
-    'authentication',
-    'invalid_input',
-    'policy',
-    'rate_limited',
-    'response_too_large',
-    'transient',
-    'upstream',
-  ]),
+  code: z.union([sandboxConnectorFailureCodeSchema, z.literal('unknown')]),
   kind: z.literal('failure'),
   message: z.string().min(1).max(2_048),
   retryable: z.boolean(),
@@ -98,24 +131,40 @@ const sandboxConnectorHttpRequestSchema = z.strictObject({
   url: z.url().startsWith('https://'),
 });
 
+const sandboxConnectorCompleteSchema = z.strictObject({
+  kind: z.literal('complete'),
+  output: connectorJsonSchema,
+});
+const sandboxConnectorHttpStepSchema = z.strictObject({
+  kind: z.literal('http_request'),
+  request: sandboxConnectorHttpRequestSchema,
+  state: connectorJsonSchema,
+});
+const legacySandboxConnectorStepSchema = z.discriminatedUnion('kind', [
+  sandboxConnectorCompleteSchema,
+  sandboxConnectorHttpStepSchema,
+  legacySandboxConnectorFailureSchema,
+]);
 export const sandboxConnectorStepSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('complete'),
-    output: connectorJsonSchema,
-  }),
-  z.strictObject({
-    kind: z.literal('http_request'),
-    request: sandboxConnectorHttpRequestSchema,
-    state: connectorJsonSchema,
-  }),
+  sandboxConnectorCompleteSchema,
+  sandboxConnectorHttpStepSchema,
   sandboxConnectorFailureSchema,
 ]);
 export type SandboxConnectorStep = z.infer<typeof sandboxConnectorStepSchema>;
 
-export const sandboxConnectorResultSchema = z.strictObject({
-  protocolVersion: z.literal(CONNECTOR_SANDBOX_PROTOCOL_VERSION),
-  step: sandboxConnectorStepSchema,
-});
+export const sandboxConnectorResultSchema = z.discriminatedUnion(
+  'protocolVersion',
+  [
+    z.strictObject({
+      protocolVersion: z.literal(LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION),
+      step: legacySandboxConnectorStepSchema,
+    }),
+    z.strictObject({
+      protocolVersion: z.literal(CONNECTOR_SANDBOX_PROTOCOL_VERSION),
+      step: sandboxConnectorStepSchema,
+    }),
+  ]
+);
 export type SandboxConnectorResult = z.infer<
   typeof sandboxConnectorResultSchema
 >;
@@ -157,6 +206,16 @@ export type ConnectorCellValue =
   | Readonly<{ type: 'number'; value: number }>
   | Readonly<{ type: 'text'; value: string }>;
 
+export type ConnectorResultClassification = 'match' | 'no_match' | 'partial';
+
+export type ConnectorResultSemantics =
+  | Readonly<{ kind: 'always_match' }>
+  | Readonly<{
+      itemsPath: readonly string[];
+      kind: 'collection';
+      totalCountPath?: readonly string[];
+    }>;
+
 export type ConnectorAction<I, O, C> = Readonly<{
   cellOutput: ConnectorCellOutput;
   description: string;
@@ -170,6 +229,7 @@ export type ConnectorAction<I, O, C> = Readonly<{
   inputSchema: z.ZodType<I>;
   name: string;
   outputSchema: z.ZodType<O>;
+  resultSemantics?: ConnectorResultSemantics;
 }>;
 
 export type ConnectorActionMetadata = Readonly<{
@@ -180,6 +240,7 @@ export type ConnectorActionMetadata = Readonly<{
   inputSchema: z.ZodType<any>;
   name: string;
   outputSchema: z.ZodType<any>;
+  resultSemantics?: ConnectorResultSemantics;
 }>;
 
 export type ConnectorCategory =
@@ -206,11 +267,15 @@ export type ConnectorDefinition<
 
 export type ConnectorManifest = Readonly<{
   actions: ReadonlyArray<
-    Omit<ConnectorActionMetadata, 'inputSchema' | 'outputSchema'> &
+    Omit<
+      ConnectorActionMetadata,
+      'inputSchema' | 'outputSchema' | 'resultSemantics'
+    > &
       Readonly<{
         id: string;
         inputSchema: Record<string, unknown>;
         outputSchema: Record<string, unknown>;
+        resultSemantics: ConnectorResultSemantics;
       }>
   >;
   category: ConnectorCategory;
@@ -221,9 +286,26 @@ export type ConnectorManifest = Readonly<{
   displayName: string;
   documentationUrl: string;
   id: string;
-  protocolVersion: typeof CONNECTOR_PROTOCOL_VERSION;
+  protocolVersion: ConnectorProtocolVersion;
   version: string;
 }>;
+
+export type ConnectorCapability = ConnectorManifest &
+  Readonly<{ manifestSha256: string }>;
+
+const connectorResultPathSchema = z
+  .array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/))
+  .min(1)
+  .max(16);
+
+const connectorResultSemanticsSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('always_match') }),
+  z.strictObject({
+    itemsPath: connectorResultPathSchema,
+    kind: z.literal('collection'),
+    totalCountPath: connectorResultPathSchema.optional(),
+  }),
+]);
 
 const connectorCellOutputSchema = z.strictObject({
   path: z
@@ -280,22 +362,18 @@ const connectorInputFieldSchema = z.discriminatedUnion('source', [
 
 const jsonSchemaObjectSchema = z.record(z.string(), z.unknown());
 
-export const connectorManifestSchema = z.strictObject({
-  actions: z
-    .array(
-      z.strictObject({
-        cellOutput: connectorCellOutputSchema,
-        description: z.string().min(1).max(2_048),
-        hostPolicy: connectorHostPolicySchema,
-        id: sandboxIdentifierSchema,
-        inputFields: z.array(connectorInputFieldSchema).min(1).max(32),
-        inputSchema: jsonSchemaObjectSchema,
-        name: z.string().min(1).max(120),
-        outputSchema: jsonSchemaObjectSchema,
-      })
-    )
-    .min(1)
-    .max(64),
+const connectorManifestActionShape = {
+  cellOutput: connectorCellOutputSchema,
+  description: z.string().min(1).max(2_048),
+  hostPolicy: connectorHostPolicySchema,
+  id: sandboxIdentifierSchema,
+  inputFields: z.array(connectorInputFieldSchema).max(32),
+  inputSchema: jsonSchemaObjectSchema,
+  name: z.string().min(1).max(120),
+  outputSchema: jsonSchemaObjectSchema,
+};
+
+const connectorManifestShape = {
   category: z.enum(['ai', 'crm', 'data', 'email', 'http', 'sales']),
   credentialName: z.string().min(1).max(120),
   credentialRequired: z.boolean(),
@@ -304,9 +382,39 @@ export const connectorManifestSchema = z.strictObject({
   displayName: z.string().min(1).max(120),
   documentationUrl: z.url().startsWith('https://'),
   id: sandboxIdentifierSchema,
-  protocolVersion: z.literal(CONNECTOR_PROTOCOL_VERSION),
   version: z.string().regex(semanticVersionPattern),
-});
+};
+
+export const connectorManifestSchema = z.discriminatedUnion('protocolVersion', [
+  z.strictObject({
+    ...connectorManifestShape,
+    actions: z
+      .array(
+        z.strictObject({
+          ...connectorManifestActionShape,
+          resultSemantics: connectorResultSemanticsSchema.default({
+            kind: 'always_match',
+          }),
+        })
+      )
+      .min(1)
+      .max(64),
+    protocolVersion: z.literal(LEGACY_CONNECTOR_PROTOCOL_VERSION),
+  }),
+  z.strictObject({
+    ...connectorManifestShape,
+    actions: z
+      .array(
+        z.strictObject({
+          ...connectorManifestActionShape,
+          resultSemantics: connectorResultSemanticsSchema,
+        })
+      )
+      .min(1)
+      .max(64),
+    protocolVersion: z.literal(CONNECTOR_PROTOCOL_VERSION),
+  }),
+]);
 
 export function defineConnector<
   C,
@@ -364,6 +472,18 @@ export function defineConnector<
         );
       }
     }
+    if (action.resultSemantics?.kind === 'collection') {
+      assertResultPath(
+        action.resultSemantics.itemsPath,
+        `${definition.id}.${actionId} items`
+      );
+      if (action.resultSemantics.totalCountPath) {
+        assertResultPath(
+          action.resultSemantics.totalCountPath,
+          `${definition.id}.${actionId} total count`
+        );
+      }
+    }
     if (action.hostPolicy.kind === 'fixed') {
       if (action.hostPolicy.hosts.length === 0) {
         throw new TypeError(
@@ -394,6 +514,7 @@ export function createConnectorManifest<
       outputSchema: z.toJSONSchema(action.outputSchema, {
         target: 'draft-2020-12',
       }),
+      resultSemantics: action.resultSemantics ?? { kind: 'always_match' },
     })),
     category: definition.category,
     credentialName: definition.credentialName,
@@ -412,6 +533,48 @@ export function createConnectorManifest<
 
 function toPlainJsonValue(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
+}
+
+export function canonicalizeConnectorManifest(
+  manifest: ConnectorManifest
+): string {
+  return canonicalJson(manifest);
+}
+
+export function createConnectorCapability(
+  manifest: ConnectorManifest,
+  manifestSha256: string
+): ConnectorCapability {
+  if (!/^[0-9a-f]{64}$/.test(manifestSha256)) {
+    throw new TypeError('A connector capability requires a SHA-256 digest.');
+  }
+  return toPlainJsonValue({
+    ...manifest,
+    manifestSha256,
+  }) as ConnectorCapability;
+}
+
+export function classifyConnectorResult(
+  output: unknown,
+  semantics: ConnectorResultSemantics
+): ConnectorResultClassification {
+  if (semantics.kind === 'always_match') return 'match';
+  const items = valueAtResultPath(output, semantics.itemsPath);
+  if (!Array.isArray(items)) {
+    throw invalidResultSemanticsOutput();
+  }
+  if (semantics.totalCountPath) {
+    const totalCount = valueAtResultPath(output, semantics.totalCountPath);
+    if (
+      typeof totalCount !== 'number' ||
+      !Number.isInteger(totalCount) ||
+      totalCount < items.length
+    ) {
+      throw invalidResultSemanticsOutput();
+    }
+    if (totalCount > items.length) return 'partial';
+  }
+  return items.length === 0 ? 'no_match' : 'match';
 }
 
 export async function executeAction<I, O, C>(args: {
@@ -500,6 +663,65 @@ export function extractConnectorCellValue(
   );
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => compareStrings(left, right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
+      .join(',')}}`;
+  }
+  if (
+    value === null ||
+    typeof value === 'boolean' ||
+    typeof value === 'number' ||
+    typeof value === 'string'
+  ) {
+    return JSON.stringify(value);
+  }
+  throw new TypeError('A connector manifest must contain only JSON values.');
+}
+
+function valueAtResultPath(
+  output: unknown,
+  path: readonly string[]
+): ConnectorJsonValue {
+  let value = output;
+  for (const segment of path) {
+    if (
+      value === null ||
+      typeof value !== 'object' ||
+      !Object.prototype.hasOwnProperty.call(value, segment)
+    ) {
+      throw invalidResultSemanticsOutput();
+    }
+    value = (value as Record<string, unknown>)[segment];
+  }
+  const parsed = connectorJsonSchema.safeParse(value);
+  if (!parsed.success) throw invalidResultSemanticsOutput();
+  return parsed.data;
+}
+
+function invalidResultSemanticsOutput(): ConnectorError {
+  return new ConnectorError(
+    'upstream',
+    'The connector output does not match its declared result semantics.',
+    false
+  );
+}
+
+function assertResultPath(path: readonly string[], label: string): void {
+  if (
+    path.length === 0 ||
+    path.length > 16 ||
+    path.some((segment) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(segment))
+  ) {
+    throw new TypeError(`Action ${label} has an invalid result path.`);
+  }
+}
+
 function assertIdentifier(value: string, kind: string): void {
   if (!identifierPattern.test(value)) {
     throw new TypeError(`Invalid ${kind} identifier: ${value}.`);
@@ -517,19 +739,32 @@ function assertHost(host: string): void {
   }
 }
 
+function compareStrings(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 function assertLiteralValue(
   value: ConnectorJsonValue,
   valueType: ConnectorLiteralInputField['valueType'],
   label: string
 ): void {
-  const valid =
-    valueType === 'json'
-      ? z.json().safeParse(value).success
-      : valueType === 'text'
-        ? typeof value === 'string'
-        : valueType === 'number'
-          ? typeof value === 'number' && Number.isFinite(value)
-          : typeof value === 'boolean';
+  let valid: boolean;
+  switch (valueType) {
+    case 'json':
+      valid = z.json().safeParse(value).success;
+      break;
+    case 'text':
+      valid = typeof value === 'string';
+      break;
+    case 'number':
+      valid = typeof value === 'number' && Number.isFinite(value);
+      break;
+    case 'boolean':
+      valid = typeof value === 'boolean';
+      break;
+  }
   if (!valid) {
     throw new TypeError(`${label} does not match ${valueType}.`);
   }

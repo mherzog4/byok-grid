@@ -102,8 +102,6 @@ export function matchingConnectorRevocations(
         : []
     )
   );
-  // TODO(product owner): decide whether one revoked co-signer should override
-  // every other verified publisher instead of requiring all signers revoked.
   if (
     identity.publisherKeyIds.length > 0 &&
     identity.publisherKeyIds.every((keyId) => publisherRevocations.has(keyId))

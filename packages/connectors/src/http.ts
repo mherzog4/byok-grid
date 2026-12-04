@@ -43,6 +43,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
   name: 'Request',
   inputSchema: httpInputSchema,
   outputSchema: httpOutputSchema,
+  resultSemantics: { kind: 'always_match' },
   async execute({ context, credential, input }) {
     const url = new URL(input.url);
     assertAllowedUrl(url, context.allowedHosts);
@@ -60,7 +61,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
     }
 
     let body: string | undefined;
-    if (input.method === 'POST' && input.body !== undefined) {
+    if (input.method !== 'GET' && input.body !== undefined) {
       headers.set('content-type', 'application/json');
       body = JSON.stringify(input.body);
     }
@@ -76,10 +77,13 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
       });
     } catch (error) {
       if (error instanceof ConnectorError) throw error;
+      const readOnly = input.method === 'GET';
       throw new ConnectorError(
-        'transient',
-        'The upstream request could not be completed.',
-        true,
+        readOnly ? 'transient' : 'unknown',
+        readOnly
+          ? 'The upstream request could not be completed.'
+          : 'The write outcome is unknown because the upstream connection failed.',
+        readOnly,
         { cause: error }
       );
     }
@@ -101,6 +105,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
     }
 
     if (response.status === 429) {
+      if (input.method !== 'GET') throw unknownWriteStatus(response.status);
       throw new ConnectorError(
         'rate_limited',
         'The provider rate limit was exceeded.',
@@ -117,6 +122,7 @@ const requestAction: ConnectorAction<HttpInput, HttpOutput, HttpCredential> = {
     }
 
     if (response.status >= 500) {
+      if (input.method !== 'GET') throw unknownWriteStatus(response.status);
       throw new ConnectorError(
         'upstream',
         `The provider returned HTTP ${response.status}.`,
@@ -172,7 +178,7 @@ export const httpConnector = defineConnector({
   documentationUrl: 'https://developer.mozilla.org/en-US/docs/Web/HTTP',
   id: 'http',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.0.0',
+  version: '1.1.0',
 }) satisfies ConnectorDefinition<
   HttpCredential,
   { request: typeof requestAction }
@@ -234,6 +240,14 @@ function assertSafeCredentialHeader(name: string): void {
       false
     );
   }
+}
+
+function unknownWriteStatus(status: number): ConnectorError {
+  return new ConnectorError(
+    'unknown',
+    `The write outcome is unknown after HTTP ${status}.`,
+    false
+  );
 }
 
 function responseTooLarge(limit: number): ConnectorError {

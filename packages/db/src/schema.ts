@@ -1,6 +1,8 @@
 import type { CryptoEnvelope } from '@byok-grid/security';
 import type {
   BulkRunSelectionSnapshot,
+  CellRunEvidence,
+  CellRunOutcome,
   ConnectorRevocationTarget,
   GridViewFilterGroup,
   GridViewSort,
@@ -22,6 +24,7 @@ import {
   jsonb,
   numeric,
   pgEnum,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -520,6 +523,56 @@ export const columns = pgTable(
     }).onDelete('cascade'),
   ]
 );
+
+export const connectorColumnPins = pgTable(
+  'connector_column_pins',
+  {
+    columnId: uuid('column_id').primaryKey(),
+    workspaceId: uuid('workspace_id').notNull(),
+    tableId: uuid('table_id').notNull(),
+    connectorVersion: text('connector_version').notNull(),
+    allowedHosts: text('allowed_hosts')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    manifestSha256: text('manifest_sha256'),
+    artifactSha256: text('artifact_sha256'),
+    registrySha256: text('registry_sha256'),
+    publisherKeyIds: text('publisher_key_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    protocolVersion: text('protocol_version').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.columnId, table.tableId, table.workspaceId],
+      foreignColumns: [columns.id, columns.tableId, columns.workspaceId],
+      name: 'connector_column_pins_column_table_workspace_fk',
+    }).onDelete('cascade'),
+    index('connector_column_pins_workspace_table_idx').on(
+      table.workspaceId,
+      table.tableId
+    ),
+    check(
+      'connector_column_pins_version_shape',
+      sql`${table.connectorVersion} ~ '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$'`
+    ),
+    check(
+      'connector_column_pins_digest_shape',
+      sql`(${table.manifestSha256} is null or ${table.manifestSha256} ~ '^[0-9a-f]{64}$') and (${table.artifactSha256} is null or ${table.artifactSha256} ~ '^[0-9a-f]{64}$') and (${table.registrySha256} is null or ${table.registrySha256} ~ '^[0-9a-f]{64}$')`
+    ),
+    check(
+      'connector_column_pins_protocol_version',
+      sql`${table.protocolVersion} in ('1.0', '1.1', '1.2')`
+    ),
+    pgPolicy('tenant_member_access', {
+      for: 'all',
+      using: sql`byok_grid_private.is_workspace_member(${table.workspaceId})`,
+      withCheck: sql`byok_grid_private.is_workspace_member(${table.workspaceId})`,
+    }),
+  ]
+).enableRLS();
 
 export const savedGridViews = pgTable(
   'saved_grid_views',
@@ -1664,6 +1717,8 @@ export const cellRuns = pgTable(
     credentialId: uuid('credential_id'),
     connectorId: text('connector_id').notNull(),
     connectorVersion: text('connector_version').notNull().default('1.0.0'),
+    protocolVersion: text('protocol_version'),
+    manifestSha256: text('manifest_sha256'),
     artifactSha256: text('artifact_sha256'),
     registrySha256: text('registry_sha256'),
     publisherKeyIds: text('publisher_key_ids')
@@ -1677,6 +1732,9 @@ export const cellRuns = pgTable(
     status: runStatus('status').notNull().default('queued'),
     attempt: integer('attempt').notNull().default(0),
     output: jsonb('output').$type<unknown>(),
+    resultOutcome: text('result_outcome').$type<CellRunOutcome>(),
+    evidence: jsonb('evidence').$type<CellRunEvidence>(),
+    observedAt: timestamp('observed_at', { withTimezone: true }),
     errorCode: text('error_code'),
     errorMessage: text('error_message'),
     startedAt: timestamp('started_at', { withTimezone: true }),
@@ -1686,7 +1744,7 @@ export const cellRuns = pgTable(
   (table) => [
     check(
       'cell_runs_connector_digest_shape',
-      sql`(${table.artifactSha256} is null or ${table.artifactSha256} ~ '^[0-9a-f]{64}$') and (${table.registrySha256} is null or ${table.registrySha256} ~ '^[0-9a-f]{64}$')`
+      sql`(${table.manifestSha256} is null or ${table.manifestSha256} ~ '^[0-9a-f]{64}$') and (${table.artifactSha256} is null or ${table.artifactSha256} ~ '^[0-9a-f]{64}$') and (${table.registrySha256} is null or ${table.registrySha256} ~ '^[0-9a-f]{64}$')`
     ),
     index('cell_runs_cell_created_idx').on(table.cellId, table.createdAt),
     index('cell_runs_workspace_status_idx').on(table.workspaceId, table.status),
@@ -1701,6 +1759,23 @@ export const cellRuns = pgTable(
       foreignColumns: [credentials.id, credentials.workspaceId],
       name: 'cell_runs_credential_workspace_fk',
     }).onDelete('restrict'),
+  ]
+);
+
+export const workerHeartbeats = pgTable(
+  'worker_heartbeats',
+  {
+    workerId: text('worker_id').primaryKey(),
+    kind: text('kind').notNull(),
+    observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+    registrySha256: text('registry_sha256'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('worker_heartbeats_kind_observed_idx').on(
+      table.kind,
+      table.observedAt
+    ),
   ]
 );
 

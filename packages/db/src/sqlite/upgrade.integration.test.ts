@@ -49,14 +49,81 @@ describe('SQLite N-1 upgrade compatibility', () => {
           args: ['upgrade-workspace', 'upgrade-user', 'owner'],
           sql: 'insert into workspace_members (workspace_id, user_id, role) values (?, ?, ?)',
         },
+        {
+          args: ['upgrade-table', 'upgrade-workspace', 'Upgrade table'],
+          sql: 'insert into data_tables (id, workspace_id, name) values (?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-column',
+            'upgrade-workspace',
+            'upgrade-table',
+            'Result',
+            'connector',
+            'json',
+            'a',
+            '{"actionId":"domain_search","artifactSha256":null,"connectorId":"hunter","connectorVersion":"1.0.0","credentialId":null,"inputBindings":{"domain":{"kind":"literal","value":"example.com"}},"kind":"connector_action","outputValueType":"json","protocolVersion":"1.1","publisherKeyIds":[],"registrySha256":null,"runMode":"manual"}',
+          ],
+          sql: 'insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, ?, ?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-column',
+            '["api.hunter.io"]',
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            '1.1',
+          ],
+          sql: 'insert into connector_column_pins (column_id, allowed_hosts, manifest_sha256, protocol_version) values (?, ?, ?, ?)',
+        },
+        {
+          args: ['upgrade-row', 'upgrade-workspace', 'upgrade-table', 'a'],
+          sql: 'insert into rows (id, workspace_id, table_id, position) values (?, ?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-cell',
+            'upgrade-workspace',
+            'upgrade-table',
+            'upgrade-row',
+            'upgrade-column',
+          ],
+          sql: 'insert into cells (id, workspace_id, table_id, row_id, column_id) values (?, ?, ?, ?, ?)',
+        },
+        {
+          args: [
+            'upgrade-run',
+            'upgrade-workspace',
+            'upgrade-cell',
+            'hunter',
+            '1.0.0',
+            'domain_search',
+            '{"domain":"example.com"}',
+            'legacy-input-digest',
+            '["api.hunter.io"]',
+            '{"data":{"emails":[]}}',
+          ],
+          sql: 'insert into cell_runs (id, workspace_id, cell_id, connector_id, connector_version, action_id, input, input_fingerprint, allowed_hosts, output) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        },
       ],
       'write'
     );
 
     const beforeUpgrade = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'workflow_runs'"
+      "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
     );
-    expect(beforeUpgrade.rows).toHaveLength(0);
+    const beforeHeartbeatColumns = await handle.client.execute(
+      'pragma table_info(worker_heartbeats)'
+    );
+    const beforePins = await handle.client.execute(
+      "select name from sqlite_master where type = 'table' and name = 'connector_column_pins'"
+    );
+    expect(beforeUpgrade.rows).toHaveLength(1);
+    expect(beforePins.rows).toHaveLength(1);
+    expect(
+      beforeHeartbeatColumns.rows.some(
+        (column) => column.name === 'registry_sha256'
+      )
+    ).toBe(true);
 
     await migrateSqliteDatabase(handle.db, currentMigrationsFolder);
     await migrateSqliteDatabase(handle.db, previousMigrationsFolder);
@@ -69,14 +136,55 @@ describe('SQLite N-1 upgrade compatibility', () => {
       'select count(*) from __drizzle_migrations'
     );
     const addedTable = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'workflow_runs'"
+      "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
     );
+    const heartbeatColumns = await handle.client.execute(
+      'pragma table_info(worker_heartbeats)'
+    );
+    const migratedRun = await handle.client.execute({
+      args: ['upgrade-run'],
+      sql: 'select output, protocol_version, manifest_sha256, result_outcome, evidence, observed_at from cell_runs where id = ?',
+    });
+    const migratedColumn = await handle.client.execute({
+      args: ['upgrade-column'],
+      sql: 'select configuration from columns where id = ?',
+    });
+    const migratedPin = await handle.client.execute({
+      args: ['upgrade-column'],
+      sql: 'select workspace_id, table_id, connector_version, allowed_hosts, manifest_sha256, artifact_sha256, registry_sha256, publisher_key_ids, protocol_version from connector_column_pins where column_id = ?',
+    });
     const integrity = await handle.client.execute('PRAGMA quick_check');
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(9);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(13);
     expect(addedTable.rows).toHaveLength(1);
+    expect(
+      heartbeatColumns.rows.some((column) => column.name === 'registry_sha256')
+    ).toBe(true);
+    expect(migratedRun.rows[0]).toEqual({
+      evidence: null,
+      manifest_sha256: null,
+      observed_at: null,
+      output: '{"data":{"emails":[]}}',
+      protocol_version: null,
+      result_outcome: null,
+    });
+    expect(migratedColumn.rows[0]?.configuration).toContain(
+      '"protocolVersion":"1.1"'
+    );
+    expect(migratedPin.rows[0]).toEqual({
+      allowed_hosts: '["api.hunter.io"]',
+      artifact_sha256: null,
+      connector_version: '1.0.0',
+      manifest_sha256:
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      protocol_version: '1.1',
+      publisher_key_ids: '[]',
+      registry_sha256: null,
+      table_id: 'upgrade-table',
+      workspace_id: 'upgrade-workspace',
+    });
     expect(integrity.rows[0]?.[0]).toBe('ok');
     expect(foreignKeys.rows).toHaveLength(0);
   });

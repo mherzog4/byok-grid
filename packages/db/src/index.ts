@@ -19,6 +19,7 @@ export * from './imports';
 export * from './ingestion';
 export * from './outbox-dispatch';
 export * from './row-automations';
+export * from './run-evidence';
 export * from './schema-lifecycle';
 export * from './schema';
 export * from './sources';
@@ -43,10 +44,12 @@ export * from './sqlite/master-key-rotation';
 export * from './sqlite/outbox';
 export * from './sqlite/row-automations';
 export * from './sqlite/row-mutations';
+export * from './sqlite/run-evidence';
 export * from './sqlite/schema-lifecycle';
 export * from './sqlite/sources';
 export * from './sqlite/tables';
 export * from './sqlite/workflows';
+export * from './sqlite/worker-heartbeats';
 export * from './sqlite/workflow-runs';
 export * from './sqlite/workflow-data';
 export * from './sqlite/workspaces';
@@ -54,6 +57,7 @@ export * from './sqlite/webhooks';
 export * from './sqlite/writebacks';
 export * from './tables';
 export * from './webhooks';
+export * from './worker-heartbeats';
 export * from './writebacks';
 export {
   ensurePersonalWorkspace,

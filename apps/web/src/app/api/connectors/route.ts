@@ -1,8 +1,8 @@
-import { listConnectorManifests } from '@byok-grid/connectors';
+import { listConnectorCatalog } from '@byok-grid/connectors';
 
 export function GET() {
   return Response.json(
-    { connectors: listConnectorManifests() },
+    { connectors: listConnectorCatalog() },
     { headers: { 'cache-control': 'public, max-age=300' } }
   );
 }

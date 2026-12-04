@@ -64,6 +64,34 @@
       "when": 1785722258415,
       "tag": "0008_jittery_darwin",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796271334071,
+      "tag": "0009_many_zarda",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796397891460,
+      "tag": "0010_sad_starfox",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796401208445,
+      "tag": "0011_real_annihilus",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796403906972,
+      "tag": "0012_amusing_longshot",
+      "breakpoints": true
     }
   ]
 }

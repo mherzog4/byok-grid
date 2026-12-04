@@ -1,6 +1,148 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
+const exportedRunLimitationSchema = z.enum(['provider_usage_unavailable']);
+
+const runOutcomeSchema = z.enum([
+  'match',
+  'no_match',
+  'partial',
+  'provider_unavailable',
+  'retryable_failure',
+  'terminal_failure',
+  'unknown',
+]);
+
+const safeRunEvidenceInputSchema = z.object({
+  actionId: z.string().min(1).max(64),
+  artifactSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+  attempt: z.number().int().nonnegative(),
+  connectorId: z.string().min(1).max(64),
+  connectorVersion: z.string().min(1).max(128),
+  errorCode: z.string().min(1).max(80).nullable(),
+  evidence: z
+    .object({
+      limitations: z.array(z.string().min(1).max(120)).max(16).default([]),
+      verifiedCommunityIdentity: z
+        .object({
+          artifactSha256: z.string().regex(/^[0-9a-f]{64}$/),
+          publisherKeyIds: z.array(z.string().min(1).max(64)).max(32),
+          registrySha256: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .nullable(),
+        })
+        .nullable()
+        .default(null),
+      usage: z
+        .object({ providerUnits: z.number().int().nonnegative().nullable() })
+        .nullable()
+        .default(null),
+      version: z.literal(1),
+    })
+    .nullable(),
+  finishedAt: z.coerce.date().nullable(),
+  id: z.string().min(1).max(128),
+  manifestSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+  observedAt: z.coerce.date().nullable(),
+  protocolVersion: z.string().min(1).max(32).nullable(),
+  publisherKeyIds: z.array(z.string().min(1).max(64)).max(32),
+  registrySha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
+  resultOutcome: runOutcomeSchema.nullable(),
+  startedAt: z.coerce.date().nullable(),
+  status: z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']),
+});
+
+export type RedactedRunEvidence = ReturnType<typeof projectRedactedRunEvidence>;
+
+export function projectRedactedRunEvidence(input: unknown) {
+  const run = safeRunEvidenceInputSchema.parse(input);
+  const limitations = new Set<
+    | 'legacy_unpinned'
+    | 'partially_pinned'
+    | 'provider_usage_unavailable'
+    | 'synthetic_manifest_unavailable'
+  >(
+    (run.evidence?.limitations ?? []).flatMap((limitation) => {
+      const parsed = exportedRunLimitationSchema.safeParse(limitation);
+      return parsed.success ? [parsed.data] : [];
+    })
+  );
+  const verifiedCommunityIdentity =
+    run.evidence?.verifiedCommunityIdentity ?? null;
+  const syntheticManifestUnavailable =
+    run.connectorId === 'http_waterfall' &&
+    Boolean(run.protocolVersion) &&
+    !run.manifestSha256;
+  const legacyUnpinned =
+    !run.protocolVersion ||
+    (!run.manifestSha256 && !syntheticManifestUnavailable);
+  const communityIdentityRequired =
+    run.artifactSha256 !== null ||
+    run.registrySha256 !== null ||
+    run.publisherKeyIds.length > 0;
+  const expectedPublisherKeyIds = [...run.publisherKeyIds].sort();
+  const verifiedPublisherKeyIds = [
+    ...(verifiedCommunityIdentity?.publisherKeyIds ?? []),
+  ].sort();
+  const communityIdentityVerified =
+    !communityIdentityRequired ||
+    (verifiedCommunityIdentity !== null &&
+      run.artifactSha256 !== null &&
+      verifiedCommunityIdentity.artifactSha256 === run.artifactSha256 &&
+      run.registrySha256 !== null &&
+      verifiedCommunityIdentity.registrySha256 === run.registrySha256 &&
+      expectedPublisherKeyIds.join('\n') ===
+        verifiedPublisherKeyIds.join('\n'));
+  const partiallyPinned =
+    !legacyUnpinned &&
+    (syntheticManifestUnavailable || !communityIdentityVerified);
+  if (legacyUnpinned) limitations.add('legacy_unpinned');
+  if (partiallyPinned) limitations.add('partially_pinned');
+  if (syntheticManifestUnavailable) {
+    limitations.add('synthetic_manifest_unavailable');
+  }
+  return {
+    actionId: run.actionId,
+    attempt: run.attempt,
+    connectorId: run.connectorId,
+    connectorVersion: run.connectorVersion,
+    errorCode: run.errorCode,
+    finishedAt: run.finishedAt?.toISOString() ?? null,
+    identity: {
+      artifactSha256: verifiedCommunityIdentity?.artifactSha256 ?? null,
+      manifestSha256: run.manifestSha256,
+      pinning: legacyUnpinned
+        ? ('legacy_unpinned' as const)
+        : partiallyPinned
+          ? ('partially_pinned' as const)
+          : ('pinned' as const),
+      protocolVersion: run.protocolVersion,
+      publisherKeyIds: [
+        ...(verifiedCommunityIdentity?.publisherKeyIds ?? []),
+      ].sort(),
+      registrySha256: verifiedCommunityIdentity?.registrySha256 ?? null,
+    },
+    limitations: [...limitations].sort(),
+    observedAt: run.observedAt?.toISOString() ?? null,
+    outcome: run.resultOutcome,
+    runId: run.id,
+    startedAt: run.startedAt?.toISOString() ?? null,
+    status: run.status,
+    usage: run.evidence?.usage ?? null,
+    version: 1 as const,
+  };
+}
+
 const KEY_BYTES = 32;
 const NONCE_BYTES = 12;
 const MAXIMUM_ADDITIONAL_MASTER_KEYS = 8;

@@ -80,6 +80,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Check connector capability catalog drift
+        run: npm run connector:catalog:check
+
       - name: Verify release metadata
         run: npm run release:verify-version
 

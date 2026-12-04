@@ -12,7 +12,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use wasmtime::{Config, Engine, Instance, Module, Store, StoreLimits, StoreLimitsBuilder};
 
-pub const SANDBOX_PROTOCOL_VERSION: &str = "1.0";
+pub const SANDBOX_PROTOCOL_VERSION: &str = "1.1";
+pub const LEGACY_SANDBOX_PROTOCOL_VERSION: &str = "1.0";
 pub const MAX_INVOCATION_BYTES: usize = 1_048_576;
 pub const MAX_RESULT_BYTES: usize = 1_048_576;
 pub const REGISTRY_SIGNATURE_CONTEXT: &[u8] = b"BYOK_GRID_CONNECTOR_REGISTRY_V1\0";
@@ -73,7 +74,8 @@ impl Default for RunnerLimits {
 pub struct ConnectorRunner {
     engine: Engine,
     limits: RunnerLimits,
-    modules: Arc<HashMap<ConnectorKey, Module>>,
+    modules: Arc<HashMap<ConnectorKey, InstalledModule>>,
+    registry_sha256: Option<Arc<String>>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -131,6 +133,9 @@ struct InvocationEnvelope {
     connector_version: String,
     continuation: Value,
     credential: Value,
+    expected_artifact_sha256: String,
+    expected_publisher_key_ids: Vec<String>,
+    expected_registry_sha256: Option<String>,
     input: Value,
     protocol_version: String,
     run_id: String,
@@ -140,6 +145,13 @@ struct InvocationEnvelope {
 struct ConnectorKey {
     id: String,
     version: String,
+}
+
+struct InstalledModule {
+    artifact_sha256: String,
+    module: Module,
+    publisher_key_ids: Arc<Vec<String>>,
+    registry_sha256: Option<Arc<String>>,
 }
 
 struct StoreData {
@@ -155,11 +167,17 @@ impl ConnectorRunner {
         let path = path.as_ref();
         let bytes = fs::read(path)
             .with_context(|| format!("could not read connector registry {}", path.display()))?;
-        verify_registry_signature(path, &bytes, trust_policy)?;
+        let publisher_key_ids = verify_registry_signature(path, &bytes, trust_policy)?;
         let registry: RegistryFile = serde_json::from_slice(&bytes)
             .with_context(|| format!("invalid connector registry {}", path.display()))?;
         let base = path.parent().unwrap_or_else(|| Path::new("."));
-        Self::from_registry(base, registry, limits)
+        Self::from_registry_with_identity(
+            base,
+            registry,
+            limits,
+            Some(hex::encode(Sha256::digest(&bytes))),
+            publisher_key_ids,
+        )
     }
 
     pub fn from_registry(
@@ -167,12 +185,23 @@ impl ConnectorRunner {
         registry: RegistryFile,
         limits: RunnerLimits,
     ) -> Result<Self> {
+        Self::from_registry_with_identity(base, registry, limits, None, Vec::new())
+    }
+
+    fn from_registry_with_identity(
+        base: impl AsRef<Path>,
+        registry: RegistryFile,
+        limits: RunnerLimits,
+        registry_sha256: Option<String>,
+        publisher_key_ids: Vec<String>,
+    ) -> Result<Self> {
         validate_limits(&limits)?;
         let mut config = Config::new();
         config.consume_fuel(true);
         config.wasm_multi_memory(false);
         let engine = Engine::new(&config)?;
         let mut modules = HashMap::new();
+        let registry_sha256 = registry_sha256.map(Arc::new);
 
         for entry in registry.connectors {
             validate_registry_entry(&entry)?;
@@ -206,7 +235,13 @@ impl ConnectorRunner {
                 id: entry.manifest.id,
                 version: entry.manifest.version,
             };
-            if modules.insert(key, module).is_some() {
+            let installed = InstalledModule {
+                artifact_sha256: entry.artifact.sha256,
+                module,
+                publisher_key_ids: Arc::new(publisher_key_ids.clone()),
+                registry_sha256: registry_sha256.clone(),
+            };
+            if modules.insert(key, installed).is_some() {
                 bail!("connector registry repeats an ID and version");
             }
         }
@@ -217,7 +252,12 @@ impl ConnectorRunner {
             engine,
             limits,
             modules: Arc::new(modules),
+            registry_sha256,
         })
+    }
+
+    pub fn registry_sha256(&self) -> Option<&str> {
+        self.registry_sha256.as_deref().map(String::as_str)
     }
 
     pub fn execute(&self, request: &[u8]) -> Result<Vec<u8>> {
@@ -227,14 +267,16 @@ impl ConnectorRunner {
         let invocation: InvocationEnvelope =
             serde_json::from_slice(request).context("connector invocation is invalid JSON")?;
         validate_invocation(&invocation)?;
+        let protocol_version = invocation.protocol_version.clone();
         let key = ConnectorKey {
-            id: invocation.connector_id,
-            version: invocation.connector_version,
+            id: invocation.connector_id.clone(),
+            version: invocation.connector_version.clone(),
         };
-        let module = self
+        let installed = self
             .modules
             .get(&key)
             .ok_or_else(|| anyhow!("connector artifact is not installed"))?;
+        validate_expected_identity(&invocation, installed)?;
         let store_limits = StoreLimitsBuilder::new()
             .memory_size(self.limits.memory_bytes)
             .instances(1)
@@ -249,7 +291,7 @@ impl ConnectorRunner {
         );
         store.limiter(|data| &mut data.limits);
         store.set_fuel(self.limits.fuel)?;
-        let instance = Instance::new(&mut store, module, &[])?;
+        let instance = Instance::new(&mut store, &installed.module, &[])?;
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or_else(|| anyhow!("connector must export memory"))?;
@@ -273,7 +315,7 @@ impl ConnectorRunner {
         }
         let mut output = vec![0; output_length];
         memory.read(&store, output_pointer, &mut output)?;
-        validate_result(&output)?;
+        validate_result(&output, &protocol_version)?;
         Ok(output)
     }
 }
@@ -282,10 +324,10 @@ fn verify_registry_signature(
     registry_path: &Path,
     registry_bytes: &[u8],
     trust_policy: &RegistryTrustPolicy,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     if trust_policy.public_keys.is_empty() {
         if trust_policy.allow_unsigned {
-            return Ok(());
+            return Ok(Vec::new());
         }
         bail!("a connector registry requires at least one trusted publisher key");
     }
@@ -308,7 +350,7 @@ fn verify_registry_signature(
         Vec::with_capacity(REGISTRY_SIGNATURE_CONTEXT.len() + registry_bytes.len());
     signed_bytes.extend_from_slice(REGISTRY_SIGNATURE_CONTEXT);
     signed_bytes.extend_from_slice(registry_bytes);
-    let mut valid = false;
+    let mut valid_publisher_key_ids = Vec::new();
     for entry in signature_file.signatures {
         if !valid_identifier(&entry.key_id) || !key_ids.insert(entry.key_id.clone()) {
             bail!("the connector registry signature file is invalid");
@@ -324,13 +366,14 @@ fn verify_registry_signature(
             .verify_strict(&signed_bytes, &Signature::from_bytes(&signature))
             .is_ok()
         {
-            valid = true;
+            valid_publisher_key_ids.push(entry.key_id);
         }
     }
-    if !valid {
+    if valid_publisher_key_ids.is_empty() {
         bail!("the connector registry has no valid signature from a trusted publisher");
     }
-    Ok(())
+    valid_publisher_key_ids.sort();
+    Ok(valid_publisher_key_ids)
 }
 
 fn appended_signature_path(registry_path: &Path) -> PathBuf {
@@ -434,8 +477,28 @@ fn validate_registry_entry(entry: &RegistryEntry) -> Result<()> {
     Ok(())
 }
 
+fn validate_expected_identity(
+    invocation: &InvocationEnvelope,
+    installed: &InstalledModule,
+) -> Result<()> {
+    if invocation.expected_artifact_sha256 != installed.artifact_sha256
+        || invocation.expected_registry_sha256.as_deref()
+            != installed
+                .registry_sha256
+                .as_deref()
+                .map(|value| value.as_str())
+        || invocation.expected_publisher_key_ids.as_slice()
+            != installed.publisher_key_ids.as_slice()
+    {
+        bail!("connector invocation does not match the installed registry identity");
+    }
+    Ok(())
+}
+
 fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
-    if invocation.protocol_version != SANDBOX_PROTOCOL_VERSION {
+    if invocation.protocol_version != SANDBOX_PROTOCOL_VERSION
+        && invocation.protocol_version != LEGACY_SANDBOX_PROTOCOL_VERSION
+    {
         bail!("unsupported connector sandbox protocol");
     }
     if !valid_identifier(&invocation.connector_id)
@@ -447,6 +510,23 @@ fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
     if !valid_uuid(&invocation.run_id) {
         bail!("connector invocation contains an invalid run ID");
     }
+    if decode_lower_hex::<32>(&invocation.expected_artifact_sha256).is_err()
+        || invocation
+            .expected_registry_sha256
+            .as_deref()
+            .is_some_and(|digest| decode_lower_hex::<32>(digest).is_err())
+        || invocation.expected_publisher_key_ids.len() > 32
+        || invocation
+            .expected_publisher_key_ids
+            .windows(2)
+            .any(|pair| pair[0] >= pair[1])
+        || invocation
+            .expected_publisher_key_ids
+            .iter()
+            .any(|key_id| !valid_identifier(key_id))
+    {
+        bail!("connector invocation contains an invalid expected identity");
+    }
     if !invocation.credential.is_object()
         || !(invocation.continuation.is_null() || invocation.continuation.is_object())
     {
@@ -456,14 +536,14 @@ fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
     Ok(())
 }
 
-fn validate_result(output: &[u8]) -> Result<()> {
+fn validate_result(output: &[u8], protocol_version: &str) -> Result<()> {
     let result: Value =
         serde_json::from_slice(output).context("connector returned invalid JSON")?;
     let object = result
         .as_object()
         .context("connector result must be an object")?;
     if object.len() != 2
-        || object.get("protocolVersion").and_then(Value::as_str) != Some(SANDBOX_PROTOCOL_VERSION)
+        || object.get("protocolVersion").and_then(Value::as_str) != Some(protocol_version)
     {
         bail!("connector result has an invalid protocol envelope");
     }
@@ -494,6 +574,7 @@ fn validate_result(output: &[u8]) -> Result<()> {
                             "upstream",
                         ]
                         .contains(&code)
+                            || (protocol_version == SANDBOX_PROTOCOL_VERSION && code == "unknown")
                     }) =>
         {
             Ok(())
@@ -584,20 +665,63 @@ mod tests {
     use http::HeaderValue;
     use tempfile::TempDir;
 
-    const INVOCATION: &str = r#"{"actionId":"lookup","connectorId":"reference","connectorVersion":"1.0.0","continuation":null,"credential":{},"input":{"domain":"example.com"},"protocolVersion":"1.0","runId":"10000000-0000-4000-8000-000000000001"}"#;
-
     #[test]
     fn executes_a_capability_free_digest_pinned_module() {
         let output = r#"{"protocolVersion":"1.0","step":{"kind":"complete","output":{"value":"sandboxed"}}}"#;
         let fixture = fixture_module(output, "reference", "1.0.0");
+        let request = invocation_bytes("reference", "lookup", &fixture.artifact_sha256, None, &[]);
         let runner = ConnectorRunner::from_registry(
             fixture.directory.path(),
             fixture.registry,
             RunnerLimits::default(),
         )
         .unwrap();
-        let result = runner.execute(INVOCATION.as_bytes()).unwrap();
+        let result = runner.execute(&request).unwrap();
         assert_eq!(String::from_utf8(result).unwrap(), output);
+    }
+
+    #[test]
+    fn rejects_mismatched_expected_registry_identity_before_execution() {
+        let output = r#"{"protocolVersion":"1.0","step":{"kind":"complete","output":null}}"#;
+        let fixture = fixture_module(output, "reference", "1.0.0");
+        let artifact_sha256 = fixture.artifact_sha256.clone();
+        let runner = ConnectorRunner::from_registry(
+            fixture.directory.path(),
+            fixture.registry,
+            RunnerLimits::default(),
+        )
+        .unwrap();
+
+        for request in [
+            invocation_bytes("reference", "lookup", &"0".repeat(64), None, &[]),
+            invocation_bytes(
+                "reference",
+                "lookup",
+                &artifact_sha256,
+                Some(&"1".repeat(64)),
+                &[],
+            ),
+            invocation_bytes(
+                "reference",
+                "lookup",
+                &artifact_sha256,
+                None,
+                &["publisher_a"],
+            ),
+        ] {
+            let error = runner.execute(&request).unwrap_err();
+            assert!(error.to_string().contains("installed registry identity"));
+        }
+    }
+
+    #[test]
+    fn versions_unknown_failures_without_rewriting_legacy_results() {
+        let unknown =
+            br#"{"protocolVersion":"1.1","step":{"code":"unknown","kind":"failure","message":"unknown","retryable":false}}"#;
+        validate_result(unknown, SANDBOX_PROTOCOL_VERSION).unwrap();
+        let legacy_unknown =
+            br#"{"protocolVersion":"1.0","step":{"code":"unknown","kind":"failure","message":"unknown","retryable":false}}"#;
+        assert!(validate_result(legacy_unknown, LEGACY_SANDBOX_PROTOCOL_VERSION).is_err());
     }
 
     #[test]
@@ -610,13 +734,22 @@ mod tests {
             None,
         )
         .unwrap();
+        let registry_bytes = fs::read(&registry_path).unwrap();
+        let registry: RegistryFile = serde_json::from_slice(&registry_bytes).unwrap();
+        let artifact_sha256 = &registry.connectors[0].artifact.sha256;
+        let registry_sha256 = hex::encode(Sha256::digest(&registry_bytes));
         let runner =
             ConnectorRunner::from_registry_path(registry_path, RunnerLimits::default(), &trust)
                 .unwrap();
-        let invocation = INVOCATION
-            .replace("reference", "community_reference")
-            .replace("\"lookup\"", "\"verify_isolation\"");
-        let output = runner.execute(invocation.as_bytes()).unwrap();
+        assert_eq!(runner.registry_sha256(), Some(registry_sha256.as_str()));
+        let invocation = invocation_bytes(
+            "community_reference",
+            "verify_isolation",
+            artifact_sha256,
+            Some(&registry_sha256),
+            &["byok_grid_reference_2026"],
+        );
+        let output = runner.execute(&invocation).unwrap();
         let value: Value = serde_json::from_slice(&output).unwrap();
         assert_eq!(value["step"]["output"]["isolation"], "no-host-imports");
     }
@@ -722,13 +855,14 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let artifact = br#"(module (memory (export "memory") 1) (func (export "alloc") (param i32) (result i32) i32.const 0) (func (export "execute") (param i32 i32) (result i64) (loop $forever br $forever) i64.const 0))"#;
         fs::write(directory.path().join("loop.wat"), artifact).unwrap();
+        let artifact_sha256 = hex::encode(Sha256::digest(artifact));
         let runner = ConnectorRunner::from_registry(
             directory.path(),
             RegistryFile {
                 connectors: vec![RegistryEntry {
                     artifact: RegistryArtifact {
                         path: PathBuf::from("loop.wat"),
-                        sha256: hex::encode(Sha256::digest(artifact)),
+                        sha256: artifact_sha256.clone(),
                     },
                     catalog: true,
                     manifest: RegistryManifestIdentity {
@@ -743,7 +877,8 @@ mod tests {
             },
         )
         .unwrap();
-        let error = runner.execute(INVOCATION.as_bytes()).unwrap_err();
+        let request = invocation_bytes("reference", "lookup", &artifact_sha256, None, &[]);
+        let error = runner.execute(&request).unwrap_err();
         assert!(format!("{error:#}").contains("fuel"));
     }
 
@@ -752,13 +887,14 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let artifact = br#"(module (memory (export "memory") 32) (func (export "alloc") (param i32) (result i32) i32.const 0) (func (export "execute") (param i32 i32) (result i64) i64.const 0))"#;
         fs::write(directory.path().join("oversized.wat"), artifact).unwrap();
+        let artifact_sha256 = hex::encode(Sha256::digest(artifact));
         let runner = ConnectorRunner::from_registry(
             directory.path(),
             RegistryFile {
                 connectors: vec![RegistryEntry {
                     artifact: RegistryArtifact {
                         path: PathBuf::from("oversized.wat"),
-                        sha256: hex::encode(Sha256::digest(artifact)),
+                        sha256: artifact_sha256.clone(),
                     },
                     catalog: true,
                     manifest: RegistryManifestIdentity {
@@ -773,7 +909,8 @@ mod tests {
             },
         )
         .unwrap();
-        let error = runner.execute(INVOCATION.as_bytes()).unwrap_err();
+        let request = invocation_bytes("reference", "lookup", &artifact_sha256, None, &[]);
+        let error = runner.execute(&request).unwrap_err();
         assert!(format!("{error:#}").contains("memory"));
     }
 
@@ -784,17 +921,26 @@ mod tests {
             "reference",
             "1.0.0",
         );
+        let mut malformed: Value = serde_json::from_slice(&invocation_bytes(
+            "reference",
+            "lookup",
+            &fixture.artifact_sha256,
+            None,
+            &[],
+        ))
+        .unwrap();
+        malformed["runId"] = Value::String("zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz".into());
         let runner = ConnectorRunner::from_registry(
             fixture.directory.path(),
             fixture.registry,
             RunnerLimits::default(),
         )
         .unwrap();
-        let malformed = INVOCATION.replace(
-            "10000000-0000-4000-8000-000000000001",
-            "zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz",
+        assert!(
+            runner
+                .execute(&serde_json::to_vec(&malformed).unwrap())
+                .is_err()
         );
-        assert!(runner.execute(malformed.as_bytes()).is_err());
     }
 
     #[test]
@@ -805,7 +951,7 @@ mod tests {
             "8d524e1773cbf6e03b66b2a33258d328a59322fbb4ec279f689b7466a9b99b83"
         );
         let timestamp = 1_785_565_000;
-        let body = INVOCATION.as_bytes();
+        let body = invocation_bytes("reference", "lookup", &"0".repeat(64), None, &[]);
         let mut headers = HeaderMap::new();
         headers.insert(
             "x-byok-grid-timestamp",
@@ -813,14 +959,38 @@ mod tests {
         );
         headers.insert(
             "x-byok-grid-signature",
-            HeaderValue::from_str(&sign_request(secret, timestamp, body)).unwrap(),
+            HeaderValue::from_str(&sign_request(secret, timestamp, &body)).unwrap(),
         );
-        verify_request_signature(secret, &headers, body, timestamp).unwrap();
+        verify_request_signature(secret, &headers, &body, timestamp).unwrap();
         assert!(verify_request_signature(secret, &headers, b"changed", timestamp).is_err());
-        assert!(verify_request_signature(secret, &headers, body, timestamp + 61).is_err());
+        assert!(verify_request_signature(secret, &headers, &body, timestamp + 61).is_err());
+    }
+
+    fn invocation_bytes(
+        connector_id: &str,
+        action_id: &str,
+        artifact_sha256: &str,
+        registry_sha256: Option<&str>,
+        publisher_key_ids: &[&str],
+    ) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "actionId": action_id,
+            "connectorId": connector_id,
+            "connectorVersion": "1.0.0",
+            "continuation": null,
+            "credential": {},
+            "expectedArtifactSha256": artifact_sha256,
+            "expectedPublisherKeyIds": publisher_key_ids,
+            "expectedRegistrySha256": registry_sha256,
+            "input": {"domain": "example.com"},
+            "protocolVersion": "1.0",
+            "runId": "10000000-0000-4000-8000-000000000001",
+        }))
+        .unwrap()
     }
 
     struct FixtureModule {
+        artifact_sha256: String,
         directory: TempDir,
         registry: RegistryFile,
     }
@@ -838,12 +1008,14 @@ mod tests {
               (data (i32.const {pointer}) "{escaped}"))"#
         );
         fs::write(directory.path().join("reference.wat"), artifact.as_bytes()).unwrap();
+        let artifact_sha256 = hex::encode(Sha256::digest(artifact.as_bytes()));
         FixtureModule {
+            artifact_sha256: artifact_sha256.clone(),
             registry: RegistryFile {
                 connectors: vec![RegistryEntry {
                     artifact: RegistryArtifact {
                         path: PathBuf::from("reference.wat"),
-                        sha256: hex::encode(Sha256::digest(artifact.as_bytes())),
+                        sha256: artifact_sha256,
                     },
                     catalog: true,
                     manifest: RegistryManifestIdentity {

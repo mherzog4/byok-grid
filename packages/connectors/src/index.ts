@@ -1,9 +1,13 @@
 import {
+  canonicalizeConnectorManifest,
+  createConnectorCapability,
   createConnectorManifest,
   executeAction,
+  type ConnectorCapability,
   type ConnectorExecutionContext,
   type ConnectorManifest,
 } from '@byok-grid/connector-sdk';
+import { createHash } from 'node:crypto';
 import { httpConnector } from './http';
 import { hubSpotConnector } from './hubspot';
 import { hunterConnector } from './hunter';
@@ -28,7 +32,11 @@ export {
   HubSpotWritebackError,
 } from './hubspot';
 export { hunterConnector, hunterCredentialSchema } from './hunter';
-export { openAIConnector, openAICredentialSchema } from './openai';
+export {
+  openAIConnector,
+  openAICredentialSchema,
+  OpenAIProviderUnavailableError,
+} from './openai';
 export {
   webhookSigningCredentialSchema,
   type WebhookSigningCredential,
@@ -47,27 +55,157 @@ export {
 } from './sandbox-registry';
 export {
   executeSandboxConnector,
+  observeSandboxRunnerHealth,
   sandboxEffectBudget,
   signSandboxRunnerRequest,
+  VerifiedSandboxConnectorError,
   type SandboxConnectorExecution,
   type SandboxRunnerClientConfig,
+  type VerifiedSandboxConnectorExecution,
+  type VerifiedSandboxConnectorIdentity,
 } from './sandbox-runner-client';
 export {
   compileSandboxJsonSchema,
   sandboxJsonSchemaMatches,
 } from './sandbox-schema';
 
-export const builtInConnectorManifests: readonly ConnectorManifest[] = [
-  createConnectorManifest(httpConnector),
-  createConnectorManifest(hunterConnector),
-  createConnectorManifest(openAIConnector),
+const builtInConnectorRegistry = [
+  {
+    definition: httpConnector,
+    manifest: createConnectorManifest(httpConnector),
+  },
+  {
+    definition: hubSpotConnector,
+    manifest: createConnectorManifest(hubSpotConnector),
+  },
+  {
+    definition: hunterConnector,
+    manifest: createConnectorManifest(hunterConnector),
+  },
+  {
+    definition: openAIConnector,
+    manifest: createConnectorManifest(openAIConnector),
+  },
+] as const;
+
+export const builtInConnectorManifests: readonly ConnectorManifest[] =
+  builtInConnectorRegistry.map(({ manifest }) => manifest);
+
+const previousBuiltInVersions = new Map([
+  ['http', '1.0.0'],
+  ['hunter', '1.0.0'],
+  ['openai', '1.0.0'],
+]);
+
+const historicalBuiltInConnectorManifests: readonly ConnectorManifest[] =
+  builtInConnectorManifests.flatMap((manifest) => {
+    const version = previousBuiltInVersions.get(manifest.id);
+    return version
+      ? [
+          {
+            ...manifest,
+            actions: manifest.actions.map((action) => ({
+              ...action,
+              resultSemantics: { kind: 'always_match' as const },
+            })),
+            protocolVersion: '1.1' as const,
+            version,
+          },
+        ]
+      : [];
+  });
+
+const allBuiltInConnectorManifests = [
+  ...builtInConnectorManifests,
+  ...historicalBuiltInConnectorManifests,
 ];
 
+export function getRollbackCompatibleConnectorIdentity(input: {
+  id: string;
+  protocolVersion: '1.0' | '1.1' | '1.2';
+  version: string;
+}): { protocolVersion: '1.0' | '1.1'; version: string } | undefined {
+  const previous = historicalBuiltInConnectorManifests.find(
+    (manifest) => manifest.id === input.id
+  );
+  const current = builtInConnectorManifests.find(
+    (manifest) => manifest.id === input.id && manifest.version === input.version
+  );
+  if (current) {
+    return previous
+      ? { protocolVersion: '1.1', version: previous.version }
+      : undefined;
+  }
+  if (
+    previous?.version === input.version ||
+    !builtInConnectorManifests.some((manifest) => manifest.id === input.id)
+  ) {
+    if (input.protocolVersion === '1.2') return undefined;
+    return { protocolVersion: input.protocolVersion, version: input.version };
+  }
+  return undefined;
+}
+
+export function projectConnectorCapability(
+  manifest: ConnectorManifest
+): ConnectorCapability {
+  const manifestSha256 = createHash('sha256')
+    .update(canonicalizeConnectorManifest(manifest))
+    .digest('hex');
+  return createConnectorCapability(manifest, manifestSha256);
+}
+
+export const builtInConnectorCapabilities: readonly ConnectorCapability[] =
+  builtInConnectorManifests
+    .map(projectConnectorCapability)
+    .sort((left, right) =>
+      left.id < right.id ? -1 : left.id > right.id ? 1 : 0
+    );
+
+export function listConnectorCapabilities(
+  sandboxConnectors: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
+): readonly ConnectorCapability[] {
+  return listConnectorManifests(sandboxConnectors).map(
+    projectConnectorCapability
+  );
+}
+
+export function listConnectorCatalog(
+  sandboxConnectors: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
+) {
+  return listConnectorCapabilities(sandboxConnectors).map((capability) => {
+    const community = getSandboxConnector(
+      capability.id,
+      capability.version,
+      sandboxConnectors
+    );
+    return {
+      ...capability,
+      actions: capability.actions.map((action) => ({
+        ...action,
+        hosts:
+          action.hostPolicy.kind === 'fixed'
+            ? [...action.hostPolicy.hosts]
+            : [],
+        outputType: action.cellOutput.valueType,
+      })),
+      artifactSha256: community?.artifact.sha256 ?? null,
+      publisherKeyIds: community?.publisherKeyIds ?? [],
+      registrySha256: community?.registrySha256 ?? null,
+    };
+  });
+}
+
 export function getBuiltInConnectorManifest(
-  connectorId: string
+  connectorId: string,
+  connectorVersion?: string
 ): ConnectorManifest | undefined {
-  return builtInConnectorManifests.find(
-    (manifest) => manifest.id === connectorId
+  return (
+    connectorVersion ? allBuiltInConnectorManifests : builtInConnectorManifests
+  ).find(
+    (manifest) =>
+      manifest.id === connectorId &&
+      (connectorVersion === undefined || manifest.version === connectorVersion)
   );
 }
 
@@ -88,8 +226,8 @@ export function getConnectorManifest(
   sandboxConnectors: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
 ): ConnectorManifest | undefined {
   if (connectorVersion !== undefined) {
-    const builtIn = getBuiltInConnectorManifest(connectorId);
-    if (builtIn?.version === connectorVersion) return builtIn;
+    const builtIn = getBuiltInConnectorManifest(connectorId, connectorVersion);
+    if (builtIn) return builtIn;
     return sandboxConnectors.find(
       ({ manifest }) =>
         manifest.id === connectorId && manifest.version === connectorVersion
@@ -112,13 +250,10 @@ export function getSandboxConnector(
 }
 
 export function getBuiltInCredentialSchema(connectorId: string) {
-  if (connectorId === httpConnector.id) return httpConnector.credentialSchema;
-  if (connectorId === hunterConnector.id)
-    return hunterConnector.credentialSchema;
-  if (connectorId === hubSpotConnector.id)
-    return hubSpotConnector.credentialSchema;
-  if (connectorId === openAIConnector.id)
-    return openAIConnector.credentialSchema;
+  const installed = builtInConnectorRegistry.find(
+    ({ definition }) => definition.id === connectorId
+  );
+  if (installed) return installed.definition.credentialSchema;
   if (connectorId === 'webhook') return webhookSigningCredentialSchema;
   return undefined;
 }
@@ -141,10 +276,16 @@ export function getBuiltInActionCellOutput(
 export async function executeBuiltInAction(args: {
   actionId: string;
   connectorId: string;
+  connectorVersion: string;
   context: ConnectorExecutionContext;
   credential: unknown;
   input: unknown;
 }): Promise<unknown> {
+  if (!getBuiltInConnectorManifest(args.connectorId, args.connectorVersion)) {
+    throw new Error(
+      `Unknown built-in connector ${args.connectorId}@${args.connectorVersion}.`
+    );
+  }
   if (args.connectorId === httpConnector.id && args.actionId === 'request') {
     return executeAction({
       action: httpConnector.actions.request,
@@ -163,6 +304,30 @@ export async function executeBuiltInAction(args: {
       context: args.context,
       credential: args.credential,
       credentialSchema: hunterConnector.credentialSchema,
+      input: args.input,
+    });
+  }
+  if (
+    args.connectorId === hubSpotConnector.id &&
+    args.actionId === 'search_changed_contacts'
+  ) {
+    return executeAction({
+      action: hubSpotConnector.actions.search_changed_contacts,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: hubSpotConnector.credentialSchema,
+      input: args.input,
+    });
+  }
+  if (
+    args.connectorId === hubSpotConnector.id &&
+    args.actionId === 'update_contact'
+  ) {
+    return executeAction({
+      action: hubSpotConnector.actions.update_contact,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: hubSpotConnector.credentialSchema,
       input: args.input,
     });
   }

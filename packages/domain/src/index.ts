@@ -54,6 +54,10 @@ export const connectorActionInputBindingSchema = z.discriminatedUnion('kind', [
 export const connectorActionColumnConfigurationSchema = z
   .strictObject({
     actionId: connectorIdentifierSchema,
+    allowedHosts: z
+      .array(z.string().regex(/^[a-z0-9.-]+$/))
+      .max(32)
+      .default([]),
     artifactSha256: z
       .string()
       .regex(/^[0-9a-f]{64}$/)
@@ -73,10 +77,15 @@ export const connectorActionColumnConfigurationSchema = z
         'A connector action cannot bind more than 32 inputs.'
       ),
     kind: z.literal('connector_action'),
+    manifestSha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable()
+      .default(null),
     outputValueType: z
       .enum(['boolean', 'json', 'number', 'text'])
       .default('json'),
-    protocolVersion: z.enum(['1.0', '1.1']),
+    protocolVersion: z.enum(['1.0', '1.1', '1.2']),
     publisherKeyIds: z
       .array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/))
       .max(32)
@@ -142,8 +151,15 @@ export const httpEnrichmentColumnConfigurationSchema = z.object({
   actionId: z.literal('request'),
   baseUrl: z.url(),
   connectorId: z.literal('http'),
+  connectorVersion: connectorVersionSchema.default('1.0.0'),
   credentialId: entityIdSchema.nullable(),
   inputColumnId: entityIdSchema,
+  manifestSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable()
+    .default(null),
+  protocolVersion: z.enum(['1.0', '1.1', '1.2']).default('1.1'),
   queryParameter: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/),
   runMode: connectorRunModeSchema.default('manual'),
 });
@@ -221,6 +237,37 @@ export const cellRunInputSchema = z.object({
  * never become part of Hatchet's retained workflow history.
  */
 export type CellRunInput = z.infer<typeof cellRunInputSchema>;
+
+export const cellRunOutcomeSchema = z.enum([
+  'match',
+  'no_match',
+  'partial',
+  'provider_unavailable',
+  'retryable_failure',
+  'terminal_failure',
+  'unknown',
+]);
+export type CellRunOutcome = z.infer<typeof cellRunOutcomeSchema>;
+
+export const cellRunEvidenceSchema = z.strictObject({
+  limitations: z.array(z.string().min(1).max(120)).max(16),
+  verifiedCommunityIdentity: z
+    .strictObject({
+      artifactSha256: z.string().regex(/^[0-9a-f]{64}$/),
+      publisherKeyIds: z.array(z.string().min(1).max(64)).max(32),
+      registrySha256: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .nullable(),
+    })
+    .nullable()
+    .optional(),
+  usage: z
+    .strictObject({ providerUnits: z.number().int().nonnegative().nullable() })
+    .nullable(),
+  version: z.literal(1),
+});
+export type CellRunEvidence = z.infer<typeof cellRunEvidenceSchema>;
 
 export const cellRunResultSchema = z.object({
   runId: entityIdSchema,

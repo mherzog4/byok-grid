@@ -1,5 +1,7 @@
 import type {
   BulkRunSelectionSnapshot,
+  CellRunEvidence,
+  CellRunOutcome,
   CompiledWorkflowPlan,
   ConnectorRevocationTarget,
   GridViewFilterGroup,
@@ -267,6 +269,61 @@ export const columns = sqliteTable(
       foreignColumns: [dataTables.id, dataTables.workspaceId],
       name: 'columns_table_workspace_fk',
     }).onDelete('cascade'),
+  ]
+);
+
+export const connectorColumnPins = sqliteTable(
+  'connector_column_pins',
+  {
+    columnId: text('column_id').primaryKey(),
+    workspaceId: text('workspace_id').notNull(),
+    tableId: text('table_id').notNull(),
+    connectorVersion: text('connector_version').notNull(),
+    allowedHosts: text('allowed_hosts', { mode: 'json' })
+      .$type<ReadonlyArray<string>>()
+      .notNull()
+      .default([]),
+    manifestSha256: text('manifest_sha256'),
+    artifactSha256: text('artifact_sha256'),
+    registrySha256: text('registry_sha256'),
+    publisherKeyIds: text('publisher_key_ids', { mode: 'json' })
+      .$type<ReadonlyArray<string>>()
+      .notNull()
+      .default([]),
+    protocolVersion: text('protocol_version', {
+      enum: ['1.0', '1.1', '1.2'],
+    }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.columnId, table.tableId, table.workspaceId],
+      foreignColumns: [columns.id, columns.tableId, columns.workspaceId],
+      name: 'connector_column_pins_column_table_workspace_fk',
+    }).onDelete('cascade'),
+    index('connector_column_pins_workspace_table_idx').on(
+      table.workspaceId,
+      table.tableId
+    ),
+    check(
+      'connector_column_pins_allowed_hosts_json',
+      sql`json_valid(${table.allowedHosts}) and json_type(${table.allowedHosts}) = 'array'`
+    ),
+    check(
+      'connector_column_pins_publisher_key_ids_json',
+      sql`json_valid(${table.publisherKeyIds}) and json_type(${table.publisherKeyIds}) = 'array'`
+    ),
+    check(
+      'connector_column_pins_version_shape',
+      sql`${table.connectorVersion} glob '[0-9]*.[0-9]*.[0-9]*'`
+    ),
+    check(
+      'connector_column_pins_digest_shape',
+      sql`(${table.manifestSha256} is null or (length(${table.manifestSha256}) = 64 and ${table.manifestSha256} not glob '*[^0-9a-f]*')) and (${table.artifactSha256} is null or (length(${table.artifactSha256}) = 64 and ${table.artifactSha256} not glob '*[^0-9a-f]*')) and (${table.registrySha256} is null or (length(${table.registrySha256}) = 64 and ${table.registrySha256} not glob '*[^0-9a-f]*'))`
+    ),
+    check(
+      'connector_column_pins_protocol_version',
+      sql`${table.protocolVersion} in ('1.0', '1.1', '1.2')`
+    ),
   ]
 );
 
@@ -2012,6 +2069,8 @@ export const cellRuns = sqliteTable(
     credentialId: text('credential_id'),
     connectorId: text('connector_id').notNull(),
     connectorVersion: text('connector_version').notNull().default('1.0.0'),
+    protocolVersion: text('protocol_version'),
+    manifestSha256: text('manifest_sha256'),
     artifactSha256: text('artifact_sha256'),
     registrySha256: text('registry_sha256'),
     publisherKeyIds: text('publisher_key_ids', { mode: 'json' })
@@ -2029,6 +2088,9 @@ export const cellRuns = sqliteTable(
       .default('queued'),
     attempt: integer('attempt').notNull().default(0),
     output: text('output', { mode: 'json' }).$type<unknown>(),
+    resultOutcome: text('result_outcome').$type<CellRunOutcome>(),
+    evidence: text('evidence', { mode: 'json' }).$type<CellRunEvidence>(),
+    observedAt: timestamp('observed_at'),
     errorCode: text('error_code'),
     errorMessage: text('error_message'),
     startedAt: timestamp('started_at'),
@@ -2046,7 +2108,7 @@ export const cellRuns = sqliteTable(
     ),
     check(
       'cell_runs_connector_digest_shape',
-      sql`(${table.artifactSha256} is null or (length(${table.artifactSha256}) = 64 and ${table.artifactSha256} not glob '*[^0-9a-f]*')) and (${table.registrySha256} is null or (length(${table.registrySha256}) = 64 and ${table.registrySha256} not glob '*[^0-9a-f]*'))`
+      sql`(${table.manifestSha256} is null or (length(${table.manifestSha256}) = 64 and ${table.manifestSha256} not glob '*[^0-9a-f]*')) and (${table.artifactSha256} is null or (length(${table.artifactSha256}) = 64 and ${table.artifactSha256} not glob '*[^0-9a-f]*')) and (${table.registrySha256} is null or (length(${table.registrySha256}) = 64 and ${table.registrySha256} not glob '*[^0-9a-f]*'))`
     ),
     index('cell_runs_cell_created_idx').on(table.cellId, table.createdAt),
     index('cell_runs_workspace_status_idx').on(table.workspaceId, table.status),
@@ -2061,6 +2123,23 @@ export const cellRuns = sqliteTable(
       foreignColumns: [credentials.id, credentials.workspaceId],
       name: 'cell_runs_credential_workspace_fk',
     }).onDelete('restrict'),
+  ]
+);
+
+export const workerHeartbeats = sqliteTable(
+  'worker_heartbeats',
+  {
+    workerId: text('worker_id').primaryKey(),
+    kind: text('kind', { enum: ['community', 'workflow'] }).notNull(),
+    observedAt: timestamp('observed_at').notNull(),
+    registrySha256: text('registry_sha256'),
+    startedAt: timestamp('started_at').notNull(),
+  },
+  (table) => [
+    index('worker_heartbeats_kind_observed_idx').on(
+      table.kind,
+      table.observedAt
+    ),
   ]
 );
 

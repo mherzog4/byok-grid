@@ -1,4 +1,5 @@
 import {
+  classifyConnectorResult,
   ConnectorError,
   executeAction,
   executeBuiltInAction,
@@ -10,6 +11,10 @@ import {
   guardedEgressFetch,
   httpConnector,
   loadSandboxConnectorRegistry,
+  OpenAIProviderUnavailableError,
+  projectConnectorCapability,
+  VerifiedSandboxConnectorError,
+  type VerifiedSandboxConnectorIdentity,
 } from '@byok-grid/connectors';
 import {
   cellRuns,
@@ -62,11 +67,20 @@ export async function executeSqliteCellRun(
         publisherKeyIds: execution.run.publisherKeyIds,
       }
     );
+    let outcome: 'match' | 'no_match' | 'partial';
     let output: unknown;
     let value: Parameters<typeof markSqliteCellRunSucceeded>[1]['value'];
+    let verifiedCommunityIdentity: Parameters<
+      typeof markSqliteCellRunSucceeded
+    >[1]['verifiedCommunityIdentity'] = null;
     if (execution.run.connectorId === 'http_waterfall') {
-      output = await executeStoredWaterfall(execution, input.workspaceId);
-      value = extractConnectorCellValue(output, { valueType: 'json' });
+      const waterfallOutput = await executeStoredWaterfall(
+        execution,
+        input.workspaceId
+      );
+      output = waterfallOutput;
+      outcome = waterfallOutput.matchedProviderId ? 'match' : 'no_match';
+      value = extractConnectorCellValue(waterfallOutput, { valueType: 'json' });
     } else {
       const sandboxConnectors = loadSandboxConnectorRegistry();
       const manifest = getConnectorManifest(
@@ -84,21 +98,26 @@ export async function executeSqliteCellRun(
           false
         );
       }
-      const builtIn = getBuiltInConnectorManifest(execution.run.connectorId);
+      assertRunManifestIdentity(manifest, execution.run.manifestSha256);
+      const builtIn = getBuiltInConnectorManifest(
+        execution.run.connectorId,
+        execution.run.connectorVersion
+      );
       const credential = resolveCredential(execution, input.workspaceId);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 30_000);
       try {
-        if (builtIn?.version === execution.run.connectorVersion) {
+        if (builtIn) {
           output = await executeBuiltInAction({
             actionId: execution.run.actionId,
             connectorId: execution.run.connectorId,
+            connectorVersion: execution.run.connectorVersion,
             context: {
               abortSignal: controller.signal,
               allowedHosts: new Set(
-                (action.hostPolicy.kind === 'fixed'
-                  ? action.hostPolicy.hosts
-                  : execution.run.allowedHosts
+                resolveRunAllowedHosts(
+                  action.hostPolicy,
+                  execution.run.allowedHosts
                 ).map((host) => host.toLowerCase())
               ),
               fetch: guardedEgressFetch,
@@ -109,24 +128,32 @@ export async function executeSqliteCellRun(
             input: execution.run.input,
           });
         } else {
-          output = await executeCommunityConnector({
+          const result = await executeCommunityConnector({
             action,
             credential,
             execution,
             input,
             sandboxConnectors,
           });
+          output = result.output;
+          verifiedCommunityIdentity = {
+            ...result.verifiedIdentity,
+            publisherKeyIds: [...result.verifiedIdentity.publisherKeyIds],
+          };
         }
       } finally {
         clearTimeout(timeout);
       }
+      outcome = classifyConnectorResult(output, action.resultSemantics);
       value = extractConnectorCellValue(output, action.cellOutput);
     }
     await markSqliteCellRunSucceeded(workflowDb, {
       ...input,
       connectorId: execution.run.connectorId,
+      outcome,
       output,
       value,
+      verifiedCommunityIdentity,
     });
     if (execution.credential) {
       await workflowDb
@@ -142,22 +169,15 @@ export async function executeSqliteCellRun(
     return { runId: input.runId, status: 'succeeded' };
   } catch (error) {
     const failure = classifyFailure(error);
-    if (!failure) {
-      await setSqliteCellRunFailure(workflowDb, {
-        ...input,
-        errorCode: 'internal',
-        errorMessage: 'The connector run failed unexpectedly.',
-        retrying: false,
-      });
-      throw error;
-    }
     const retrying =
       failure.retryable && retryCount < MAXIMUM_SQLITE_CELL_RUN_RETRIES;
     await setSqliteCellRunFailure(workflowDb, {
       ...input,
       errorCode: failure.code,
       errorMessage: failure.message,
+      outcome: failure.outcome,
       retrying,
+      verifiedCommunityIdentity: failure.verifiedCommunityIdentity,
     });
     if (!retrying) throw new NonRetryableError(failure.message);
     throw new RetryableWorkerTaskError(failure.message, { cause: error });
@@ -181,11 +201,14 @@ async function executeCommunityConnector(input: {
   if (
     !sandbox ||
     input.execution.run.artifactSha256 === null ||
-    sandbox.artifact.sha256 !== input.execution.run.artifactSha256
+    sandbox.artifact.sha256 !== input.execution.run.artifactSha256 ||
+    sandbox.registrySha256 !== input.execution.run.registrySha256 ||
+    [...sandbox.publisherKeyIds].sort().join('\n') !==
+      [...input.execution.run.publisherKeyIds].sort().join('\n')
   ) {
     throw new ConnectorError(
       'policy',
-      'The installed community connector no longer matches its pinned artifact.',
+      'The installed community connector no longer matches its pinned registry identity.',
       false
     );
   }
@@ -202,6 +225,7 @@ async function executeCommunityConnector(input: {
   return executeSandboxConnector(
     {
       actionId: input.execution.run.actionId,
+      artifactSha256: sandbox.artifact.sha256,
       connectorId: input.execution.run.connectorId,
       connectorVersion: input.execution.run.connectorVersion,
       credential: z.record(z.string(), z.json()).parse(input.credential ?? {}),
@@ -210,6 +234,10 @@ async function executeCommunityConnector(input: {
       input: z.json().parse(input.execution.run.input),
       inputSchema: input.action.inputSchema,
       outputSchema: input.action.outputSchema,
+      protocolVersion:
+        sandbox.manifest.protocolVersion === '1.1' ? '1.0' : '1.1',
+      publisherKeyIds: sandbox.publisherKeyIds,
+      registrySha256: sandbox.registrySha256,
       runId: input.input.runId,
     },
     {
@@ -220,10 +248,48 @@ async function executeCommunityConnector(input: {
   );
 }
 
+function assertRunManifestIdentity(
+  manifest: NonNullable<ReturnType<typeof getConnectorManifest>>,
+  storedSha256: string | null
+): void {
+  if (
+    storedSha256 &&
+    projectConnectorCapability(manifest).manifestSha256 !== storedSha256
+  ) {
+    throw new ConnectorError(
+      'policy',
+      'The connector manifest no longer matches the queued run.',
+      false
+    );
+  }
+}
+
+function resolveRunAllowedHosts(
+  hostPolicy: NonNullable<
+    ReturnType<typeof getConnectorManifest>
+  >['actions'][number]['hostPolicy'],
+  storedHosts: readonly string[]
+): readonly string[] {
+  if (hostPolicy.kind === 'runtime') return storedHosts;
+  if (storedHosts.length === 0) return hostPolicy.hosts;
+  const expected = [...hostPolicy.hosts]
+    .map((host) => host.toLowerCase())
+    .sort();
+  const stored = [...storedHosts].map((host) => host.toLowerCase()).sort();
+  if (expected.join('\n') !== stored.join('\n')) {
+    throw new ConnectorError(
+      'policy',
+      'The connector fixed-host policy no longer matches the queued run.',
+      false
+    );
+  }
+  return stored;
+}
+
 async function executeStoredWaterfall(
   execution: Awaited<ReturnType<typeof loadExecution>>,
   workspaceId: string
-): Promise<unknown> {
+): Promise<Awaited<ReturnType<typeof executeWaterfallPlan>>> {
   const plan = httpWaterfallRunPlanSchema.parse(execution.run.input);
   return executeWaterfallPlan({
     plan,
@@ -436,28 +502,61 @@ function resolveCredential(
 function classifyFailure(error: unknown): {
   code: string;
   message: string;
+  outcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown';
   retryable: boolean;
-} | null {
+  verifiedCommunityIdentity: VerifiedSandboxConnectorIdentity | null;
+} {
   if (error instanceof SqliteConnectorRevokedError) {
     return {
       code: 'connector_revoked',
       message: error.message,
+      outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     };
   }
   if (error instanceof ConnectorError) {
+    let outcome:
+      | 'provider_unavailable'
+      | 'retryable_failure'
+      | 'terminal_failure'
+      | 'unknown' = 'terminal_failure';
+    if (error.code === 'unknown') outcome = 'unknown';
+    else if (
+      error instanceof OpenAIProviderUnavailableError ||
+      (error.code === 'upstream' && error.retryable)
+    )
+      outcome = 'provider_unavailable';
+    else if (error.retryable) outcome = 'retryable_failure';
     return {
       code: error.code,
       message: error.message,
+      outcome,
       retryable: error.retryable,
+      verifiedCommunityIdentity:
+        error instanceof VerifiedSandboxConnectorError
+          ? error.verifiedIdentity
+          : null,
     };
   }
   if (error instanceof z.ZodError) {
     return {
       code: 'invalid_input',
       message: 'The connector input or credential is invalid.',
+      outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     };
   }
-  return null;
+  return {
+    code: 'internal',
+    message: 'The connector run failed unexpectedly.',
+    outcome: 'unknown',
+    retryable: false,
+    verifiedCommunityIdentity: null,
+  };
 }
