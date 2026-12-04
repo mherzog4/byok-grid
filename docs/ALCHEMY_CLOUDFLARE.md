@@ -35,13 +35,15 @@ token to the one target account:
   grant a zone permission. Preview declares `domain: null` and uses only its
   `workers.dev` URL.
 - **Production first create or delete:** grant **Admin** at the **Workers
-  product** scope in the production account.
+  product** scope in the production account, plus **Zone > Zone > Read** and
+  **Zone > Workers Routes > Write** for only the zone that contains
+  `BYOK_GRID_MARKETING_DOMAIN`. Creation must find the zone, and deletion must
+  remove the domain route.
 - **Production updates after the Worker exists:** **Editor** for the production
   Worker is sufficient when the domain connection does not change. To add,
-  change, or remove the custom domain, grant **Editor** at the **Workers
-  product** scope and **Zone > Workers Routes > Write** for only the zone that
-  contains `BYOK_GRID_MARKETING_DOMAIN`. Cloudflare does not currently support
-  per-Worker roles for Custom Domains.
+  change, or remove the custom domain, also grant **Zone > Zone > Read** and
+  **Zone > Workers Routes > Write** for only the target zone. Cloudflare does
+  not currently support per-Worker roles for Custom Domains.
 - Static assets use the Worker deployment permission. There is no separate
   static-assets token permission. A Durable Object also has no separate role;
   its access follows the Worker that implements it.
