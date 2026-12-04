@@ -102,7 +102,15 @@ describe('SQLite N-1 upgrade compatibility', () => {
     const beforeUpgrade = await handle.client.execute(
       "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
     );
-    expect(beforeUpgrade.rows).toHaveLength(0);
+    const beforeHeartbeatColumns = await handle.client.execute(
+      'pragma table_info(worker_heartbeats)'
+    );
+    expect(beforeUpgrade.rows).toHaveLength(1);
+    expect(
+      beforeHeartbeatColumns.rows.some(
+        (column) => column.name === 'registry_sha256'
+      )
+    ).toBe(false);
 
     await migrateSqliteDatabase(handle.db, currentMigrationsFolder);
     await migrateSqliteDatabase(handle.db, previousMigrationsFolder);
@@ -117,6 +125,9 @@ describe('SQLite N-1 upgrade compatibility', () => {
     const addedTable = await handle.client.execute(
       "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
     );
+    const heartbeatColumns = await handle.client.execute(
+      'pragma table_info(worker_heartbeats)'
+    );
     const migratedRun = await handle.client.execute({
       args: ['upgrade-run'],
       sql: 'select output, protocol_version, manifest_sha256, result_outcome, evidence, observed_at from cell_runs where id = ?',
@@ -125,8 +136,11 @@ describe('SQLite N-1 upgrade compatibility', () => {
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(10);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(11);
     expect(addedTable.rows).toHaveLength(1);
+    expect(
+      heartbeatColumns.rows.some((column) => column.name === 'registry_sha256')
+    ).toBe(true);
     expect(migratedRun.rows[0]).toEqual({
       evidence: null,
       manifest_sha256: null,

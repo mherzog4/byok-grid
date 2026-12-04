@@ -42,6 +42,7 @@ export async function recordWorkerHeartbeats(
           await recordSqliteWorkerHeartbeat(workflowDb, {
             kind: 'community',
             observedAt,
+            registrySha256: expectedRegistrySha256,
             startedAt,
             workerId: `${workerId}-community`,
           });

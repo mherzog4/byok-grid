@@ -1717,6 +1717,7 @@ export const workerHeartbeats = pgTable(
     workerId: text('worker_id').primaryKey(),
     kind: text('kind').notNull(),
     observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+    registrySha256: text('registry_sha256'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
   },
   (table) => [

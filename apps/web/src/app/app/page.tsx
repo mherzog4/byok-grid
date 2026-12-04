@@ -22,6 +22,7 @@ import { getLocalOwner } from '@/lib/local-owner';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { SourcePanel } from './source-panel';
 import { CredentialPanel } from './credential-panel';
+import { EnrichmentColumnForm } from './enrichment-column-form';
 import { ConnectorColumnForm } from './connector-column-form';
 import { ConnectorTrustPanel } from './connector-trust-panel';
 import { GridEditor } from './grid-editor';
@@ -109,6 +110,9 @@ export default async function AppPage({
   ]);
   const sandboxConnectors = loadSandboxConnectorRegistry();
   const connectors = listConnectorCapabilities(sandboxConnectors);
+  const communityRegistrySha256 =
+    sandboxConnectors.find(({ registrySha256 }) => registrySha256 !== null)
+      ?.registrySha256 ?? null;
   const installedConnectors =
     summarizeInstalledSandboxConnectors(sandboxConnectors);
   const connectorReadiness = projectConnectorReadiness({
@@ -116,6 +120,7 @@ export default async function AppPage({
     communityConnectors: sandboxConnectors,
     communityWorkerHeartbeat,
     credentials,
+    expectedCommunityRegistrySha256: communityRegistrySha256,
     now: new Date(),
     revocations,
     sourceColumnCount: grid.columns.filter(
@@ -171,6 +176,13 @@ export default async function AppPage({
       <CredentialPanel
         connectors={credentialConnectors}
         initial={credentials}
+        workspaceId={workspace.id}
+      />
+
+      <EnrichmentColumnForm
+        columns={grid.columns}
+        credentials={credentials}
+        tableId={table.id}
         workspaceId={workspace.id}
       />
 

@@ -7,6 +7,7 @@ export async function recordSqliteWorkerHeartbeat(
   input: {
     kind?: 'community' | 'workflow';
     observedAt: Date;
+    registrySha256?: string | null;
     startedAt: Date;
     workerId: string;
   }
@@ -15,7 +16,10 @@ export async function recordSqliteWorkerHeartbeat(
     .insert(workerHeartbeats)
     .values({ ...input, kind: input.kind ?? 'workflow' })
     .onConflictDoUpdate({
-      set: { observedAt: input.observedAt },
+      set: {
+        observedAt: input.observedAt,
+        registrySha256: input.registrySha256 ?? null,
+      },
       target: workerHeartbeats.workerId,
     });
 }
@@ -23,12 +27,15 @@ export async function recordSqliteWorkerHeartbeat(
 export async function latestSqliteWorkerHeartbeat(
   db: SqliteDatabase,
   kind: 'community' | 'workflow' = 'workflow'
-): Promise<Date | null> {
+): Promise<{ observedAt: Date; registrySha256: string | null } | null> {
   const [heartbeat] = await db
-    .select({ observedAt: workerHeartbeats.observedAt })
+    .select({
+      observedAt: workerHeartbeats.observedAt,
+      registrySha256: workerHeartbeats.registrySha256,
+    })
     .from(workerHeartbeats)
     .where(eq(workerHeartbeats.kind, kind))
     .orderBy(desc(workerHeartbeats.observedAt))
     .limit(1);
-  return heartbeat?.observedAt ?? null;
+  return heartbeat ?? null;
 }

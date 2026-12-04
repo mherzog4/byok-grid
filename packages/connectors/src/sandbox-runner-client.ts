@@ -227,10 +227,21 @@ export async function executeSandboxConnector(
             false
           );
         }
-        const responseBytes = await readBodyWithinLimit(
-          response,
-          MAXIMUM_UPSTREAM_BYTES
-        );
+        let responseBytes: Uint8Array;
+        try {
+          responseBytes = await readBodyWithinLimit(
+            response,
+            MAXIMUM_UPSTREAM_BYTES
+          );
+        } catch (error) {
+          if (!write) throw error;
+          throw new ConnectorError(
+            'unknown',
+            'The community connector write outcome is unknown because the upstream response could not be read.',
+            false,
+            { cause: error }
+          );
+        }
         continuation = {
           response: {
             bodyBase64: Buffer.from(responseBytes).toString('base64'),
@@ -504,19 +515,31 @@ async function readBodyWithinLimit(
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    length += value.byteLength;
-    if (length > maximumBytes) {
-      await reader.cancel();
-      throw new ConnectorError(
-        'response_too_large',
-        'The connector response is too large.',
-        false
-      );
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > maximumBytes) {
+        await reader.cancel();
+        throw new ConnectorError(
+          'response_too_large',
+          'The connector response is too large.',
+          false
+        );
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch (error) {
+    if (error instanceof ConnectorError) throw error;
+    throw new ConnectorError(
+      'upstream',
+      'The connector response body could not be read.',
+      false,
+      { cause: error }
+    );
+  } finally {
+    reader.releaseLock();
   }
   const output = new Uint8Array(length);
   let offset = 0;

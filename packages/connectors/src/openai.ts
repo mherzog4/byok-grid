@@ -232,12 +232,14 @@ function classifyOpenAIResponse(response: Response): void {
       false
     );
   }
-  if (
-    response.status === 408 ||
-    response.status === 409 ||
-    response.status === 429 ||
-    response.status >= 500
-  ) {
+  if (response.status === 408 || response.status >= 500) {
+    throw new ConnectorError(
+      'unknown',
+      `The OpenAI response outcome is unknown after HTTP ${response.status}.`,
+      false
+    );
+  }
+  if (response.status === 409 || response.status === 429) {
     throw new OpenAIProviderUnavailableError(response.status);
   }
   if (response.status >= 400 && response.status < 500) {

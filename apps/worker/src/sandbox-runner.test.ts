@@ -292,6 +292,71 @@ describe('sandbox connector effect loop', () => {
     expect(runnerFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('wraps response stream and runner decode failures after a write as verified unknown outcomes', async () => {
+    const request = {
+      protocolVersion: '1.0',
+      step: {
+        kind: 'http_request',
+        request: {
+          bodyBase64: Buffer.from('{}').toString('base64'),
+          headers: {},
+          method: 'POST',
+          url: 'https://api.example.com/v1/write',
+        },
+        state: { phase: 'written' },
+      },
+    } as const;
+    const streamFailure = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('response stream failed'));
+      },
+    });
+    const runnerFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(request));
+    const egressFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(streamFailure, { status: 200 }));
+
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({
+      code: 'unknown',
+      retryable: false,
+      verifiedIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher_a'],
+        registrySha256: 'b'.repeat(64),
+      },
+    });
+
+    runnerFetch
+      .mockReset()
+      .mockResolvedValueOnce(Response.json(request))
+      .mockResolvedValueOnce(new Response('{not-json', { status: 200 }));
+    egressFetch
+      .mockReset()
+      .mockResolvedValueOnce(Response.json({ written: true }));
+
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({
+      code: 'unknown',
+      retryable: false,
+      verifiedIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher_a'],
+        registrySha256: 'b'.repeat(64),
+      },
+    });
+  });
+
   it('makes retryable guest failures terminal after a write across continuations', async () => {
     const runnerFetch = vi
       .fn<typeof fetch>()

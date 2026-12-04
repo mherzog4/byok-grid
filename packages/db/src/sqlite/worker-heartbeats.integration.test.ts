@@ -41,16 +41,28 @@ describe('SQLite worker heartbeat', () => {
 
     await recordSqliteWorkerHeartbeat(handle.db, {
       kind: 'community',
+      observedAt: startedAt,
+      registrySha256: 'a'.repeat(64),
+      startedAt,
+      workerId: 'worker-a-community',
+    });
+    await recordSqliteWorkerHeartbeat(handle.db, {
+      kind: 'community',
       observedAt: latest,
+      registrySha256: 'b'.repeat(64),
       startedAt,
       workerId: 'worker-a-community',
     });
 
-    await expect(latestSqliteWorkerHeartbeat(handle.db)).resolves.toEqual(
-      latest
-    );
+    await expect(latestSqliteWorkerHeartbeat(handle.db)).resolves.toEqual({
+      observedAt: latest,
+      registrySha256: null,
+    });
     await expect(
       latestSqliteWorkerHeartbeat(handle.db, 'community')
-    ).resolves.toEqual(latest);
+    ).resolves.toEqual({
+      observedAt: latest,
+      registrySha256: 'b'.repeat(64),
+    });
   });
 });

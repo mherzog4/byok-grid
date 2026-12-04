@@ -61,6 +61,7 @@ describe('connector revocation policy', () => {
       { kind: 'publisher', publisherKeyId: 'publisher_new' }
     );
     expect(matchingConnectorRevocations(identity, both)).toHaveLength(2);
+    expect(connectorExecutionIsRevoked(identity, both)).toBe(true);
   });
 
   it('does not apply unrelated or publisher-only rules to built-ins', () => {

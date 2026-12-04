@@ -6,6 +6,7 @@ import type {
   SqliteConnectorRevocationSummary,
   SqliteCredentialMetadata,
 } from '@byok-grid/db';
+import { matchingConnectorRevocations } from '@byok-grid/domain';
 
 export type ConnectorReadinessReason =
   | 'artifact_revoked'
@@ -29,19 +30,21 @@ export interface ConnectorActionReadiness {
 export function projectConnectorReadiness(input: {
   capabilities: readonly ConnectorCapability[];
   communityConnectors: readonly InstalledSandboxConnector[];
-  communityWorkerHeartbeat: Date | null;
+  communityWorkerHeartbeat: WorkerHeartbeat | null;
   credentials: readonly SqliteCredentialMetadata[];
+  expectedCommunityRegistrySha256: string | null;
   now: Date;
   revocations: readonly SqliteConnectorRevocationSummary[];
   sourceColumnCount: number;
-  workerHeartbeat: Date | null;
+  workerHeartbeat: WorkerHeartbeat | null;
 }): ConnectorActionReadiness[] {
   const activeRevocations = input.revocations.filter((item) => !item.liftedAt);
   const heartbeatFresh = heartbeatIsFresh(input.workerHeartbeat, input.now);
-  const communityRunnerAvailable = heartbeatIsFresh(
-    input.communityWorkerHeartbeat,
-    input.now
-  );
+  const communityRunnerAvailable =
+    input.expectedCommunityRegistrySha256 !== null &&
+    heartbeatIsFresh(input.communityWorkerHeartbeat, input.now) &&
+    input.communityWorkerHeartbeat?.registrySha256 ===
+      input.expectedCommunityRegistrySha256;
 
   return input.capabilities.flatMap((capability) => {
     const community = input.communityConnectors.find(
@@ -75,38 +78,25 @@ export function projectConnectorReadiness(input: {
       }
       if (
         community &&
-        (!community.registrySha256 || !communityRunnerAvailable)
+        (community.registrySha256 !== input.expectedCommunityRegistrySha256 ||
+          !communityRunnerAvailable)
       ) {
         reasons.add('community_runner_unavailable');
       }
       if (!heartbeatFresh) reasons.add('worker_unavailable');
-      for (const revocation of activeRevocations) {
-        const target = revocation.target;
-        if (
-          target.kind === 'connector' &&
-          target.connectorId === capability.id
-        ) {
-          reasons.add('connector_revoked');
-        }
-        if (
-          target.kind === 'version' &&
-          target.connectorId === capability.id &&
-          target.connectorVersion === capability.version
-        ) {
-          reasons.add('version_revoked');
-        }
-        if (
-          target.kind === 'artifact' &&
-          community?.artifact.sha256 === target.artifactSha256
-        ) {
-          reasons.add('artifact_revoked');
-        }
-        if (
-          target.kind === 'publisher' &&
-          community?.publisherKeyIds.includes(target.publisherKeyId)
-        ) {
-          reasons.add('publisher_revoked');
-        }
+      for (const { target } of matchingConnectorRevocations(
+        {
+          artifactSha256: community?.artifact.sha256 ?? null,
+          connectorId: capability.id,
+          connectorVersion: capability.version,
+          publisherKeyIds: community?.publisherKeyIds ?? [],
+        },
+        activeRevocations
+      )) {
+        if (target.kind === 'connector') reasons.add('connector_revoked');
+        if (target.kind === 'version') reasons.add('version_revoked');
+        if (target.kind === 'artifact') reasons.add('artifact_revoked');
+        if (target.kind === 'publisher') reasons.add('publisher_revoked');
       }
       const orderedReasons = [...reasons].sort();
       return {
@@ -119,6 +109,17 @@ export function projectConnectorReadiness(input: {
   });
 }
 
-function heartbeatIsFresh(heartbeat: Date | null, now: Date): boolean {
-  return heartbeat !== null && now.getTime() - heartbeat.getTime() <= 45_000;
+type WorkerHeartbeat = Readonly<{
+  observedAt: Date;
+  registrySha256: string | null;
+}>;
+
+function heartbeatIsFresh(
+  heartbeat: WorkerHeartbeat | null,
+  now: Date
+): boolean {
+  return (
+    heartbeat !== null &&
+    now.getTime() - heartbeat.observedAt.getTime() <= 45_000
+  );
 }

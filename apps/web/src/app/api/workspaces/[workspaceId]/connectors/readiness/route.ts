@@ -59,6 +59,10 @@ export async function GET(request: Request, context: RouteContext) {
       communityConnectors,
       communityWorkerHeartbeat,
       credentials,
+      expectedCommunityRegistrySha256:
+        communityConnectors.find(
+          ({ registrySha256 }) => registrySha256 !== null
+        )?.registrySha256 ?? null,
       now: new Date(),
       revocations,
       sourceColumnCount: grid.columns.filter(

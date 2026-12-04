@@ -71,6 +71,13 @@
       "when": 1796271334071,
       "tag": "0009_many_zarda",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796397891460,
+      "tag": "0010_sad_starfox",
+      "breakpoints": true
     }
   ]
 }

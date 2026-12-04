@@ -156,6 +156,12 @@ export function ConnectorColumnForm({
             {selected.connector.manifestSha256.slice(0, 12)}…
           </span>
         </label>
+        {actions.some(({ connector }) => connector.id === 'http') ? (
+          <p className="field-hint">
+            Generic HTTP uses its dedicated safe lookup configuration.{' '}
+            <a href="#http-column-form">Configure Generic HTTP</a>.
+          </p>
+        ) : null}
         <label>
           Result column name
           <input

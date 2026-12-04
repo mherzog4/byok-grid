@@ -123,8 +123,8 @@ describe('OpenAI connector', () => {
     }
   });
 
-  it('makes POST timeout, rate limit, and server responses terminal', async () => {
-    for (const status of [408, 429, 503]) {
+  it('records POST timeout and every server response as an unknown terminal outcome', async () => {
+    for (const status of [408, 500, 503, 599]) {
       const fetch = vi.fn<typeof globalThis.fetch>(async () =>
         Promise.resolve(new Response('{}', { status }))
       );
@@ -136,8 +136,23 @@ describe('OpenAI connector', () => {
           credentialSchema: openAIConnector.credentialSchema,
           input: { prompt: 'Prompt' },
         })
-      ).rejects.toMatchObject({ code: 'upstream', retryable: false });
+      ).rejects.toMatchObject({ code: 'unknown', retryable: false });
     }
+  });
+
+  it('keeps POST rate limiting terminal without claiming an unknown outcome', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Promise.resolve(new Response('{}', { status: 429 }))
+    );
+    await expect(
+      executeAction({
+        action: openAIConnector.actions.generate_text,
+        context: context(fetch),
+        credential: { apiKey: 'openai-secret' },
+        credentialSchema: openAIConnector.credentialSchema,
+        input: { prompt: 'Prompt' },
+      })
+    ).rejects.toMatchObject({ code: 'upstream', retryable: false });
   });
 
   it('rejects a successful response that contains no output text', async () => {

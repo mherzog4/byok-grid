@@ -53,7 +53,10 @@ function project(
   return projectConnectorReadiness({
     capabilities: [capability],
     communityConnectors: [communityConnector],
-    communityWorkerHeartbeat: new Date('2026-01-01T00:00:00.000Z'),
+    communityWorkerHeartbeat: {
+      observedAt: new Date('2026-01-01T00:00:00.000Z'),
+      registrySha256: 'b'.repeat(64),
+    },
     credentials: [
       {
         connectorId: manifest.id,
@@ -64,10 +67,14 @@ function project(
         revokedAt: null,
       },
     ],
+    expectedCommunityRegistrySha256: 'b'.repeat(64),
     now: new Date('2026-01-01T00:00:30.000Z'),
     revocations: [],
     sourceColumnCount: 1,
-    workerHeartbeat: new Date('2026-01-01T00:00:00.000Z'),
+    workerHeartbeat: {
+      observedAt: new Date('2026-01-01T00:00:00.000Z'),
+      registrySha256: null,
+    },
     ...overrides,
   })[0]!;
 }
@@ -93,16 +100,81 @@ describe('connector readiness projection', () => {
     });
   });
 
-  it('ages stale workflow and community runner heartbeats out of readiness', () => {
+  it('blocks community readiness when the web registry digest is missing', () => {
+    expect(project({ expectedCommunityRegistrySha256: null })).toMatchObject({
+      ready: false,
+      reasons: ['community_runner_unavailable'],
+    });
+  });
+
+  it('requires a fresh community heartbeat for the web registry digest', () => {
+    for (const communityWorkerHeartbeat of [
+      null,
+      {
+        observedAt: new Date('2025-12-31T23:59:00.000Z'),
+        registrySha256: 'b'.repeat(64),
+      },
+      {
+        observedAt: new Date('2026-01-01T00:00:00.000Z'),
+        registrySha256: null,
+      },
+      {
+        observedAt: new Date('2026-01-01T00:00:00.000Z'),
+        registrySha256: 'c'.repeat(64),
+      },
+    ]) {
+      expect(project({ communityWorkerHeartbeat })).toMatchObject({
+        ready: false,
+        reasons: ['community_runner_unavailable'],
+      });
+    }
+  });
+
+  it('ages a stale workflow heartbeat out of readiness', () => {
     expect(
       project({
-        communityWorkerHeartbeat: new Date('2025-12-31T23:59:00.000Z'),
-        workerHeartbeat: new Date('2025-12-31T23:59:00.000Z'),
+        workerHeartbeat: {
+          observedAt: new Date('2025-12-31T23:59:00.000Z'),
+          registrySha256: null,
+        },
       })
     ).toMatchObject({
       ready: false,
-      reasons: ['community_runner_unavailable', 'worker_unavailable'],
+      reasons: ['worker_unavailable'],
     });
+  });
+
+  it('preserves dual-signature readiness until every signer is revoked', () => {
+    const dualSigned = {
+      ...communityConnector,
+      publisherKeyIds: ['publisher-old', 'publisher-new'],
+    };
+    const publisherRevocation = (publisherKeyId: string, id: string) => ({
+      createdAt: new Date(0),
+      createdByUserId: null,
+      id,
+      liftedAt: null,
+      liftedByUserId: null,
+      reason: 'Publisher key incident.',
+      target: { kind: 'publisher' as const, publisherKeyId },
+      targetKey: `publisher:${publisherKeyId}`,
+    });
+
+    expect(
+      project({
+        communityConnectors: [dualSigned],
+        revocations: [publisherRevocation('publisher-old', 'revocation-old')],
+      })
+    ).toMatchObject({ ready: true, reasons: [] });
+    expect(
+      project({
+        communityConnectors: [dualSigned],
+        revocations: [
+          publisherRevocation('publisher-old', 'revocation-old'),
+          publisherRevocation('publisher-new', 'revocation-new'),
+        ],
+      })
+    ).toMatchObject({ ready: false, reasons: ['publisher_revoked'] });
   });
 
   it('reports deterministic credential, input, runner, worker, and trust reasons', () => {

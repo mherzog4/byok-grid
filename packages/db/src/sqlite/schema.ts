@@ -2077,6 +2077,7 @@ export const workerHeartbeats = sqliteTable(
     workerId: text('worker_id').primaryKey(),
     kind: text('kind', { enum: ['community', 'workflow'] }).notNull(),
     observedAt: timestamp('observed_at').notNull(),
+    registrySha256: text('registry_sha256'),
     startedAt: timestamp('started_at').notNull(),
   },
   (table) => [
