@@ -32,7 +32,11 @@ export {
   HubSpotWritebackError,
 } from './hubspot';
 export { hunterConnector, hunterCredentialSchema } from './hunter';
-export { openAIConnector, openAICredentialSchema } from './openai';
+export {
+  openAIConnector,
+  openAICredentialSchema,
+  OpenAIProviderUnavailableError,
+} from './openai';
 export {
   webhookSigningCredentialSchema,
   type WebhookSigningCredential,
@@ -54,8 +58,11 @@ export {
   observeSandboxRunnerHealth,
   sandboxEffectBudget,
   signSandboxRunnerRequest,
+  VerifiedSandboxConnectorError,
   type SandboxConnectorExecution,
   type SandboxRunnerClientConfig,
+  type VerifiedSandboxConnectorExecution,
+  type VerifiedSandboxConnectorIdentity,
 } from './sandbox-runner-client';
 export {
   compileSandboxJsonSchema,

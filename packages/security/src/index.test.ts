@@ -62,6 +62,7 @@ describe('redacted run evidence', () => {
       connectorId: 'community_enricher',
       identity: {
         artifactSha256: 'a'.repeat(64),
+        pinning: 'pinned',
         publisherKeyIds: ['publisher-a'],
         registrySha256: 'c'.repeat(64),
       },
@@ -108,9 +109,47 @@ describe('redacted run evidence', () => {
     ).toMatchObject({
       identity: {
         artifactSha256: null,
+        pinning: 'partially_pinned',
         publisherKeyIds: [],
         registrySha256: null,
       },
+      limitations: ['partially_pinned'],
+    });
+  });
+
+  it('does not call mismatched community registry or publisher evidence pinned', () => {
+    expect(
+      projectRedactedRunEvidence({
+        actionId: 'lookup',
+        artifactSha256: 'a'.repeat(64),
+        attempt: 1,
+        connectorId: 'community_enricher',
+        connectorVersion: '1.2.3',
+        errorCode: 'upstream',
+        evidence: {
+          limitations: [],
+          usage: null,
+          verifiedCommunityIdentity: {
+            artifactSha256: 'a'.repeat(64),
+            publisherKeyIds: ['publisher-b'],
+            registrySha256: 'd'.repeat(64),
+          },
+          version: 1,
+        },
+        finishedAt: new Date('2026-01-02T03:04:05.000Z'),
+        id: 'failed-run',
+        manifestSha256: 'b'.repeat(64),
+        observedAt: new Date('2026-01-02T03:04:05.000Z'),
+        protocolVersion: '1.2',
+        publisherKeyIds: ['publisher-a'],
+        registrySha256: 'c'.repeat(64),
+        resultOutcome: 'provider_unavailable',
+        startedAt: new Date('2026-01-02T03:04:00.000Z'),
+        status: 'failed',
+      })
+    ).toMatchObject({
+      identity: { pinning: 'partially_pinned' },
+      limitations: ['partially_pinned'],
     });
   });
 

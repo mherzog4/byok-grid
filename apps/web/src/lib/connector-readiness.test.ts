@@ -82,6 +82,17 @@ describe('connector readiness projection', () => {
     });
   });
 
+  it('blocks community readiness when the installed registry digest is missing', () => {
+    expect(
+      project({
+        communityConnectors: [{ ...communityConnector, registrySha256: null }],
+      })
+    ).toMatchObject({
+      ready: false,
+      reasons: ['community_runner_unavailable'],
+    });
+  });
+
   it('ages stale workflow and community runner heartbeats out of readiness', () => {
     expect(
       project({

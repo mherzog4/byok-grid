@@ -11,7 +11,10 @@ import {
   guardedEgressFetch,
   httpConnector,
   loadSandboxConnectorRegistry,
+  OpenAIProviderUnavailableError,
   projectConnectorCapability,
+  VerifiedSandboxConnectorError,
+  type VerifiedSandboxConnectorIdentity,
 } from '@byok-grid/connectors';
 import {
   cellRuns,
@@ -173,6 +176,7 @@ export async function executeSqliteCellRun(
       errorMessage: failure.message,
       outcome: failure.outcome,
       retrying,
+      verifiedCommunityIdentity: failure.verifiedCommunityIdentity,
     });
     if (!retrying) throw new NonRetryableError(failure.message);
     throw new RetryableWorkerTaskError(failure.message, { cause: error });
@@ -503,6 +507,7 @@ function classifyFailure(error: unknown): {
     | 'terminal_failure'
     | 'unknown';
   retryable: boolean;
+  verifiedCommunityIdentity: VerifiedSandboxConnectorIdentity | null;
 } {
   if (error instanceof SqliteConnectorRevokedError) {
     return {
@@ -510,6 +515,7 @@ function classifyFailure(error: unknown): {
       message: error.message,
       outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     };
   }
   if (error instanceof ConnectorError) {
@@ -519,7 +525,10 @@ function classifyFailure(error: unknown): {
       | 'terminal_failure'
       | 'unknown' = 'terminal_failure';
     if (error.code === 'unknown') outcome = 'unknown';
-    else if (error.code === 'upstream' && error.retryable)
+    else if (
+      error instanceof OpenAIProviderUnavailableError ||
+      (error.code === 'upstream' && error.retryable)
+    )
       outcome = 'provider_unavailable';
     else if (error.retryable) outcome = 'retryable_failure';
     return {
@@ -527,6 +536,10 @@ function classifyFailure(error: unknown): {
       message: error.message,
       outcome,
       retryable: error.retryable,
+      verifiedCommunityIdentity:
+        error instanceof VerifiedSandboxConnectorError
+          ? error.verifiedIdentity
+          : null,
     };
   }
   if (error instanceof z.ZodError) {
@@ -535,6 +548,7 @@ function classifyFailure(error: unknown): {
       message: 'The connector input or credential is invalid.',
       outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     };
   }
   return {
@@ -542,5 +556,6 @@ function classifyFailure(error: unknown): {
     message: 'The connector run failed unexpectedly.',
     outcome: 'unknown',
     retryable: false,
+    verifiedCommunityIdentity: null,
   };
 }

@@ -9,9 +9,7 @@ use byok_grid_connector_runner::{
     verify_request_signature,
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use std::env;
-use std::fs;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -56,14 +54,18 @@ async fn main() -> anyhow::Result<()> {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from),
     )?;
-    let registry_sha256 = hex::encode(Sha256::digest(fs::read(&registry_path)?));
+    let runner = ConnectorRunner::from_registry_path(
+        registry_path,
+        RunnerLimits { fuel, memory_bytes },
+        &trust_policy,
+    )?;
+    let registry_sha256 = runner
+        .registry_sha256()
+        .ok_or_else(|| anyhow::anyhow!("the loaded registry digest is unavailable"))?
+        .to_owned();
     let state = AppState {
         registry_sha256: Arc::new(registry_sha256),
-        runner: ConnectorRunner::from_registry_path(
-            registry_path,
-            RunnerLimits { fuel, memory_bytes },
-            &trust_policy,
-        )?,
+        runner,
         shared_secret: Arc::new(shared_secret),
     };
     let app = Router::new()

@@ -188,6 +188,15 @@ describe('SQLite connector enrichment ledger', () => {
     expect(explicitRerun[0]?.runId).not.toBe(run.runId);
 
     await setSqliteCellRunFailureForTest(explicitRerun[0]!);
+    const [failedRun] = await handle.db
+      .select({ evidence: cellRuns.evidence })
+      .from(cellRuns)
+      .where(eq(cellRuns.id, explicitRerun[0]!.runId));
+    expect(failedRun?.evidence?.verifiedCommunityIdentity).toEqual({
+      artifactSha256: 'a'.repeat(64),
+      publisherKeyIds: ['publisher-a'],
+      registrySha256: 'b'.repeat(64),
+    });
     const history = await listSqliteCellRunHistory(handle.db, {
       columnId: column.id,
       rowId: row.id,
@@ -355,6 +364,11 @@ describe('SQLite connector enrichment ledger', () => {
       errorMessage: 'Reset target state for the revocation assertion.',
       outcome: 'terminal_failure',
       retrying: false,
+      verifiedCommunityIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher-a'],
+        registrySha256: 'b'.repeat(64),
+      },
     });
   }
 });

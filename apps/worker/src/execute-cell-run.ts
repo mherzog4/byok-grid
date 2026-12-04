@@ -126,7 +126,8 @@ async function executeCellRun(
         input.workspaceId,
         failure.code,
         failure.message,
-        failure.outcome
+        failure.outcome,
+        failure.verifiedCommunityIdentity
       );
       if (!scheduled) return terminalResultAfterLostTransition(parsedInput);
       throw new Error(failure.message, { cause: error });
@@ -137,7 +138,8 @@ async function executeCellRun(
       input.workspaceId,
       failure.code,
       failure.message,
-      failure.outcome
+      failure.outcome,
+      failure.verifiedCommunityIdentity
     );
     if (!stored) return terminalResultAfterLostTransition(parsedInput);
     if (!failure.retryable) {
@@ -157,7 +159,12 @@ async function markRetryScheduled(
     | 'provider_unavailable'
     | 'retryable_failure'
     | 'terminal_failure'
-    | 'unknown'
+    | 'unknown',
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -169,6 +176,12 @@ async function markRetryScheduled(
         evidence: {
           limitations: ['provider_usage_unavailable'],
           usage: null,
+          verifiedCommunityIdentity: verifiedCommunityIdentity
+            ? {
+                ...verifiedCommunityIdentity,
+                publisherKeyIds: [...verifiedCommunityIdentity.publisherKeyIds],
+              }
+            : null,
           version: 1,
         },
         finishedAt: null,
@@ -818,7 +831,12 @@ async function markFailed(
     | 'provider_unavailable'
     | 'retryable_failure'
     | 'terminal_failure'
-    | 'unknown'
+    | 'unknown',
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -849,6 +867,12 @@ async function markFailed(
         evidence: {
           limitations: ['provider_usage_unavailable'],
           usage: null,
+          verifiedCommunityIdentity: verifiedCommunityIdentity
+            ? {
+                ...verifiedCommunityIdentity,
+                publisherKeyIds: [...verifiedCommunityIdentity.publisherKeyIds],
+              }
+            : null,
           version: 1,
         },
         finishedAt: now,

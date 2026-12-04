@@ -73,7 +73,10 @@ export function projectConnectorReadiness(input: {
       if (action.hostPolicy.kind === 'runtime') {
         reasons.add('host_policy_requires_runtime_input');
       }
-      if (community && !communityRunnerAvailable) {
+      if (
+        community &&
+        (!community.registrySha256 || !communityRunnerAvailable)
+      ) {
         reasons.add('community_runner_unavailable');
       }
       if (!heartbeatFresh) reasons.add('worker_unavailable');

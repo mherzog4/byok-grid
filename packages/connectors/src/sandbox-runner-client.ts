@@ -45,13 +45,25 @@ export interface SandboxConnectorExecution {
   runId: string;
 }
 
+export type VerifiedSandboxConnectorIdentity = Readonly<{
+  artifactSha256: string;
+  publisherKeyIds: readonly string[];
+  registrySha256: string | null;
+}>;
+
 export interface VerifiedSandboxConnectorExecution {
   output: ConnectorJsonValue;
-  verifiedIdentity: Readonly<{
-    artifactSha256: string;
-    publisherKeyIds: readonly string[];
-    registrySha256: string | null;
-  }>;
+  verifiedIdentity: VerifiedSandboxConnectorIdentity;
+}
+
+export class VerifiedSandboxConnectorError extends ConnectorError {
+  constructor(
+    error: ConnectorError,
+    public readonly verifiedIdentity: VerifiedSandboxConnectorIdentity
+  ) {
+    super(error.code, error.message, error.retryable, { cause: error });
+    this.name = 'VerifiedSandboxConnectorError';
+  }
 }
 
 export function sandboxEffectBudget(_execution: SandboxConnectorExecution) {
@@ -96,129 +108,156 @@ export async function executeSandboxConnector(
   const egressFetch = dependencies.egressFetch ?? globalThis.fetch;
   let continuation: SandboxConnectorInvocation['continuation'] = null;
   const effectBudget = sandboxEffectBudget(execution);
-  let writeMayHaveOccurred = false;
+  const verifiedIdentity: VerifiedSandboxConnectorIdentity = {
+    artifactSha256: execution.artifactSha256,
+    publisherKeyIds: [...execution.publisherKeyIds].sort(),
+    registrySha256: execution.registrySha256,
+  };
+  let identityVerified = false;
+  let writeEffectAttempted = false;
 
-  for (let stepNumber = 0; stepNumber <= effectBudget; stepNumber += 1) {
-    let result;
-    try {
-      result = await invokeRunner(
-        {
-          actionId: execution.actionId,
-          connectorId: execution.connectorId,
-          connectorVersion: execution.connectorVersion,
-          continuation,
-          credential: execution.credential,
-          expectedArtifactSha256: execution.artifactSha256,
-          expectedPublisherKeyIds: [...execution.publisherKeyIds].sort(),
-          expectedRegistrySha256: execution.registrySha256,
-          input: execution.input,
-          protocolVersion: execution.protocolVersion,
-          runId: execution.runId,
-        },
-        runner,
-        dependencies.runnerFetch ?? globalThis.fetch
-      );
-    } catch (error) {
-      if (!writeMayHaveOccurred) throw error;
-      throw new ConnectorError(
-        'unknown',
-        'The community connector write outcome is unknown after the runner failed.',
-        false,
-        { cause: error }
-      );
-    }
-
-    if (result.step.kind === 'complete') {
-      if (
-        !sandboxJsonSchemaMatches(execution.outputSchema, result.step.output)
-      ) {
-        throw new ConnectorError(
-          'upstream',
-          'The sandbox connector output does not match its installed schema.',
-          false
-        );
-      }
-      return {
-        output: result.step.output,
-        verifiedIdentity: {
-          artifactSha256: execution.artifactSha256,
-          publisherKeyIds: [...execution.publisherKeyIds].sort(),
-          registrySha256: execution.registrySha256,
-        },
-      };
-    }
-    if (result.step.kind === 'failure') {
-      throw communityConnectorFailure(result.step.code, result.step.retryable);
-    }
-    if (stepNumber === effectBudget) {
-      throw new ConnectorError(
-        'policy',
-        'The sandbox connector exceeded its HTTP effect budget.',
-        false
-      );
-    }
-
-    const requestUrl = validateEffectUrl(result.step.request.url, allowedHosts);
-    const headers = sanitizeRequestHeaders(result.step.request.headers);
-    const body = decodeBase64Body(result.step.request.bodyBase64);
-    const write = result.step.request.method !== 'GET';
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
-    try {
-      if (write) writeMayHaveOccurred = true;
-      let response: Response;
+  try {
+    for (let stepNumber = 0; stepNumber <= effectBudget; stepNumber += 1) {
+      let result;
       try {
-        response = await egressFetch(requestUrl, {
-          body,
-          headers,
-          method: result.step.request.method,
-          redirect: 'error',
-          signal: controller.signal,
-        });
+        result = await invokeRunner(
+          {
+            actionId: execution.actionId,
+            connectorId: execution.connectorId,
+            connectorVersion: execution.connectorVersion,
+            continuation,
+            credential: execution.credential,
+            expectedArtifactSha256: execution.artifactSha256,
+            expectedPublisherKeyIds: [...execution.publisherKeyIds].sort(),
+            expectedRegistrySha256: execution.registrySha256,
+            input: execution.input,
+            protocolVersion: execution.protocolVersion,
+            runId: execution.runId,
+          },
+          runner,
+          dependencies.runnerFetch ?? globalThis.fetch
+        );
       } catch (error) {
-        if (
-          error instanceof ConnectorError &&
-          (!write || error.code === 'policy')
-        ) {
-          throw error;
-        }
+        if (!writeEffectAttempted) throw error;
         throw new ConnectorError(
-          write ? 'unknown' : 'transient',
-          write
-            ? 'The community connector write outcome is unknown because the upstream connection failed.'
-            : 'The community connector upstream request could not be completed.',
-          !write,
+          'unknown',
+          'The community connector write outcome is unknown after the runner failed.',
+          false,
           { cause: error }
         );
       }
-      if (write && (response.status === 429 || response.status >= 500)) {
+      identityVerified = true;
+
+      if (result.step.kind === 'complete') {
+        if (
+          !sandboxJsonSchemaMatches(execution.outputSchema, result.step.output)
+        ) {
+          throw new ConnectorError(
+            'upstream',
+            'The sandbox connector output does not match its installed schema.',
+            false
+          );
+        }
+        return {
+          output: result.step.output,
+          verifiedIdentity,
+        };
+      }
+      if (result.step.kind === 'failure') {
+        if (writeEffectAttempted && result.step.retryable) {
+          throw new ConnectorError(
+            'unknown',
+            'The community connector write outcome is unknown after the connector reported a retryable failure.',
+            false
+          );
+        }
+        throw communityConnectorFailure(
+          result.step.code,
+          result.step.retryable
+        );
+      }
+      if (stepNumber === effectBudget) {
         throw new ConnectorError(
-          'unknown',
-          `The community connector write outcome is unknown after HTTP ${response.status}.`,
+          'policy',
+          'The sandbox connector exceeded its HTTP effect budget.',
           false
         );
       }
-      const responseBytes = await readBodyWithinLimit(
-        response,
-        MAXIMUM_UPSTREAM_BYTES
+
+      const requestUrl = validateEffectUrl(
+        result.step.request.url,
+        allowedHosts
       );
-      continuation = {
-        response: {
-          bodyBase64: Buffer.from(responseBytes).toString('base64'),
-          headers: sanitizeResponseHeaders(response.headers),
-          status: response.status,
-        },
-        state: result.step.state,
-      };
-    } finally {
-      clearTimeout(timeout);
+      const headers = sanitizeRequestHeaders(result.step.request.headers);
+      const body = decodeBase64Body(result.step.request.bodyBase64);
+      const write = result.step.request.method !== 'GET';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30_000);
+      try {
+        if (write) writeEffectAttempted = true;
+        let response: Response;
+        try {
+          response = await egressFetch(requestUrl, {
+            body,
+            headers,
+            method: result.step.request.method,
+            redirect: 'error',
+            signal: controller.signal,
+          });
+        } catch (error) {
+          if (
+            error instanceof ConnectorError &&
+            (!write || error.code === 'policy')
+          ) {
+            throw error;
+          }
+          throw new ConnectorError(
+            write ? 'unknown' : 'transient',
+            write
+              ? 'The community connector write outcome is unknown because the upstream connection failed.'
+              : 'The community connector upstream request could not be completed.',
+            !write,
+            { cause: error }
+          );
+        }
+        if (write && (response.status === 429 || response.status >= 500)) {
+          throw new ConnectorError(
+            'unknown',
+            `The community connector write outcome is unknown after HTTP ${response.status}.`,
+            false
+          );
+        }
+        const responseBytes = await readBodyWithinLimit(
+          response,
+          MAXIMUM_UPSTREAM_BYTES
+        );
+        continuation = {
+          response: {
+            bodyBase64: Buffer.from(responseBytes).toString('base64'),
+            headers: sanitizeResponseHeaders(response.headers),
+            status: response.status,
+          },
+          state: result.step.state,
+        };
+      } finally {
+        clearTimeout(timeout);
+      }
     }
+    throw new ConnectorError(
+      'policy',
+      'The sandbox connector did not finish.',
+      false
+    );
+  } catch (error) {
+    if (
+      identityVerified &&
+      error instanceof ConnectorError &&
+      !(error instanceof VerifiedSandboxConnectorError)
+    ) {
+      throw new VerifiedSandboxConnectorError(error, verifiedIdentity);
+    }
+    throw error;
   }
-  throw new ConnectorError(
-    'policy',
-    'The sandbox connector did not finish.',
-    false
-  );
 }
 
 export async function observeSandboxRunnerHealth(
@@ -226,6 +265,7 @@ export async function observeSandboxRunnerHealth(
   expectedRegistrySha256: string | null,
   runnerFetch: typeof globalThis.fetch = globalThis.fetch
 ): Promise<boolean> {
+  if (expectedRegistrySha256 === null) return false;
   const timestamp = Math.floor(Date.now() / 1_000);
   try {
     const response = await runnerFetch(new URL('/v1/health', runner.url), {
@@ -250,9 +290,7 @@ export async function observeSandboxRunnerHealth(
       })
       .safeParse(JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown);
     return (
-      parsed.success &&
-      (expectedRegistrySha256 === null ||
-        parsed.data.registrySha256 === expectedRegistrySha256)
+      parsed.success && parsed.data.registrySha256 === expectedRegistrySha256
     );
   } catch {
     return false;

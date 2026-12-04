@@ -59,7 +59,15 @@ describe('sandbox connector effect loop', () => {
     ).resolves.toBe(false);
   });
 
-  it('requires the runner registry identity when it is available', async () => {
+  it('blocks health when the expected registry digest is missing', async () => {
+    const runnerFetch = vi.fn<typeof fetch>();
+    await expect(
+      observeSandboxRunnerHealth(runner, null, runnerFetch)
+    ).resolves.toBe(false);
+    expect(runnerFetch).not.toHaveBeenCalled();
+  });
+
+  it('requires an exact runner registry identity', async () => {
     const runnerFetch = vi.fn<typeof fetch>(async (_url, init) => {
       const headers = new Headers(init?.headers);
       expect(headers.get('x-byok-grid-signature')).toMatch(/^[0-9a-f]{64}$/);
@@ -284,7 +292,74 @@ describe('sandbox connector effect loop', () => {
     expect(runnerFetch).toHaveBeenCalledTimes(2);
   });
 
-  it('sanitizes community failure text on the execution path', async () => {
+  it('makes retryable guest failures terminal after a write across continuations', async () => {
+    const runnerFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          protocolVersion: '1.0',
+          step: {
+            kind: 'http_request',
+            request: {
+              bodyBase64: Buffer.from('{}').toString('base64'),
+              headers: {},
+              method: 'POST',
+              url: 'https://api.example.com/v1/write',
+            },
+            state: { phase: 'written' },
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          protocolVersion: '1.0',
+          step: {
+            kind: 'http_request',
+            request: {
+              bodyBase64: null,
+              headers: {},
+              method: 'GET',
+              url: 'https://api.example.com/v1/status',
+            },
+            state: { phase: 'checked' },
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          protocolVersion: '1.0',
+          step: {
+            code: 'transient',
+            kind: 'failure',
+            message: 'retry the full run',
+            retryable: true,
+          },
+        })
+      );
+    const egressFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ written: true }))
+      .mockResolvedValueOnce(Response.json({ pending: true }));
+
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({
+      code: 'unknown',
+      retryable: false,
+      verifiedIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher_a'],
+        registrySha256: 'b'.repeat(64),
+      },
+    });
+    expect(runnerFetch).toHaveBeenCalledTimes(3);
+    expect(egressFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('sanitizes community failure text and retains verified identity', async () => {
     const sentinels = [
       'workspace-owned',
       'person@example.test',
@@ -309,6 +384,11 @@ describe('sandbox connector effect loop', () => {
       code: 'upstream',
       message: 'The community connector provider returned an invalid response.',
       retryable: false,
+      verifiedIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher_a'],
+        registrySha256: 'b'.repeat(64),
+      },
     });
     const serialized = JSON.stringify(error);
     for (const sentinel of sentinels)

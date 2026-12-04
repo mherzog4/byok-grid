@@ -1,4 +1,9 @@
-import { ConnectorError } from '@byok-grid/connectors';
+import {
+  ConnectorError,
+  OpenAIProviderUnavailableError,
+  VerifiedSandboxConnectorError,
+  type VerifiedSandboxConnectorIdentity,
+} from '@byok-grid/connectors';
 import { ConnectorRevokedError } from '@byok-grid/db/postgres';
 import { z } from 'zod';
 
@@ -11,6 +16,7 @@ export interface CellRunFailure {
     | 'terminal_failure'
     | 'unknown';
   retryable: boolean;
+  verifiedCommunityIdentity: VerifiedSandboxConnectorIdentity | null;
 }
 
 export function classifyCellRunFailure(error: unknown): CellRunFailure {
@@ -20,6 +26,7 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
       message: error.message,
       outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     };
   }
   if (error instanceof ConnectorError) {
@@ -29,12 +36,17 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
       outcome:
         error.code === 'unknown'
           ? 'unknown'
-          : error.code === 'upstream' && error.retryable
+          : error instanceof OpenAIProviderUnavailableError ||
+              (error.code === 'upstream' && error.retryable)
             ? 'provider_unavailable'
             : error.retryable
               ? 'retryable_failure'
               : 'terminal_failure',
       retryable: error.retryable,
+      verifiedCommunityIdentity:
+        error instanceof VerifiedSandboxConnectorError
+          ? error.verifiedIdentity
+          : null,
     };
   }
   if (error instanceof z.ZodError) {
@@ -43,6 +55,7 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
       message: 'The connector input or credential is invalid.',
       outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     };
   }
   return {
@@ -50,5 +63,6 @@ export function classifyCellRunFailure(error: unknown): CellRunFailure {
     message: 'The connector run failed unexpectedly.',
     outcome: 'unknown',
     retryable: false,
+    verifiedCommunityIdentity: null,
   };
 }

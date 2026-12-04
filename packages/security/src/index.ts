@@ -79,15 +79,36 @@ export function projectRedactedRunEvidence(input: unknown) {
   );
   const verifiedCommunityIdentity =
     run.evidence?.verifiedCommunityIdentity ?? null;
-  const partiallyPinned =
+  const syntheticManifestUnavailable =
     run.connectorId === 'http_waterfall' &&
     Boolean(run.protocolVersion) &&
     !run.manifestSha256;
   const legacyUnpinned =
-    !run.protocolVersion || (!run.manifestSha256 && !partiallyPinned);
+    !run.protocolVersion ||
+    (!run.manifestSha256 && !syntheticManifestUnavailable);
+  const communityIdentityRequired =
+    run.artifactSha256 !== null ||
+    run.registrySha256 !== null ||
+    run.publisherKeyIds.length > 0;
+  const expectedPublisherKeyIds = [...run.publisherKeyIds].sort();
+  const verifiedPublisherKeyIds = [
+    ...(verifiedCommunityIdentity?.publisherKeyIds ?? []),
+  ].sort();
+  const communityIdentityVerified =
+    !communityIdentityRequired ||
+    (verifiedCommunityIdentity !== null &&
+      run.artifactSha256 !== null &&
+      verifiedCommunityIdentity.artifactSha256 === run.artifactSha256 &&
+      run.registrySha256 !== null &&
+      verifiedCommunityIdentity.registrySha256 === run.registrySha256 &&
+      expectedPublisherKeyIds.join('\n') ===
+        verifiedPublisherKeyIds.join('\n'));
+  const partiallyPinned =
+    !legacyUnpinned &&
+    (syntheticManifestUnavailable || !communityIdentityVerified);
   if (legacyUnpinned) limitations.add('legacy_unpinned');
-  if (partiallyPinned) {
-    limitations.add('partially_pinned');
+  if (partiallyPinned) limitations.add('partially_pinned');
+  if (syntheticManifestUnavailable) {
     limitations.add('synthetic_manifest_unavailable');
   }
   return {

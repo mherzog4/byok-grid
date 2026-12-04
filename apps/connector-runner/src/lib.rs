@@ -75,6 +75,7 @@ pub struct ConnectorRunner {
     engine: Engine,
     limits: RunnerLimits,
     modules: Arc<HashMap<ConnectorKey, InstalledModule>>,
+    registry_sha256: Option<Arc<String>>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -200,6 +201,7 @@ impl ConnectorRunner {
         config.wasm_multi_memory(false);
         let engine = Engine::new(&config)?;
         let mut modules = HashMap::new();
+        let registry_sha256 = registry_sha256.map(Arc::new);
 
         for entry in registry.connectors {
             validate_registry_entry(&entry)?;
@@ -237,7 +239,7 @@ impl ConnectorRunner {
                 artifact_sha256: entry.artifact.sha256,
                 module,
                 publisher_key_ids: Arc::new(publisher_key_ids.clone()),
-                registry_sha256: registry_sha256.clone().map(Arc::new),
+                registry_sha256: registry_sha256.clone(),
             };
             if modules.insert(key, installed).is_some() {
                 bail!("connector registry repeats an ID and version");
@@ -250,7 +252,12 @@ impl ConnectorRunner {
             engine,
             limits,
             modules: Arc::new(modules),
+            registry_sha256,
         })
+    }
+
+    pub fn registry_sha256(&self) -> Option<&str> {
+        self.registry_sha256.as_deref().map(String::as_str)
     }
 
     pub fn execute(&self, request: &[u8]) -> Result<Vec<u8>> {
@@ -734,6 +741,7 @@ mod tests {
         let runner =
             ConnectorRunner::from_registry_path(registry_path, RunnerLimits::default(), &trust)
                 .unwrap();
+        assert_eq!(runner.registry_sha256(), Some(registry_sha256.as_str()));
         let invocation = invocation_bytes(
             "community_reference",
             "verify_isolation",

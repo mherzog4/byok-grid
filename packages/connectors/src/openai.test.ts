@@ -1,4 +1,5 @@
 import {
+  ConnectorError,
   executeAction,
   extractConnectorCellValue,
 } from '@byok-grid/connector-sdk';
@@ -78,7 +79,7 @@ describe('OpenAI connector', () => {
     ).toEqual({ type: 'text', value: 'B2B' });
   });
 
-  it('classifies authentication and usage limits without exposing error bodies', async () => {
+  it('classifies authentication without exposing error bodies', async () => {
     const unauthorized = vi.fn<typeof globalThis.fetch>(async () =>
       Promise.resolve(
         new Response(JSON.stringify({ error: { message: 'sensitive' } }), {
@@ -99,19 +100,44 @@ describe('OpenAI connector', () => {
       message: 'OpenAI rejected the API key or project access.',
       retryable: false,
     });
+  });
 
-    const limited = vi.fn<typeof globalThis.fetch>(async () =>
-      Promise.resolve(new Response('{}', { status: 429 }))
-    );
-    await expect(
-      executeAction({
-        action: openAIConnector.actions.generate_text,
-        context: context(limited),
-        credential: { apiKey: 'limited-key' },
-        credentialSchema: openAIConnector.credentialSchema,
-        input: { prompt: 'Prompt' },
-      })
-    ).rejects.toMatchObject({ code: 'rate_limited', retryable: true });
+  it('does not retry ambiguous POST transport or timeout failures', async () => {
+    for (const failure of [
+      new Error('connection lost'),
+      new DOMException('timed out', 'AbortError'),
+      new ConnectorError('transient', 'transport wrapper', true),
+    ]) {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+        throw failure;
+      });
+      await expect(
+        executeAction({
+          action: openAIConnector.actions.generate_text,
+          context: context(fetch),
+          credential: { apiKey: 'openai-secret' },
+          credentialSchema: openAIConnector.credentialSchema,
+          input: { prompt: 'Prompt' },
+        })
+      ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+    }
+  });
+
+  it('makes POST timeout, rate limit, and server responses terminal', async () => {
+    for (const status of [408, 429, 503]) {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+        Promise.resolve(new Response('{}', { status }))
+      );
+      await expect(
+        executeAction({
+          action: openAIConnector.actions.generate_text,
+          context: context(fetch),
+          credential: { apiKey: 'openai-secret' },
+          credentialSchema: openAIConnector.credentialSchema,
+          input: { prompt: 'Prompt' },
+        })
+      ).rejects.toMatchObject({ code: 'upstream', retryable: false });
+    }
   });
 
   it('rejects a successful response that contains no output text', async () => {

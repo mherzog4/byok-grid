@@ -26,20 +26,29 @@ export function ConnectorColumnForm({
   tableId: string;
   workspaceId: string;
 }) {
-  const actions = connectors
-    .filter((connector) => connector.id !== 'http')
-    .flatMap((connector) =>
-      connector.actions.map((action) => ({ action, connector }))
-    );
+  const actions = connectors.flatMap((connector) =>
+    connector.actions.map((action) => ({
+      action,
+      connector,
+      unsupportedReason:
+        connector.id === 'http'
+          ? 'Use the HTTPS lookup form for HTTP columns.'
+          : null,
+    }))
+  );
+  const initialAction =
+    actions.find(({ unsupportedReason }) => !unsupportedReason) ?? actions[0];
   const [selection, setSelection] = useState(
-    actions[0] ? `${actions[0].connector.id}:${actions[0].action.id}` : ''
+    initialAction
+      ? `${initialAction.connector.id}:${initialAction.action.id}`
+      : ''
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const selected =
     actions.find(
       ({ action, connector }) => `${connector.id}:${action.id}` === selection
-    ) ?? actions[0];
+    ) ?? initialAction;
   const sourceColumns = columns.filter((column) => column.kind !== 'function');
   const selectedReadiness = selected
     ? readiness.find(
@@ -58,7 +67,7 @@ export function ConnectorColumnForm({
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || selected.unsupportedReason) return;
     const data = new FormData(event.currentTarget);
     const credentialId = String(data.get('credentialId') ?? '');
 
@@ -128,12 +137,14 @@ export function ConnectorColumnForm({
             onChange={(event) => setSelection(event.target.value)}
             value={selection}
           >
-            {actions.map(({ action, connector }) => (
+            {actions.map(({ action, connector, unsupportedReason }) => (
               <option
+                disabled={Boolean(unsupportedReason)}
                 key={`${connector.id}:${action.id}`}
                 value={`${connector.id}:${action.id}`}
               >
                 {connector.displayName} · {action.name}
+                {unsupportedReason ? ` — ${unsupportedReason}` : ''}
               </option>
             ))}
           </select>
@@ -239,6 +250,9 @@ export function ConnectorColumnForm({
               Readiness: configured for execution.
             </p>
           )}
+          {selected.unsupportedReason ? (
+            <p className="form-error">{selected.unsupportedReason}</p>
+          ) : null}
           {activeCredentials.length === 0 &&
           selected.connector.credentialRequired ? (
             <p className="form-error">
@@ -254,6 +268,7 @@ export function ConnectorColumnForm({
             className="primary-action"
             disabled={
               pending ||
+              Boolean(selected.unsupportedReason) ||
               (selected.connector.credentialRequired &&
                 activeCredentials.length === 0)
             }
