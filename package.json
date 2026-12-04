@@ -9,6 +9,11 @@
     "packages/*"
   ],
   "scripts": {
+    "alchemy:deploy": "alchemy deploy --config deploy/alchemy/alchemy.run.ts --detailed",
+    "alchemy:destroy": "alchemy destroy --config deploy/alchemy/alchemy.run.ts",
+    "alchemy:dev": "alchemy dev --config deploy/alchemy/alchemy.run.ts",
+    "alchemy:plan": "alchemy plan --config deploy/alchemy/alchemy.run.ts --detailed",
+    "alchemy:typecheck": "tsc --noEmit -p deploy/alchemy/tsconfig.json",
     "benchmark:grid": "npm run benchmark:grid --workspace=@byok-grid/db",
     "build": "turbo run build",
     "ci:verify-community": "node scripts/verify-community-health.mjs",
@@ -47,6 +52,7 @@
     "self-host:up": "docker compose --profile app up --build -d",
     "lint": "turbo run lint",
     "lint:connector-runner": "cargo clippy --locked --all-targets -- -D warnings",
+    "marketing:verify-static": "node scripts/verify-marketing-static-export.mjs",
     "pack:connector-sdk": "node scripts/verify-connector-sdk-package.mjs",
     "release:matrix": "node scripts/verify-release-version.mjs --matrix",
     "release:collect-native-smoke": "node scripts/collect-native-image-smoke.mjs",
@@ -83,6 +89,7 @@
       "esbuild": "0.25.12"
     },
     "@grpc/grpc-js": "1.14.5",
+    "@effect/sql-d1": "4.1.7",
     "axios": "1.20.0",
     "fast-uri": "3.1.9",
     "follow-redirects": "1.16.2",
@@ -97,10 +104,17 @@
     "esbuild": true,
     "fsevents": false,
     "protobufjs": false,
-    "unrs-resolver": true
+    "unrs-resolver": true,
+    "workerd": false
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@effect/platform-bun": "4.1.7",
+    "@effect/platform-node": "4.1.7",
+    "@effect/sql-d1": "4.1.7",
     "@types/node": "26.1.2",
+    "alchemy": "2.0.0-beta.87",
+    "effect": "4.1.7",
     "prettier": "3.9.6",
     "tsx": "4.23.1",
     "turbo": "2.10.8",

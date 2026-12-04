@@ -3,6 +3,7 @@ import { ImageResponse } from 'next/og';
 export const alt = 'BYOK Grid — Own the data. Bring the keys.';
 export const size = { height: 630, width: 1200 };
 export const contentType = 'image/png';
+export const dynamic = 'force-static';
 
 export default function OpenGraphImage() {
   return new ImageResponse(

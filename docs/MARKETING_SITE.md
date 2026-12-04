@@ -16,6 +16,7 @@ Open <http://localhost:3001>. Validate the production output with:
 
 ```text
 npm run build:marketing
+npm run marketing:verify-static
 npm run lint --workspace=@byok-grid/marketing
 npm run typecheck --workspace=@byok-grid/marketing
 ```
@@ -27,10 +28,12 @@ to `apps/marketing`. Vercel detects the Next.js and Turborepo configuration,
 uses the repository lockfile, and isolates this app's preview and production
 deployments from the self-hosted product app.
 
-The site requires no user-managed environment variables. Vercel supplies
-`NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL`; the app uses it for canonical,
-sitemap, and Open Graph URLs and falls back to `byok-grid.vercel.app` for local
-production builds.
+The site requires no secret environment variables. Set the provider-neutral
+`NEXT_PUBLIC_SITE_URL` when a host needs an explicit canonical origin. Vercel's
+`NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` remains a compatibility fallback,
+and local production builds fall back to `byok-grid.vercel.app`. The checked-in
+`vercel.json` keeps the security headers that the former runtime Next.js header
+configuration supplied.
 
 Use Vercel's ordinary Git integration:
 
@@ -40,5 +43,16 @@ Use Vercel's ordinary Git integration:
 - do not attach the SQLite database, BYOK master key, Hatchet credentials, or
   connector keys to this project.
 
-The local-first application remains self-hosted. The marketing project must
-never proxy product API routes.
+## Optional Cloudflare profile
+
+The repository also provides a manual Alchemy profile that publishes the same
+static export as assets-only Cloudflare Worker static assets. See
+[`docs/ALCHEMY_CLOUDFLARE.md`](ALCHEMY_CLOUDFLARE.md) for profiles, preview and
+production stages, smoke checks, teardown, and unsupported features.
+
+The Alchemy path is independent from Vercel. CI checks it without Cloudflare
+credentials and does not deploy it. Preview stages cannot attach the production
+domain.
+
+The local-first application remains self-hosted. Neither marketing host must
+proxy product API routes.
