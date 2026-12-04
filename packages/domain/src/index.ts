@@ -250,6 +250,17 @@ export type CellRunOutcome = z.infer<typeof cellRunOutcomeSchema>;
 
 export const cellRunEvidenceSchema = z.strictObject({
   limitations: z.array(z.string().min(1).max(120)).max(16),
+  verifiedCommunityIdentity: z
+    .strictObject({
+      artifactSha256: z.string().regex(/^[0-9a-f]{64}$/),
+      publisherKeyIds: z.array(z.string().min(1).max(64)).max(32),
+      registrySha256: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .nullable(),
+    })
+    .nullable()
+    .optional(),
   usage: z
     .strictObject({ providerUnits: z.number().int().nonnegative().nullable() })
     .nullable(),

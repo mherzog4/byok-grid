@@ -204,7 +204,7 @@ export const openAIConnector = defineConnector({
   documentationUrl: 'https://developers.openai.com/api/docs/guides/text',
   id: 'openai',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.0.0',
+  version: '1.1.0',
 });
 
 function classifyOpenAIResponse(response: Response): void {

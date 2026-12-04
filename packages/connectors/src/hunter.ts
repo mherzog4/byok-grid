@@ -3,7 +3,6 @@ import {
   ConnectorError,
   defineConnector,
   type ConnectorAction,
-  type ConnectorExecutionContext,
 } from '@byok-grid/connector-sdk';
 import { z } from 'zod';
 
@@ -129,7 +128,7 @@ export const hunterConnector = defineConnector({
   documentationUrl: 'https://hunter.io/api-documentation/v2',
   id: 'hunter',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.0.0',
+  version: '1.1.0',
 });
 
 function classifyHunterResponse(response: Response): void {

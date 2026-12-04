@@ -33,6 +33,11 @@ describe('redacted run evidence', () => {
           'person@example.test Bearer secret-token',
         ],
         usage: { providerUnits: null },
+        verifiedCommunityIdentity: {
+          artifactSha256: 'a'.repeat(64),
+          publisherKeyIds: ['publisher-a'],
+          registrySha256: 'c'.repeat(64),
+        },
         version: 1,
       },
       finishedAt: new Date('2026-01-02T03:04:05.000Z'),
@@ -55,6 +60,11 @@ describe('redacted run evidence', () => {
     expect(evidence).toMatchObject({
       actionId: 'domain_search',
       connectorId: 'community_enricher',
+      identity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher-a'],
+        registrySha256: 'c'.repeat(64),
+      },
       limitations: ['provider_usage_unavailable'],
       outcome: 'terminal_failure',
       status: 'failed',
@@ -72,6 +82,36 @@ describe('redacted run evidence', () => {
     ]) {
       expect(serialized).not.toContain(sentinel);
     }
+  });
+
+  it('omits queued community provenance that the runner did not verify', () => {
+    expect(
+      projectRedactedRunEvidence({
+        actionId: 'lookup',
+        artifactSha256: 'a'.repeat(64),
+        attempt: 0,
+        connectorId: 'community_enricher',
+        connectorVersion: '1.2.3',
+        errorCode: null,
+        evidence: null,
+        finishedAt: null,
+        id: 'queued-run',
+        manifestSha256: 'b'.repeat(64),
+        observedAt: null,
+        protocolVersion: '1.2',
+        publisherKeyIds: ['publisher-a'],
+        registrySha256: 'c'.repeat(64),
+        resultOutcome: null,
+        startedAt: null,
+        status: 'queued',
+      })
+    ).toMatchObject({
+      identity: {
+        artifactSha256: null,
+        publisherKeyIds: [],
+        registrySha256: null,
+      },
+    });
   });
 
   it('labels waterfall plans without a frozen digest as partially pinned', () => {

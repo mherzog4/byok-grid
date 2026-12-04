@@ -599,6 +599,11 @@ export async function markSqliteCellRunSucceeded(
     outcome: 'match' | 'no_match' | 'partial';
     output: unknown;
     value: CellValue;
+    verifiedCommunityIdentity: Readonly<{
+      artifactSha256: string;
+      publisherKeyIds: readonly string[];
+      registrySha256: string | null;
+    }> | null;
   }
 ): Promise<void> {
   await withSqliteWriteTransaction(db, async (tx) => {
@@ -628,6 +633,14 @@ export async function markSqliteCellRunSucceeded(
           limitations:
             providerUnitCount === null ? ['provider_usage_unavailable'] : [],
           usage: { providerUnits: providerUnitCount },
+          verifiedCommunityIdentity: input.verifiedCommunityIdentity
+            ? {
+                ...input.verifiedCommunityIdentity,
+                publisherKeyIds: [
+                  ...input.verifiedCommunityIdentity.publisherKeyIds,
+                ],
+              }
+            : null,
           version: 1,
         },
         finishedAt: now,

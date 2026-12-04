@@ -67,6 +67,9 @@ export async function executeSqliteCellRun(
     let outcome: 'match' | 'no_match' | 'partial';
     let output: unknown;
     let value: Parameters<typeof markSqliteCellRunSucceeded>[1]['value'];
+    let verifiedCommunityIdentity: Parameters<
+      typeof markSqliteCellRunSucceeded
+    >[1]['verifiedCommunityIdentity'] = null;
     if (execution.run.connectorId === 'http_waterfall') {
       const waterfallOutput = await executeStoredWaterfall(
         execution,
@@ -93,12 +96,15 @@ export async function executeSqliteCellRun(
         );
       }
       assertRunManifestIdentity(manifest, execution.run.manifestSha256);
-      const builtIn = getBuiltInConnectorManifest(execution.run.connectorId);
+      const builtIn = getBuiltInConnectorManifest(
+        execution.run.connectorId,
+        execution.run.connectorVersion
+      );
       const credential = resolveCredential(execution, input.workspaceId);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 30_000);
       try {
-        if (builtIn?.version === execution.run.connectorVersion) {
+        if (builtIn) {
           output = await executeBuiltInAction({
             actionId: execution.run.actionId,
             connectorId: execution.run.connectorId,
@@ -118,13 +124,18 @@ export async function executeSqliteCellRun(
             input: execution.run.input,
           });
         } else {
-          output = await executeCommunityConnector({
+          const result = await executeCommunityConnector({
             action,
             credential,
             execution,
             input,
             sandboxConnectors,
           });
+          output = result.output;
+          verifiedCommunityIdentity = {
+            ...result.verifiedIdentity,
+            publisherKeyIds: [...result.verifiedIdentity.publisherKeyIds],
+          };
         }
       } finally {
         clearTimeout(timeout);
@@ -138,6 +149,7 @@ export async function executeSqliteCellRun(
       outcome,
       output,
       value,
+      verifiedCommunityIdentity,
     });
     if (execution.credential) {
       await workflowDb
@@ -184,11 +196,14 @@ async function executeCommunityConnector(input: {
   if (
     !sandbox ||
     input.execution.run.artifactSha256 === null ||
-    sandbox.artifact.sha256 !== input.execution.run.artifactSha256
+    sandbox.artifact.sha256 !== input.execution.run.artifactSha256 ||
+    sandbox.registrySha256 !== input.execution.run.registrySha256 ||
+    [...sandbox.publisherKeyIds].sort().join('\n') !==
+      [...input.execution.run.publisherKeyIds].sort().join('\n')
   ) {
     throw new ConnectorError(
       'policy',
-      'The installed community connector no longer matches its pinned artifact.',
+      'The installed community connector no longer matches its pinned registry identity.',
       false
     );
   }
@@ -205,6 +220,7 @@ async function executeCommunityConnector(input: {
   return executeSandboxConnector(
     {
       actionId: input.execution.run.actionId,
+      artifactSha256: sandbox.artifact.sha256,
       connectorId: input.execution.run.connectorId,
       connectorVersion: input.execution.run.connectorVersion,
       credential: z.record(z.string(), z.json()).parse(input.credential ?? {}),
@@ -215,6 +231,8 @@ async function executeCommunityConnector(input: {
       outputSchema: input.action.outputSchema,
       protocolVersion:
         sandbox.manifest.protocolVersion === '1.1' ? '1.0' : '1.1',
+      publisherKeyIds: sandbox.publisherKeyIds,
+      registrySha256: sandbox.registrySha256,
       runId: input.input.runId,
     },
     {

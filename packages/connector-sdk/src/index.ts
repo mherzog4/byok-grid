@@ -77,6 +77,18 @@ export const sandboxConnectorInvocationSchema = z.strictObject({
     })
     .nullable(),
   credential: z.record(z.string(), connectorJsonSchema),
+  expectedArtifactSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  expectedPublisherKeyIds: z
+    .array(sandboxIdentifierSchema)
+    .max(32)
+    .refine(
+      (keyIds) => new Set(keyIds).size === keyIds.length,
+      'Expected publisher key IDs must be unique.'
+    ),
+  expectedRegistrySha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
   input: connectorJsonSchema,
   protocolVersion: z.enum([
     LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION,

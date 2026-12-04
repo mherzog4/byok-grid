@@ -1,8 +1,8 @@
 'use client';
 
 import type {
+  ConnectorCapability,
   ConnectorLiteralInputField,
-  ConnectorManifest,
 } from '@byok-grid/connectors';
 import type {
   SqliteCredentialMetadata,
@@ -20,7 +20,7 @@ export function ConnectorColumnForm({
   workspaceId,
 }: {
   columns: SqliteGridSnapshot['columns'];
-  connectors: readonly ConnectorManifest[];
+  connectors: readonly ConnectorCapability[];
   credentials: SqliteCredentialMetadata[];
   readiness: ConnectorActionReadiness[];
   tableId: string;
@@ -137,6 +137,13 @@ export function ConnectorColumnForm({
               </option>
             ))}
           </select>
+          <span className="field-hint">
+            {selected.connector.id}@{selected.connector.version} · protocol{' '}
+            {selected.connector.protocolVersion} · output{' '}
+            {selected.action.cellOutput.valueType} ·{' '}
+            {resultSemanticsLabel(selected.action.resultSemantics)} · manifest{' '}
+            {selected.connector.manifestSha256.slice(0, 12)}…
+          </span>
         </label>
         <label>
           Result column name
@@ -258,6 +265,14 @@ export function ConnectorColumnForm({
       </form>
     </section>
   );
+}
+
+function resultSemanticsLabel(
+  semantics: ConnectorCapability['actions'][number]['resultSemantics']
+): string {
+  return semantics.kind === 'collection'
+    ? 'collection-aware result'
+    : 'always-match result';
 }
 
 function readinessLabel(

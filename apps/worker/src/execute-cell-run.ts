@@ -100,6 +100,7 @@ async function executeCellRun(
                 ? ('match' as const)
                 : ('no_match' as const),
               output,
+              verifiedCommunityIdentity: null,
             })
           )
         : await executeStoredConnector(execution, input.workspaceId);
@@ -111,7 +112,8 @@ async function executeCellRun(
       result.output,
       result.cellValue,
       execution.run.connectorId,
-      result.outcome
+      result.outcome,
+      result.verifiedCommunityIdentity
     );
     if (!stored) return terminalResultAfterLostTransition(parsedInput);
     return { runId: execution.run.id, status: 'succeeded' };
@@ -213,6 +215,11 @@ async function executeStoredConnector(
   cellValue: ConnectorCellValue;
   outcome: 'match' | 'no_match' | 'partial';
   output: unknown;
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null;
 }> {
   await requireConnectorExecutionAllowed(db, workspaceId, {
     artifactSha256: execution.run.artifactSha256,
@@ -256,7 +263,7 @@ async function executeStoredConnector(
     action.hostPolicy,
     execution.run.allowedHosts
   );
-  const output = await executeRegisteredAction({
+  const executionResult = await executeRegisteredAction({
     actionId: execution.run.actionId,
     allowedHosts,
     artifactSha256: execution.run.artifactSha256,
@@ -266,11 +273,20 @@ async function executeStoredConnector(
     hostPolicy: action.hostPolicy,
     idempotencyKey: execution.run.id,
     input: execution.run.input,
+    publisherKeyIds: execution.run.publisherKeyIds,
+    registrySha256: execution.run.registrySha256,
   });
   return {
-    cellValue: extractConnectorCellValue(output, action.cellOutput),
-    outcome: classifyConnectorResult(output, action.resultSemantics),
-    output,
+    cellValue: extractConnectorCellValue(
+      executionResult.output,
+      action.cellOutput
+    ),
+    outcome: classifyConnectorResult(
+      executionResult.output,
+      action.resultSemantics
+    ),
+    output: executionResult.output,
+    verifiedCommunityIdentity: executionResult.verifiedCommunityIdentity,
   };
 }
 
@@ -391,12 +407,24 @@ async function executeRegisteredAction(input: {
   >['actions'][number]['hostPolicy'];
   idempotencyKey: string;
   input: unknown;
-}): Promise<unknown> {
+  publisherKeyIds: readonly string[];
+  registrySha256: string | null;
+}): Promise<{
+  output: unknown;
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null;
+}> {
   const abortController = new AbortController();
   const timeout = setTimeout(() => abortController.abort(), 30_000);
   try {
-    const builtIn = getBuiltInConnectorManifest(input.connectorId);
-    if (!builtIn || builtIn.version !== input.connectorVersion) {
+    const builtIn = getBuiltInConnectorManifest(
+      input.connectorId,
+      input.connectorVersion
+    );
+    if (!builtIn) {
       const sandbox = requirePinnedSandboxConnector(input);
       if (
         !config.CONNECTOR_RUNNER_URL ||
@@ -422,9 +450,10 @@ async function executeRegisteredAction(input: {
         .record(z.string(), z.json())
         .parse(input.credential ?? {});
       const actionInput = z.json().parse(input.input);
-      return executeSandboxConnector(
+      const result = await executeSandboxConnector(
         {
           actionId: input.actionId,
+          artifactSha256: sandbox.artifact.sha256,
           connectorId: input.connectorId,
           connectorVersion: input.connectorVersion,
           credential,
@@ -435,6 +464,8 @@ async function executeRegisteredAction(input: {
           outputSchema: action.outputSchema,
           protocolVersion:
             sandbox.manifest.protocolVersion === '1.1' ? '1.0' : '1.1',
+          publisherKeyIds: sandbox.publisherKeyIds,
+          registrySha256: sandbox.registrySha256,
           runId: input.idempotencyKey,
         },
         {
@@ -443,22 +474,29 @@ async function executeRegisteredAction(input: {
         },
         { egressFetch: guardedEgressFetch }
       );
+      return {
+        output: result.output,
+        verifiedCommunityIdentity: result.verifiedIdentity,
+      };
     }
-    return await executeBuiltInAction({
-      actionId: input.actionId,
-      connectorId: input.connectorId,
-      context: {
-        abortSignal: abortController.signal,
-        allowedHosts: new Set(
-          input.allowedHosts.map((host) => host.toLowerCase())
-        ),
-        fetch: guardedEgressFetch,
-        idempotencyKey: input.idempotencyKey,
-        maxResponseBytes: 1_048_576,
-      },
-      credential: input.credential,
-      input: input.input,
-    });
+    return {
+      output: await executeBuiltInAction({
+        actionId: input.actionId,
+        connectorId: input.connectorId,
+        context: {
+          abortSignal: abortController.signal,
+          allowedHosts: new Set(
+            input.allowedHosts.map((host) => host.toLowerCase())
+          ),
+          fetch: guardedEgressFetch,
+          idempotencyKey: input.idempotencyKey,
+          maxResponseBytes: 1_048_576,
+        },
+        credential: input.credential,
+        input: input.input,
+      }),
+      verifiedCommunityIdentity: null,
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -650,7 +688,12 @@ async function markSucceeded(
   output: unknown,
   cellValue: ConnectorCellValue,
   connectorId: string,
-  resultOutcome: 'match' | 'no_match' | 'partial'
+  resultOutcome: 'match' | 'no_match' | 'partial',
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -691,6 +734,12 @@ async function markSucceeded(
           limitations:
             providerUnitCount === null ? ['provider_usage_unavailable'] : [],
           usage: { providerUnits: providerUnitCount },
+          verifiedCommunityIdentity: verifiedCommunityIdentity
+            ? {
+                ...verifiedCommunityIdentity,
+                publisherKeyIds: [...verifiedCommunityIdentity.publisherKeyIds],
+              }
+            : null,
           version: 1,
         },
         finishedAt: now,

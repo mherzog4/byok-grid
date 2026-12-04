@@ -149,6 +149,7 @@ describe('SQLite connector enrichment ledger', () => {
         type: 'json',
         value: { data: { domain: 'example.com', emails: [] } },
       },
+      verifiedCommunityIdentity: null,
     });
     const [completedCell] = await handle.db
       .select()

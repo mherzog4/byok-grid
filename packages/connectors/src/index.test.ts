@@ -6,6 +6,7 @@ import {
   connectorManifestSchema,
   getBuiltInActionPolicy,
   getBuiltInCredentialSchema,
+  getConnectorManifest,
   listConnectorCapabilities,
   projectConnectorCapability,
   type InstalledSandboxConnector,
@@ -64,6 +65,31 @@ describe('built-in connector registry', () => {
     expect(listConnectorCapabilities([installed]).at(-1)).toEqual(
       projectConnectorCapability(manifest)
     );
+  });
+
+  it('keeps historical protocol 1.1 runs on their original result semantics', () => {
+    expect(
+      [
+        ['http', '1.0.0'],
+        ['hubspot', '1.1.0'],
+        ['hunter', '1.0.0'],
+        ['openai', '1.0.0'],
+      ].map(([id, version]) => getConnectorManifest(id!, version!))
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ protocolVersion: '1.1' }),
+      ])
+    );
+    expect(
+      getConnectorManifest('hunter', '1.0.0')?.actions[0]?.resultSemantics
+    ).toEqual({ kind: 'always_match' });
+    expect(
+      getConnectorManifest('hunter', '1.1.0')?.actions[0]?.resultSemantics
+    ).toEqual({
+      itemsPath: ['data', 'emails'],
+      kind: 'collection',
+      totalCountPath: ['meta', 'results'],
+    });
   });
 
   it('keeps provider host policy in trusted definitions', () => {

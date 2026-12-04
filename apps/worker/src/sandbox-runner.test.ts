@@ -13,6 +13,7 @@ const runner = {
 
 const execution = {
   actionId: 'lookup',
+  artifactSha256: 'a'.repeat(64),
   connectorId: 'community_lookup',
   connectorVersion: '1.0.0',
   credential: { secret: 'workspace-owned' },
@@ -37,6 +38,8 @@ const execution = {
     type: 'object',
   },
   protocolVersion: '1.0',
+  publisherKeyIds: ['publisher_a'],
+  registrySha256: 'b'.repeat(64),
   runId: '10000000-0000-4000-8000-000000000001',
 } as const;
 
@@ -111,11 +114,34 @@ describe('sandbox connector effect loop', () => {
         egressFetch,
         runnerFetch,
       })
-    ).resolves.toEqual({ company: 'Example' });
+    ).resolves.toEqual({
+      output: { company: 'Example' },
+      verifiedIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher_a'],
+        registrySha256: 'b'.repeat(64),
+      },
+    });
     expect(egressFetch).toHaveBeenCalledWith(
       new URL('https://api.example.com/v1/lookup'),
       expect.objectContaining({ method: 'GET', redirect: 'error' })
     );
+    const firstRequest = runnerFetch.mock.calls[0]?.[1];
+    const firstBody = String(firstRequest?.body);
+    const firstHeaders = new Headers(firstRequest?.headers);
+    expect(firstHeaders.get('x-byok-grid-signature')).toBe(
+      signSandboxRunnerRequest(
+        runner.sharedSecret,
+        Number(firstHeaders.get('x-byok-grid-timestamp')),
+        firstBody
+      )
+    );
+    const firstInvocation = JSON.parse(firstBody);
+    expect(firstInvocation).toMatchObject({
+      expectedArtifactSha256: 'a'.repeat(64),
+      expectedPublisherKeyIds: ['publisher_a'],
+      expectedRegistrySha256: 'b'.repeat(64),
+    });
     const secondInvocation = JSON.parse(
       String(runnerFetch.mock.calls[1]?.[1]?.body)
     );
@@ -123,6 +149,22 @@ describe('sandbox connector effect loop', () => {
       response: { status: 200 },
       state: { page: 1 },
     });
+  });
+
+  it('treats runner identity mismatch rejection as a terminal policy failure', async () => {
+    const runnerFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json(
+          { error: { code: 'invalid_execution', message: 'rejected' } },
+          { status: 422 }
+        )
+      );
+    const egressFetch = vi.fn<typeof fetch>();
+    await expect(
+      executeSandboxConnector(execution, runner, { egressFetch, runnerFetch })
+    ).rejects.toMatchObject({ code: 'policy', retryable: false });
+    expect(egressFetch).not.toHaveBeenCalled();
   });
 
   it('rejects undeclared hosts before any egress request', async () => {

@@ -97,9 +97,9 @@
     "displayName": "HTTP API",
     "documentationUrl": "https://developer.mozilla.org/en-US/docs/Web/HTTP",
     "id": "http",
-    "manifestSha256": "6f4ec957d187b71f77d441b68a12e6efb83ce3436fea7f6f8aee247d474b0382",
+    "manifestSha256": "c47db58583170dd59d163776b45129877a2417f2a9cc74ec26eb27af56de8875",
     "protocolVersion": "1.2",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   {
     "actions": [
@@ -445,9 +445,9 @@
     "displayName": "Hunter",
     "documentationUrl": "https://hunter.io/api-documentation/v2",
     "id": "hunter",
-    "manifestSha256": "8701af0c211e68dc10bafece8efcfbad5ada098015af0ca95e66e17187a35692",
+    "manifestSha256": "8157f1262e75d3986573fe4af625deb43198696dbfca12c051b145460eece1bd",
     "protocolVersion": "1.2",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   {
     "actions": [
@@ -575,8 +575,8 @@
     "displayName": "OpenAI",
     "documentationUrl": "https://developers.openai.com/api/docs/guides/text",
     "id": "openai",
-    "manifestSha256": "c4a99c77ded2809e1f32818bbb3afe000a258d3c453b603fa6978e4b8ef5ebb7",
+    "manifestSha256": "9091f411eb22f14dd39f7a6ddaf694d168658c527052e0cb83af00f1a6114c11",
     "protocolVersion": "1.2",
-    "version": "1.0.0"
+    "version": "1.1.0"
   }
 ]

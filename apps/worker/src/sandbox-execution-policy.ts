@@ -10,6 +10,8 @@ export function requirePinnedSandboxConnector(
     artifactSha256: string | null;
     connectorId: string;
     connectorVersion: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
   },
   installed: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
 ): InstalledSandboxConnector {
@@ -27,11 +29,14 @@ export function requirePinnedSandboxConnector(
   }
   if (
     identity.artifactSha256 === null ||
-    connector.artifact.sha256 !== identity.artifactSha256
+    connector.artifact.sha256 !== identity.artifactSha256 ||
+    connector.registrySha256 !== identity.registrySha256 ||
+    [...connector.publisherKeyIds].sort().join('\n') !==
+      [...identity.publisherKeyIds].sort().join('\n')
   ) {
     throw new ConnectorError(
       'policy',
-      `Sandbox connector ${identity.connectorId}@${identity.connectorVersion} no longer matches its pinned artifact digest.`,
+      `Sandbox connector ${identity.connectorId}@${identity.connectorVersion} no longer matches its pinned registry identity.`,
       false
     );
   }

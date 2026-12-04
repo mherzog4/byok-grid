@@ -84,6 +84,22 @@ const builtInConnectorRegistry = [
 export const builtInConnectorManifests: readonly ConnectorManifest[] =
   builtInConnectorRegistry.map(({ manifest }) => manifest);
 
+const historicalBuiltInConnectorManifests: readonly ConnectorManifest[] =
+  builtInConnectorManifests.map((manifest) => ({
+    ...manifest,
+    actions: manifest.actions.map((action) => ({
+      ...action,
+      resultSemantics: { kind: 'always_match' as const },
+    })),
+    protocolVersion: '1.1' as const,
+    version: manifest.id === 'hubspot' ? '1.1.0' : '1.0.0',
+  }));
+
+const allBuiltInConnectorManifests = [
+  ...builtInConnectorManifests,
+  ...historicalBuiltInConnectorManifests,
+];
+
 export function projectConnectorCapability(
   manifest: ConnectorManifest
 ): ConnectorCapability {
@@ -108,11 +124,42 @@ export function listConnectorCapabilities(
   );
 }
 
+export function listConnectorCatalog(
+  sandboxConnectors: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
+) {
+  return listConnectorCapabilities(sandboxConnectors).map((capability) => {
+    const community = getSandboxConnector(
+      capability.id,
+      capability.version,
+      sandboxConnectors
+    );
+    return {
+      ...capability,
+      actions: capability.actions.map((action) => ({
+        ...action,
+        hosts:
+          action.hostPolicy.kind === 'fixed'
+            ? [...action.hostPolicy.hosts]
+            : [],
+        outputType: action.cellOutput.valueType,
+      })),
+      artifactSha256: community?.artifact.sha256 ?? null,
+      publisherKeyIds: community?.publisherKeyIds ?? [],
+      registrySha256: community?.registrySha256 ?? null,
+    };
+  });
+}
+
 export function getBuiltInConnectorManifest(
-  connectorId: string
+  connectorId: string,
+  connectorVersion?: string
 ): ConnectorManifest | undefined {
-  return builtInConnectorManifests.find(
-    (manifest) => manifest.id === connectorId
+  return (
+    connectorVersion ? allBuiltInConnectorManifests : builtInConnectorManifests
+  ).find(
+    (manifest) =>
+      manifest.id === connectorId &&
+      (connectorVersion === undefined || manifest.version === connectorVersion)
   );
 }
 
@@ -133,8 +180,8 @@ export function getConnectorManifest(
   sandboxConnectors: readonly InstalledSandboxConnector[] = loadSandboxConnectorRegistry()
 ): ConnectorManifest | undefined {
   if (connectorVersion !== undefined) {
-    const builtIn = getBuiltInConnectorManifest(connectorId);
-    if (builtIn?.version === connectorVersion) return builtIn;
+    const builtIn = getBuiltInConnectorManifest(connectorId, connectorVersion);
+    if (builtIn) return builtIn;
     return sandboxConnectors.find(
       ({ manifest }) =>
         manifest.id === connectorId && manifest.version === connectorVersion

@@ -170,6 +170,7 @@ describe('SQLite row automation ledger', () => {
       outcome: 'match',
       output: { employeeCount: 42 },
       value: { type: 'json', value: { employeeCount: 42 } },
+      verifiedCommunityIdentity: null,
     });
 
     const settlements = await handle.db

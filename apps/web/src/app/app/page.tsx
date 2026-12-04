@@ -14,7 +14,6 @@ import {
 } from '@byok-grid/db';
 import {
   listConnectorCapabilities,
-  listConnectorManifests,
   loadSandboxConnectorRegistry,
   summarizeInstalledSandboxConnectors,
 } from '@byok-grid/connectors';
@@ -109,11 +108,11 @@ export default async function AppPage({
     }),
   ]);
   const sandboxConnectors = loadSandboxConnectorRegistry();
-  const connectors = listConnectorManifests(sandboxConnectors);
+  const connectors = listConnectorCapabilities(sandboxConnectors);
   const installedConnectors =
     summarizeInstalledSandboxConnectors(sandboxConnectors);
   const connectorReadiness = projectConnectorReadiness({
-    capabilities: listConnectorCapabilities(sandboxConnectors),
+    capabilities: connectors,
     communityConnectors: sandboxConnectors,
     communityWorkerHeartbeat,
     credentials,

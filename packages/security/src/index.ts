@@ -26,6 +26,17 @@ const safeRunEvidenceInputSchema = z.object({
   evidence: z
     .object({
       limitations: z.array(z.string().min(1).max(120)).max(16).default([]),
+      verifiedCommunityIdentity: z
+        .object({
+          artifactSha256: z.string().regex(/^[0-9a-f]{64}$/),
+          publisherKeyIds: z.array(z.string().min(1).max(64)).max(32),
+          registrySha256: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .nullable(),
+        })
+        .nullable()
+        .default(null),
       usage: z
         .object({ providerUnits: z.number().int().nonnegative().nullable() })
         .nullable()
@@ -66,6 +77,8 @@ export function projectRedactedRunEvidence(input: unknown) {
       return parsed.success ? [parsed.data] : [];
     })
   );
+  const verifiedCommunityIdentity =
+    run.evidence?.verifiedCommunityIdentity ?? null;
   const partiallyPinned =
     run.connectorId === 'http_waterfall' &&
     Boolean(run.protocolVersion) &&
@@ -85,7 +98,7 @@ export function projectRedactedRunEvidence(input: unknown) {
     errorCode: run.errorCode,
     finishedAt: run.finishedAt?.toISOString() ?? null,
     identity: {
-      artifactSha256: run.artifactSha256,
+      artifactSha256: verifiedCommunityIdentity?.artifactSha256 ?? null,
       manifestSha256: run.manifestSha256,
       pinning: legacyUnpinned
         ? ('legacy_unpinned' as const)
@@ -93,8 +106,10 @@ export function projectRedactedRunEvidence(input: unknown) {
           ? ('partially_pinned' as const)
           : ('pinned' as const),
       protocolVersion: run.protocolVersion,
-      publisherKeyIds: [...run.publisherKeyIds].sort(),
-      registrySha256: run.registrySha256,
+      publisherKeyIds: [
+        ...(verifiedCommunityIdentity?.publisherKeyIds ?? []),
+      ].sort(),
+      registrySha256: verifiedCommunityIdentity?.registrySha256 ?? null,
     },
     limitations: [...limitations].sort(),
     observedAt: run.observedAt?.toISOString() ?? null,

@@ -30,6 +30,7 @@ export interface SandboxRunnerClientConfig {
 
 export interface SandboxConnectorExecution {
   actionId: string;
+  artifactSha256: string;
   connectorId: string;
   connectorVersion: string;
   credential: Readonly<Record<string, ConnectorJsonValue>>;
@@ -39,7 +40,18 @@ export interface SandboxConnectorExecution {
   inputSchema: Readonly<Record<string, unknown>>;
   outputSchema: Readonly<Record<string, unknown>>;
   protocolVersion: SandboxConnectorInvocation['protocolVersion'];
+  publisherKeyIds: readonly string[];
+  registrySha256: string | null;
   runId: string;
+}
+
+export interface VerifiedSandboxConnectorExecution {
+  output: ConnectorJsonValue;
+  verifiedIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }>;
 }
 
 export function sandboxEffectBudget(_execution: SandboxConnectorExecution) {
@@ -53,7 +65,7 @@ export async function executeSandboxConnector(
     egressFetch?: typeof globalThis.fetch;
     runnerFetch?: typeof globalThis.fetch;
   } = {}
-): Promise<ConnectorJsonValue> {
+): Promise<VerifiedSandboxConnectorExecution> {
   if (execution.hostPolicy.kind !== 'fixed') {
     throw new ConnectorError(
       'policy',
@@ -96,6 +108,9 @@ export async function executeSandboxConnector(
           connectorVersion: execution.connectorVersion,
           continuation,
           credential: execution.credential,
+          expectedArtifactSha256: execution.artifactSha256,
+          expectedPublisherKeyIds: [...execution.publisherKeyIds].sort(),
+          expectedRegistrySha256: execution.registrySha256,
           input: execution.input,
           protocolVersion: execution.protocolVersion,
           runId: execution.runId,
@@ -123,7 +138,14 @@ export async function executeSandboxConnector(
           false
         );
       }
-      return result.step.output;
+      return {
+        output: result.step.output,
+        verifiedIdentity: {
+          artifactSha256: execution.artifactSha256,
+          publisherKeyIds: [...execution.publisherKeyIds].sort(),
+          registrySha256: execution.registrySha256,
+        },
+      };
     }
     if (result.step.kind === 'failure') {
       throw communityConnectorFailure(result.step.code, result.step.retryable);
