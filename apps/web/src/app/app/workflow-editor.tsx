@@ -31,8 +31,10 @@ import {
   decorateWorkflowCanvas,
   workflowCanvasToDraft,
   workflowDraftToCanvas,
+  updateWorkflowSampleSelection,
   workflowGraphIdentity,
   workflowRunToCanvasOverlay,
+  workflowSampleSelectionIdentity,
   workflowSimulationToCanvasOverlay,
   type WorkflowCanvasEdge,
   type WorkflowCanvasNode,
@@ -123,6 +125,7 @@ export function WorkflowEditor({
   const [simulation, setSimulation] = useState<{
     graphKey: string;
     overlay: ReturnType<typeof workflowSimulationToCanvasOverlay>;
+    sampleKey: string;
   }>();
   const [message, setMessage] = useState<{
     kind: 'error' | 'success';
@@ -170,13 +173,18 @@ export function WorkflowEditor({
       workflowVersion,
     ]
   );
-  const activeSimulationOverlay =
-    simulation && simulation.graphKey === draftIdentity
-      ? simulation.overlay
-      : undefined;
   const activeSamples =
     loadedSamples && loadedSamples.graphIdentity === draftIdentity
       ? loadedSamples
+      : undefined;
+  const activeSampleKey = activeSamples
+    ? workflowSampleSelectionIdentity(activeSamples)
+    : undefined;
+  const activeSimulationOverlay =
+    simulation &&
+    simulation.graphKey === draftIdentity &&
+    simulation.sampleKey === activeSampleKey
+      ? simulation.overlay
       : undefined;
   const decorated = useMemo(
     () =>
@@ -320,7 +328,10 @@ export function WorkflowEditor({
       }
       setLoadedSamples({
         graphIdentity: draftIdentity,
-        selectedRows,
+        selectedRows: updateWorkflowSampleSelection(new Set(), {
+          kind: 'select_all',
+          rowKeys: [...selectedRows],
+        }),
         triggers: loaded,
       });
       setSimulation(undefined);
@@ -333,13 +344,21 @@ export function WorkflowEditor({
 
   function toggleSampleRow(triggerId: string, rowId: string) {
     const key = sampleRowKey(triggerId, rowId);
-    setLoadedSamples((current) => {
-      if (!current || current.graphIdentity !== draftIdentity) return current;
-      const selectedRows = new Set(current.selectedRows);
-      if (selectedRows.has(key)) selectedRows.delete(key);
-      else if (selectedRows.size < 20) selectedRows.add(key);
-      return { ...current, selectedRows };
-    });
+    setLoadedSamples((current) =>
+      !current || current.graphIdentity !== draftIdentity
+        ? current
+        : {
+            ...current,
+            selectedRows: updateWorkflowSampleSelection(current.selectedRows, {
+              kind: 'toggle',
+              rowKey: key,
+            }),
+          }
+    );
+    setSimulation(undefined);
+    setMessage((current) =>
+      current?.kind === 'success' ? undefined : current
+    );
   }
 
   function simulate() {
@@ -376,6 +395,7 @@ export function WorkflowEditor({
       setSimulation({
         graphKey: workflowGraphIdentity(draft),
         overlay: workflowSimulationToCanvasOverlay(simulation, workspaceId),
+        sampleKey: workflowSampleSelectionIdentity(activeSamples),
       });
       setMessage({ kind: 'success', text: 'Local simulation complete.' });
     } catch (cause) {

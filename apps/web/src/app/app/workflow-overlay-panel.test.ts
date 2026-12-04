@@ -35,4 +35,31 @@ describe('workflow overlay accessibility', () => {
     expect(html).toContain('Open row 1');
     expect(html).toContain(rowHref.replaceAll('&', '&amp;'));
   });
+
+  it('renders pending durable routes with explicit status and reason text', () => {
+    const html = renderToStaticMarkup(
+      createElement(WorkflowOverlayPanel, {
+        data: {
+          accessibleDescription: 'Rows rows branch to Qualified?.',
+          branchLabel: 'Rows',
+          branchTone: 'neutral',
+          diagnostics: [],
+          overlay: {
+            active: false,
+            attempt: 0,
+            reason: 'pending',
+            rowCount: 0,
+            rowLinks: [],
+            status: 'pending',
+          },
+        },
+      })
+    );
+
+    expect(html).toContain('data-status="pending"');
+    expect(html).toContain('pending · 0 rows · attempt 0');
+    expect(html).toContain(
+      'This route is pending while the source step is not terminal.'
+    );
+  });
 });

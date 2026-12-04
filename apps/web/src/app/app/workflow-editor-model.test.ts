@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canConnectWorkflowNodes,
   decorateWorkflowCanvas,
+  updateWorkflowSampleSelection,
   workflowCanvasToDraft,
   workflowDraftToCanvas,
   workflowGraphIdentity,
@@ -9,7 +10,9 @@ import {
   workflowRowHref,
   workflowRunAccessibleLabel,
   workflowRunToCanvasOverlay,
+  workflowSampleSelectionIdentity,
   workflowSimulationToCanvasOverlay,
+  type WorkflowSampleSelection,
 } from './workflow-editor-model';
 
 const triggerId = '00000000-0000-4000-8000-000000000001';
@@ -18,6 +21,45 @@ const destinationId = '00000000-0000-4000-8000-000000000003';
 const rejectedDestinationId = '00000000-0000-4000-8000-000000000004';
 const tableId = '00000000-0000-4000-8000-000000000011';
 const rowId = '00000000-0000-4000-8000-000000000021';
+
+const durableBinding = {
+  graphDigest: 'same',
+  workflowId: 'workflow-1',
+  workflowVersion: 1,
+};
+
+function durableRun(sourceStatus: string) {
+  return {
+    errorCode: null,
+    errorMessage: null,
+    graphDigest: 'same',
+    id: 'run-1',
+    status: sourceStatus,
+    steps: [
+      {
+        attempt: sourceStatus === 'running' ? 1 : 0,
+        destinationRowCount: null,
+        errorCode: null,
+        errorMessage: null,
+        kind: 'logic.filter',
+        outputSummary: [
+          {
+            gridContext: null,
+            handle: 'matched',
+            rowCount: 0,
+            sampleRows: [],
+            truncated: false,
+          },
+        ],
+        status: sourceStatus,
+        stepId: filterId,
+      },
+    ],
+    workflowId: 'workflow-1',
+    workflowVersion: 1,
+    workspaceId: 'workspace-1',
+  };
+}
 
 function draft() {
   return {
@@ -231,6 +273,68 @@ describe('workflow editor model', () => {
     });
   });
 
+  it('invalidates simulation identity for every selection and provenance change', () => {
+    const trigger = {
+      provenance: {
+        graphIdentity: 'graph-1',
+        searchQuery: null as string | null,
+        tableId,
+        triggerNodeId: triggerId,
+        viewId: null as string | null,
+      },
+      rows: [{ id: 'row-1' }, { id: 'row-2' }],
+    };
+    const identity = (
+      selectedRows: ReadonlySet<string>,
+      current: WorkflowSampleSelection['triggers'][string] = trigger
+    ) =>
+      workflowSampleSelectionIdentity({
+        selectedRows,
+        triggers: { [triggerId]: current },
+      });
+
+    const oneSelected = new Set(['row-1']);
+    const bothSelected = new Set(['row-1', 'row-2']);
+    expect(
+      identity(
+        updateWorkflowSampleSelection(oneSelected, {
+          kind: 'add',
+          rowKey: 'row-2',
+        })
+      )
+    ).not.toBe(identity(oneSelected));
+    expect(
+      identity(
+        updateWorkflowSampleSelection(bothSelected, {
+          kind: 'remove',
+          rowKey: 'row-2',
+        })
+      )
+    ).not.toBe(identity(bothSelected));
+    expect(
+      identity(
+        updateWorkflowSampleSelection(oneSelected, {
+          kind: 'toggle',
+          rowKey: 'row-1',
+        })
+      )
+    ).not.toBe(identity(oneSelected));
+    expect(
+      identity(
+        updateWorkflowSampleSelection(oneSelected, {
+          kind: 'select_all',
+          rowKeys: ['row-1', 'row-2'],
+        })
+      )
+    ).not.toBe(identity(oneSelected));
+    expect(
+      identity(oneSelected, {
+        ...trigger,
+        provenance: { ...trigger.provenance, searchQuery: 'new search' },
+      })
+    ).not.toBe(identity(oneSelected));
+  });
+
   it('does not decorate a run from another graph digest', () => {
     expect(
       workflowRunToCanvasOverlay(
@@ -255,85 +359,47 @@ describe('workflow editor model', () => {
     ).toEqual({ kind: 'mismatch' });
   });
 
-  it('shows durable zero-row routes as inactive or skipped', () => {
-    const canvas = workflowDraftToCanvas(draft());
-    const baseRun = {
-      errorCode: null,
-      errorMessage: null,
-      graphDigest: 'same',
-      id: 'run-1',
-      status: 'succeeded',
-      workflowId: 'workflow-1',
-      workflowVersion: 1,
-      workspaceId: 'workspace-1',
-    };
-    const binding = {
-      graphDigest: 'same',
-      workflowId: 'workflow-1',
-      workflowVersion: 1,
-    };
-    const inactive = workflowRunToCanvasOverlay(
-      canvas,
-      {
-        ...baseRun,
-        steps: [
-          {
-            attempt: 1,
-            destinationRowCount: null,
-            errorCode: null,
-            errorMessage: null,
-            kind: 'logic.filter',
-            outputSummary: [
-              {
-                gridContext: null,
-                handle: 'matched',
-                rowCount: 0,
-                sampleRows: [],
-                truncated: false,
-              },
-            ],
-            status: 'succeeded',
-            stepId: filterId,
-          },
-        ],
-      },
-      binding
-    );
-    expect(inactive.kind).toBe('overlay');
-    if (inactive.kind !== 'overlay') throw new Error('Expected an overlay.');
-    expect(
-      inactive.routes['00000000-0000-4000-8000-000000000102']
-    ).toMatchObject({ active: false, reason: 'no_match', status: 'inactive' });
+  it.each(['blocked', 'ready', 'running'])(
+    'shows a zero-row route from a %s source step as pending',
+    (sourceStatus) => {
+      const canvas = workflowDraftToCanvas(draft());
+      const adapted = workflowRunToCanvasOverlay(
+        canvas,
+        durableRun(sourceStatus),
+        durableBinding
+      );
+      expect(adapted.kind).toBe('overlay');
+      if (adapted.kind !== 'overlay') throw new Error('Expected an overlay.');
+      expect(
+        adapted.routes['00000000-0000-4000-8000-000000000102']
+      ).toMatchObject({ active: false, reason: 'pending', status: 'pending' });
+      expect(
+        decorateWorkflowCanvas(canvas, [], adapted).edges[1]?.ariaLabel
+      ).toContain(
+        'pending. This route is pending while the source step is not terminal.'
+      );
+    }
+  );
 
-    const skipped = workflowRunToCanvasOverlay(
-      canvas,
-      {
-        ...baseRun,
-        steps: [
-          {
-            attempt: 0,
-            destinationRowCount: null,
-            errorCode: null,
-            errorMessage: null,
-            kind: 'logic.filter',
-            outputSummary: [],
-            status: 'skipped',
-            stepId: filterId,
-          },
-        ],
-      },
-      binding
-    );
-    expect(skipped.kind).toBe('overlay');
-    if (skipped.kind !== 'overlay') throw new Error('Expected an overlay.');
-    expect(
-      skipped.routes['00000000-0000-4000-8000-000000000102']
-    ).toMatchObject({
-      active: false,
-      reason: 'upstream_inactive',
-      status: 'skipped',
-    });
-  });
+  it.each([
+    ['succeeded', 'no_match', 'inactive'],
+    ['skipped', 'upstream_inactive', 'skipped'],
+    ['cancelled', 'upstream_inactive', 'skipped'],
+  ])(
+    'reserves inactive and skipped for terminal source state %s',
+    (sourceStatus, reason, status) => {
+      const adapted = workflowRunToCanvasOverlay(
+        workflowDraftToCanvas(draft()),
+        durableRun(sourceStatus),
+        durableBinding
+      );
+      expect(adapted.kind).toBe('overlay');
+      if (adapted.kind !== 'overlay') throw new Error('Expected an overlay.');
+      expect(
+        adapted.routes['00000000-0000-4000-8000-000000000102']
+      ).toMatchObject({ active: false, reason, status });
+    }
+  );
 
   it('does not decorate the same graph from another workflow or version', () => {
     const run = {

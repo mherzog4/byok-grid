@@ -70,6 +70,7 @@ export function WorkflowOverlayPanel({
     'div',
     {
       className: 'workflow-edge-label nodrag nopan',
+      'data-status': data.overlay?.status,
       'data-tone': data.branchTone,
       style,
     },

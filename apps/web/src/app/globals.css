@@ -2608,6 +2608,14 @@ input:focus {
   color: #8bbaff;
 }
 
+.workflow-edge-label[data-status='pending'] {
+  border-color: #f1bd5c;
+}
+
+.workflow-edge-label[data-status='pending'] .workflow-edge-overlay {
+  color: #f1bd5c;
+}
+
 .workflow-edge-overlay,
 .workflow-edge-row-links {
   color: var(--muted);

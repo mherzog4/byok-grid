@@ -37,6 +37,28 @@ export interface WorkflowGridContext {
   viewId: string | null;
 }
 
+export interface WorkflowSampleSelection {
+  selectedRows: ReadonlySet<string>;
+  triggers: Readonly<
+    Record<
+      string,
+      {
+        provenance: WorkflowGridContext & { graphIdentity: string };
+        rows: readonly { id: string }[];
+      }
+    >
+  >;
+}
+
+export type WorkflowSampleSelectionChange =
+  | { kind: 'add'; rowKey: string }
+  | { kind: 'remove'; rowKey: string }
+  | { kind: 'select_all'; rowKeys: readonly string[] }
+  | { kind: 'toggle'; rowKey: string };
+
+export type WorkflowCanvasRouteReason =
+  WorkflowSimulationRouteReason | 'pending';
+
 /** Transient status shown on a workflow node. */
 export interface WorkflowCanvasStepOverlay {
   attempt: number;
@@ -50,7 +72,7 @@ export interface WorkflowCanvasStepOverlay {
 export interface WorkflowCanvasRouteOverlay extends WorkflowCanvasStepOverlay {
   active: boolean;
   completeRowsLink?: WorkflowCanvasRowLink;
-  reason: WorkflowSimulationRouteReason;
+  reason: WorkflowCanvasRouteReason;
   rowLinks: readonly WorkflowCanvasRowLink[];
 }
 
@@ -511,6 +533,32 @@ export function workflowRunAccessibleLabel(run: {
   return `Show run v${run.workflowVersion}, ${run.status}, ${new Date(run.createdAt).toISOString()}, ${run.id.slice(0, 8)} on canvas`;
 }
 
+export function updateWorkflowSampleSelection(
+  current: ReadonlySet<string>,
+  change: WorkflowSampleSelectionChange
+): ReadonlySet<string> {
+  if (change.kind === 'select_all') return new Set(change.rowKeys.slice(0, 20));
+  const selectedRows = new Set(current);
+  if (change.kind === 'remove') selectedRows.delete(change.rowKey);
+  else if (change.kind === 'toggle' && selectedRows.has(change.rowKey)) {
+    selectedRows.delete(change.rowKey);
+  } else if (selectedRows.size < 20) {
+    selectedRows.add(change.rowKey);
+  }
+  return selectedRows;
+}
+
+export function workflowSampleSelectionIdentity(
+  selection: WorkflowSampleSelection
+): string {
+  return JSON.stringify({
+    selectedRows: [...selection.selectedRows].sort(),
+    triggers: Object.entries(selection.triggers)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([triggerId, trigger]) => [triggerId, trigger.provenance]),
+  });
+}
+
 function workflowGridQuery(
   workspaceId: string,
   context: Pick<WorkflowGridContext, 'searchQuery' | 'tableId' | 'viewId'>
@@ -536,27 +584,39 @@ function workflowSimulationRouteStatus(
 function durableRouteReason(
   sourceStatus: string | undefined,
   rowCount: number
-): WorkflowSimulationRouteReason {
+): WorkflowCanvasRouteReason {
   if (rowCount > 0) return 'selected';
   if (sourceStatus === 'succeeded') return 'no_match';
+  if (
+    sourceStatus === undefined ||
+    sourceStatus === 'blocked' ||
+    sourceStatus === 'ready' ||
+    sourceStatus === 'running'
+  ) {
+    return 'pending';
+  }
   return 'upstream_inactive';
 }
 
 function durableRouteStatus(
-  reason: WorkflowSimulationRouteReason,
+  reason: WorkflowCanvasRouteReason,
   sourceStatus: string | undefined
 ): string {
   if (reason === 'selected') return sourceStatus ?? 'blocked';
   if (reason === 'no_match') return 'inactive';
+  if (reason === 'pending') return 'pending';
   return sourceStatus === 'failed' ? 'failed' : 'skipped';
 }
 
 /** Explains one workflow route result without relying on color. */
 export function workflowRouteReasonText(
-  reason: WorkflowSimulationRouteReason
+  reason: WorkflowCanvasRouteReason
 ): string {
   if (reason === 'selected') return 'Selected rows used this route.';
   if (reason === 'no_match') return 'No rows matched this route.';
+  if (reason === 'pending') {
+    return 'This route is pending while the source step is not terminal.';
+  }
   if (reason === 'upstream_inactive') return 'The upstream route was inactive.';
   return 'Synthetic output is required before this route can be determined.';
 }

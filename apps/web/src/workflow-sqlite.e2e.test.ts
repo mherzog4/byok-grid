@@ -495,17 +495,43 @@ describe.skipIf(!runE2e || !databaseUrl)(
       }
     }
 
+    async function findRunInHistory(
+      runCollectionUrl: string,
+      runId: string
+    ): Promise<
+      | {
+          id: string;
+          status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+          steps: Array<{ status: string }>;
+        }
+      | undefined
+    > {
+      let cursor: string | null = null;
+      do {
+        const url = new URL(runCollectionUrl);
+        url.searchParams.set('limit', '100');
+        if (cursor) url.searchParams.set('cursor', cursor);
+        const response = await fetch(url);
+        expect(response.status).toBe(200);
+        const page = (await response.json()) as {
+          nextCursor: string | null;
+          runs: Array<{
+            id: string;
+            status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+            steps: Array<{ status: string }>;
+          }>;
+        };
+        const run = page.runs.find((candidate) => candidate.id === runId);
+        if (run) return run;
+        cursor = page.nextCursor;
+      } while (cursor);
+      return undefined;
+    }
+
     async function waitForRunningStep(runCollectionUrl: string, runId: string) {
       const deadline = Date.now() + 20_000;
       while (Date.now() < deadline) {
-        const response = await fetch(runCollectionUrl);
-        expect(response.status).toBe(200);
-        const runs = (await response.json()) as Array<{
-          id: string;
-          status: string;
-          steps: Array<{ status: string }>;
-        }>;
-        const run = runs.find((candidate) => candidate.id === runId);
+        const run = await findRunInHistory(runCollectionUrl, runId);
         if (run?.steps.some((step) => step.status === 'running')) return;
         if (
           run?.status === 'succeeded' ||
@@ -526,14 +552,7 @@ describe.skipIf(!runE2e || !databaseUrl)(
     async function waitForTerminalRun(runCollectionUrl: string, runId: string) {
       const deadline = Date.now() + (drainDrillRows === null ? 20_000 : 90_000);
       while (Date.now() < deadline) {
-        const response = await fetch(runCollectionUrl);
-        expect(response.status).toBe(200);
-        const runs = (await response.json()) as Array<{
-          id: string;
-          status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
-          steps: Array<{ status: string }>;
-        }>;
-        const run = runs.find((candidate) => candidate.id === runId);
+        const run = await findRunInHistory(runCollectionUrl, runId);
         if (run?.status === 'succeeded') return run;
         if (run?.status === 'failed' || run?.status === 'cancelled') {
           throw new Error(`Workflow run ${runId} ended as ${run.status}.`);
