@@ -43,6 +43,7 @@ export async function POST(request: Request, context: RouteContext) {
     return Response.json(
       await createSqliteHttpEnrichmentColumn(sqliteDb, {
         ...parsed.data,
+        connectorVersion: manifest.version,
         manifestSha256: projectConnectorCapability(manifest).manifestSha256,
         tableId,
         userId: user.id,

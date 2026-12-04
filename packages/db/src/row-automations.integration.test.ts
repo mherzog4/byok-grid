@@ -63,6 +63,7 @@ describe.skipIf(!testDatabaseUrl)('dependency-driven row automation', () => {
         );
       await createHttpEnrichmentColumn(db, {
         baseUrl: 'https://api.example.test/manual-company',
+        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: company!.id,
         name: 'Manual firmographics',
@@ -139,6 +140,7 @@ describe.skipIf(!testDatabaseUrl)('dependency-driven row automation', () => {
       });
       const automaticColumn = await createHttpEnrichmentColumn(db, {
         baseUrl: 'https://api.example.test/company',
+        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: company!.id,
         name: 'Automatic firmographics',
@@ -362,6 +364,7 @@ describe.skipIf(!testDatabaseUrl)('dependency-driven row automation', () => {
       for (const suffix of ['B', 'C']) {
         await createHttpEnrichmentColumn(db, {
           baseUrl: `https://api.example.test/company-${suffix.toLowerCase()}`,
+          connectorVersion: '1.1.0',
           credentialId: null,
           inputColumnId: company!.id,
           name: `Automatic firmographics ${suffix}`,

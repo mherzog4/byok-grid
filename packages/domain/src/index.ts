@@ -151,6 +151,7 @@ export const httpEnrichmentColumnConfigurationSchema = z.object({
   actionId: z.literal('request'),
   baseUrl: z.url(),
   connectorId: z.literal('http'),
+  connectorVersion: connectorVersionSchema.default('1.0.0'),
   credentialId: entityIdSchema.nullable(),
   inputColumnId: entityIdSchema,
   manifestSha256: z

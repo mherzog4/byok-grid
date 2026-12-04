@@ -222,6 +222,7 @@ export async function createSqliteHttpEnrichmentColumn(
   db: SqliteDatabase,
   input: EnrichmentScope & {
     baseUrl: string;
+    connectorVersion: string;
     credentialId: string | null;
     inputColumnId: string;
     manifestSha256?: string | null;
@@ -234,6 +235,7 @@ export async function createSqliteHttpEnrichmentColumn(
     actionId: 'request',
     baseUrl: input.baseUrl,
     connectorId: 'http',
+    connectorVersion: input.connectorVersion,
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
     manifestSha256: input.manifestSha256,
@@ -997,6 +999,7 @@ async function queueSqliteHttpRun(
     protocolVersion: configuration.protocolVersion,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
+    connectorVersion: configuration.connectorVersion,
     credentialId: configuration.credentialId,
     id: input.runId,
     input: requestInput,

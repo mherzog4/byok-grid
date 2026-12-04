@@ -322,6 +322,7 @@ export async function createHttpEnrichmentColumn(
   db: Database,
   input: EnrichmentScope & {
     baseUrl: string;
+    connectorVersion: string;
     credentialId: string | null;
     inputColumnId: string;
     manifestSha256?: string | null;
@@ -334,6 +335,7 @@ export async function createHttpEnrichmentColumn(
     actionId: 'request',
     baseUrl: input.baseUrl,
     connectorId: 'http',
+    connectorVersion: input.connectorVersion,
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
     manifestSha256: input.manifestSha256,
@@ -635,6 +637,7 @@ async function queueEnrichmentCellRunForConfiguration(
     protocolVersion: configuration.data.protocolVersion,
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
+    connectorVersion: configuration.data.connectorVersion,
     credentialId: configuration.data.credentialId,
     id: runId,
     input: requestInput,

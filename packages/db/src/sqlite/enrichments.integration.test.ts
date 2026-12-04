@@ -254,6 +254,7 @@ describe('SQLite connector enrichment ledger', () => {
 
     const http = await createSqliteHttpEnrichmentColumn(handle.db, {
       baseUrl: 'https://api.example.test/company',
+      connectorVersion: '1.1.0',
       credentialId: null,
       inputColumnId: table.firstColumn.id,
       name: 'HTTP company',
@@ -306,6 +307,7 @@ describe('SQLite connector enrichment ledger', () => {
       actionId: 'request',
       allowedHosts: ['api.example.test'],
       connectorId: 'http',
+      connectorVersion: '1.1.0',
       credentialId: null,
       input: {
         method: 'GET',
@@ -340,6 +342,7 @@ describe('SQLite connector enrichment ledger', () => {
     await expect(
       createSqliteHttpEnrichmentColumn(handle.db, {
         baseUrl: 'http://unsafe.example.test',
+        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: table.firstColumn.id,
         name: 'Unsafe',

@@ -91,6 +91,7 @@ beforeAll(async () => {
   bulkColumnId = (
     await createSqliteHttpEnrichmentColumn(handle.db, {
       baseUrl: 'https://api.example.test/company',
+      connectorVersion: '1.1.0',
       credentialId: null,
       inputColumnId: company!.id,
       name: 'Benchmark firmographics',

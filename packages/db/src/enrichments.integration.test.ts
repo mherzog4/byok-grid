@@ -74,6 +74,7 @@ describe.skipIf(!testDatabaseUrl)('enrichment queue', () => {
 
       const enrichmentColumn = await createHttpEnrichmentColumn(db, {
         baseUrl: 'https://api.example.test/company',
+        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: domainColumn!.id,
         name: 'Firmographics',
@@ -107,6 +108,7 @@ describe.skipIf(!testDatabaseUrl)('enrichment queue', () => {
         actionId: 'request',
         allowedHosts: ['api.example.test'],
         connectorId: 'http',
+        connectorVersion: '1.1.0',
         credentialId: null,
         status: 'queued',
       });
