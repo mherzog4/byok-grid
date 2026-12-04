@@ -1,5 +1,6 @@
 import generatedCatalog from '../catalog/built-in-capabilities.json';
 import { describe, expect, it } from 'vitest';
+import { builtInHttpConnectorIdentity } from './catalog';
 import {
   builtInConnectorCapabilities,
   builtInConnectorManifests,
@@ -30,6 +31,16 @@ describe('built-in connector registry', () => {
 
   it('publishes a deterministic capability catalog with canonical manifest hashes', () => {
     expect(builtInConnectorCapabilities).toEqual(generatedCatalog);
+    const http = builtInConnectorCapabilities.find(({ id }) => id === 'http');
+    expect(builtInHttpConnectorIdentity).toEqual({
+      connectorId: http?.id,
+      connectorVersion: http?.version,
+      manifestSha256: http?.manifestSha256,
+      protocolVersion: http?.protocolVersion,
+    });
+    expect(builtInHttpConnectorIdentity.manifestSha256).toMatch(
+      /^[0-9a-f]{64}$/
+    );
     expect(
       builtInConnectorCapabilities.map(({ id, manifestSha256 }) => ({
         id,

@@ -1,3 +1,4 @@
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import {
   connectorActionColumnConfigurationSchema,
   hasWorkspacePermission,
@@ -222,10 +223,8 @@ export async function createSqliteHttpEnrichmentColumn(
   db: SqliteDatabase,
   input: EnrichmentScope & {
     baseUrl: string;
-    connectorVersion: string;
     credentialId: string | null;
     inputColumnId: string;
-    manifestSha256?: string | null;
     name: string;
     queryParameter: string;
     runMode?: ConnectorRunMode;
@@ -234,12 +233,12 @@ export async function createSqliteHttpEnrichmentColumn(
   const configuration = httpEnrichmentColumnConfigurationSchema.parse({
     actionId: 'request',
     baseUrl: input.baseUrl,
-    connectorId: 'http',
-    connectorVersion: input.connectorVersion,
+    connectorId: builtInHttpConnectorIdentity.connectorId,
+    connectorVersion: builtInHttpConnectorIdentity.connectorVersion,
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
-    manifestSha256: input.manifestSha256,
-    protocolVersion: '1.2',
+    manifestSha256: builtInHttpConnectorIdentity.manifestSha256,
+    protocolVersion: builtInHttpConnectorIdentity.protocolVersion,
     queryParameter: input.queryParameter,
     runMode: input.runMode,
   });

@@ -1,3 +1,4 @@
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import { and, eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from './client';
@@ -22,7 +23,7 @@ import {
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!testDatabaseUrl)('enrichment queue', () => {
-  it('freezes row input and creates a durable outbox event atomically', async () => {
+  it('freezes authoritative HTTP identity and row input atomically', async () => {
     const { client, db } = createDatabase(testDatabaseUrl!);
     const userIds: string[] = [];
     const workspaceIds: string[] = [];
@@ -72,9 +73,14 @@ describe.skipIf(!testDatabaseUrl)('enrichment queue', () => {
         workspaceId: workspace.id,
       });
 
+      const attemptedIdentityOverride = {
+        connectorVersion: '0.0.0',
+        manifestSha256: null,
+        protocolVersion: '1.0',
+      } as const;
       const enrichmentColumn = await createHttpEnrichmentColumn(db, {
+        ...attemptedIdentityOverride,
         baseUrl: 'https://api.example.test/company',
-        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: domainColumn!.id,
         name: 'Firmographics',
@@ -107,11 +113,11 @@ describe.skipIf(!testDatabaseUrl)('enrichment queue', () => {
       expect(run).toMatchObject({
         actionId: 'request',
         allowedHosts: ['api.example.test'],
-        connectorId: 'http',
-        connectorVersion: '1.1.0',
+        ...builtInHttpConnectorIdentity,
         credentialId: null,
         status: 'queued',
       });
+      expect(run?.manifestSha256).not.toBeNull();
       expect(run!.input).toEqual({
         method: 'GET',
         url: 'https://api.example.test/company?domain=acme.example',

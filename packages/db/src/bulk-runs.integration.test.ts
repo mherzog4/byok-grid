@@ -373,7 +373,6 @@ describe.skipIf(!testDatabaseUrl)('durable bulk enrichment runs', () => {
 
       const enrichmentColumn = await createHttpEnrichmentColumn(db, {
         baseUrl: 'https://api.example.test/company',
-        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: domain.id,
         name: 'View firmographics',

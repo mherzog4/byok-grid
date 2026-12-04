@@ -1,3 +1,4 @@
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import { parseMasterKey } from '@byok-grid/security';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -229,7 +230,7 @@ describe('SQLite connector enrichment ledger', () => {
     ).rejects.toBeInstanceOf(SqliteConnectorRevokedError);
   });
 
-  it('freezes guarded HTTP and ordered waterfall plans without secrets', async () => {
+  it('freezes authoritative HTTP identity and guarded plans without secrets', async () => {
     const table = await createSqliteWorkspaceTable(handle.db, {
       firstColumnName: 'Domain',
       firstColumnValueType: 'text',
@@ -252,9 +253,14 @@ describe('SQLite connector enrichment ledger', () => {
       workspaceId,
     });
 
+    const attemptedIdentityOverride = {
+      connectorVersion: '0.0.0',
+      manifestSha256: null,
+      protocolVersion: '1.0',
+    } as const;
     const http = await createSqliteHttpEnrichmentColumn(handle.db, {
+      ...attemptedIdentityOverride,
       baseUrl: 'https://api.example.test/company',
-      connectorVersion: '1.1.0',
       credentialId: null,
       inputColumnId: table.firstColumn.id,
       name: 'HTTP company',
@@ -303,17 +309,18 @@ describe('SQLite connector enrichment ledger', () => {
     });
 
     const storedRuns = await handle.db.select().from(cellRuns);
-    expect(storedRuns.find((run) => run.id === httpRun.runId)).toMatchObject({
+    const storedHttpRun = storedRuns.find((run) => run.id === httpRun.runId);
+    expect(storedHttpRun).toMatchObject({
       actionId: 'request',
       allowedHosts: ['api.example.test'],
-      connectorId: 'http',
-      connectorVersion: '1.1.0',
+      ...builtInHttpConnectorIdentity,
       credentialId: null,
       input: {
         method: 'GET',
         url: 'https://api.example.test/company?domain=acme.example',
       },
     });
+    expect(storedHttpRun?.manifestSha256).not.toBeNull();
     expect(
       storedRuns.find((run) => run.id === waterfallRun.runId)
     ).toMatchObject({
@@ -342,7 +349,6 @@ describe('SQLite connector enrichment ledger', () => {
     await expect(
       createSqliteHttpEnrichmentColumn(handle.db, {
         baseUrl: 'http://unsafe.example.test',
-        connectorVersion: '1.1.0',
         credentialId: null,
         inputColumnId: table.firstColumn.id,
         name: 'Unsafe',

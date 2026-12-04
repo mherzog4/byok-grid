@@ -1,8 +1,4 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import {
-  getBuiltInConnectorManifest,
-  projectConnectorCapability,
-} from '@byok-grid/connectors';
 import { createSqliteHttpEnrichmentColumn } from '@byok-grid/db';
 import { enrichmentErrorResponse } from '@/lib/enrichment-api';
 import { getApiUser } from '@/lib/grid-api';
@@ -38,13 +34,9 @@ export async function POST(request: Request, context: RouteContext) {
 
   try {
     const { tableId, workspaceId } = await context.params;
-    const manifest = getBuiltInConnectorManifest('http');
-    if (!manifest) throw new Error('The HTTP connector manifest is missing.');
     return Response.json(
       await createSqliteHttpEnrichmentColumn(sqliteDb, {
         ...parsed.data,
-        connectorVersion: manifest.version,
-        manifestSha256: projectConnectorCapability(manifest).manifestSha256,
         tableId,
         userId: user.id,
         workspaceId,

@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts",
     "./http": "./src/http.ts",
     "./hunter": "./src/hunter.ts"
   },

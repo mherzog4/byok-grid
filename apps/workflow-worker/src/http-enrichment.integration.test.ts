@@ -1,7 +1,4 @@
-import {
-  getBuiltInConnectorManifest,
-  projectConnectorCapability,
-} from '@byok-grid/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import {
   createSqliteGridRow,
   createSqliteHttpEnrichmentColumn,
@@ -91,10 +88,8 @@ describe('HTTP enrichment execution identity', () => {
   });
 
   it('queues and executes the current HTTP manifest without an identity mismatch', async () => {
-    const manifest = getBuiltInConnectorManifest('http');
-    if (!manifest) throw new Error('The HTTP connector manifest is missing.');
-    expect(manifest.version).toBe('1.1.0');
-    const manifestSha256 = projectConnectorCapability(manifest).manifestSha256;
+    const { connectorVersion, manifestSha256, protocolVersion } =
+      builtInHttpConnectorIdentity;
     const table = await createSqliteWorkspaceTable(handle.db, {
       firstColumnName: 'Domain',
       firstColumnValueType: 'text',
@@ -118,10 +113,8 @@ describe('HTTP enrichment execution identity', () => {
     });
     const column = await createSqliteHttpEnrichmentColumn(handle.db, {
       baseUrl: 'https://api.example.test/company',
-      connectorVersion: manifest.version,
       credentialId: null,
       inputColumnId: table.firstColumn.id,
-      manifestSha256,
       name: 'Firmographics',
       queryParameter: 'domain',
       tableId: table.id,
@@ -142,8 +135,9 @@ describe('HTTP enrichment execution identity', () => {
       .where(eq(cellRuns.id, queued.runId));
     expect(stored).toMatchObject({
       connectorId: 'http',
-      connectorVersion: '1.1.0',
+      connectorVersion,
       manifestSha256,
+      protocolVersion,
       status: 'queued',
     });
 
@@ -160,8 +154,9 @@ describe('HTTP enrichment execution identity', () => {
       .from(cells)
       .where(eq(cells.id, queued.cellId));
     expect(completedRun).toMatchObject({
-      connectorVersion: '1.1.0',
+      connectorVersion,
       manifestSha256,
+      protocolVersion,
       status: 'succeeded',
     });
     expect(completedCell).toMatchObject({ status: 'succeeded' });
