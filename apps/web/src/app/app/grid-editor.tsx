@@ -22,6 +22,11 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
+type RunHistoryPage = {
+  nextCursor: string | null;
+  runs: RedactedRunEvidence[];
+};
+
 export function GridEditor({
   initial,
   webhookDestinations,
@@ -41,8 +46,9 @@ export function GridEditor({
   const [runningCell, setRunningCell] = useState<string>();
   const [savingCell, setSavingCell] = useState<string>();
   const [historyCell, setHistoryCell] = useState<string>();
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState<string>();
   const [runHistories, setRunHistories] = useState<
-    Record<string, RedactedRunEvidence[]>
+    Record<string, RunHistoryPage>
   >({});
   const activeWebhookDestinations = webhookDestinations.filter(
     (destination) => destination.status === 'active'
@@ -220,17 +226,58 @@ export function GridEditor({
         `${baseUrl}/rows/${rowId}/columns/${columnId}/runs`,
         { cache: 'no-store' }
       );
-      const body = (await response.json()) as {
+      const body = (await response.json()) as Partial<RunHistoryPage> & {
         error?: string;
-        runs?: RedactedRunEvidence[];
       };
-      if (!response.ok || !body.runs) {
+      if (!response.ok || !body.runs || body.nextCursor === undefined) {
         throw new Error(body.error ?? 'Run history could not be loaded.');
       }
-      setRunHistories((current) => ({ ...current, [cellKey]: body.runs! }));
+      const page = { nextCursor: body.nextCursor, runs: body.runs };
+      setRunHistories((current) => ({ ...current, [cellKey]: page }));
     } catch (cause) {
       setHistoryCell(undefined);
       setError(cause instanceof Error ? cause.message : 'The request failed.');
+    }
+  }
+
+  async function loadMoreRunHistory(rowId: string, columnId: string) {
+    const cellKey = `${rowId}:${columnId}`;
+    const history = runHistories[cellKey];
+    if (!history?.nextCursor) return;
+    setLoadingMoreHistory(cellKey);
+    setError(undefined);
+    try {
+      const query = new URLSearchParams({ cursor: history.nextCursor });
+      const response = await fetch(
+        `${baseUrl}/rows/${rowId}/columns/${columnId}/runs?${query}`,
+        { cache: 'no-store' }
+      );
+      const body = (await response.json()) as Partial<RunHistoryPage> & {
+        error?: string;
+      };
+      if (!response.ok || !body.runs || body.nextCursor === undefined) {
+        throw new Error(body.error ?? 'More run history could not be loaded.');
+      }
+      const page = { nextCursor: body.nextCursor, runs: body.runs };
+      setRunHistories((current) => {
+        const currentHistory = current[cellKey];
+        if (!currentHistory) return current;
+        const runIds = new Set(currentHistory.runs.map((run) => run.runId));
+        return {
+          ...current,
+          [cellKey]: {
+            nextCursor: page.nextCursor,
+            runs: [
+              ...currentHistory.runs,
+              ...page.runs.filter((run) => !runIds.has(run.runId)),
+            ],
+          },
+        };
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The request failed.');
+    } finally {
+      setLoadingMoreHistory(undefined);
     }
   }
 
@@ -917,11 +964,15 @@ export function GridEditor({
                               : 'History'}
                           </button>
                           {historyCell === cellKey ? (
-                            <div className="connector-run-history">
-                              {(runHistories[cellKey] ?? []).length === 0 ? (
+                            <div
+                              aria-busy={loadingMoreHistory === cellKey}
+                              className="connector-run-history"
+                            >
+                              {(runHistories[cellKey]?.runs ?? []).length ===
+                              0 ? (
                                 <span>No recorded runs.</span>
                               ) : (
-                                runHistories[cellKey]!.map((run) => (
+                                runHistories[cellKey]?.runs.map((run) => (
                                   <article key={run.runId}>
                                     <strong>{runOutcomeLabel(run)}</strong>
                                     <span>
@@ -942,6 +993,19 @@ export function GridEditor({
                                   </article>
                                 ))
                               )}
+                              {runHistories[cellKey]?.nextCursor ? (
+                                <button
+                                  disabled={loadingMoreHistory === cellKey}
+                                  onClick={() =>
+                                    void loadMoreRunHistory(row.id, column.id)
+                                  }
+                                  type="button"
+                                >
+                                  {loadingMoreHistory === cellKey
+                                    ? 'Loading more…'
+                                    : 'Load more'}
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </div>

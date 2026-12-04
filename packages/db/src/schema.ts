@@ -523,6 +523,31 @@ export const columns = pgTable(
   ]
 );
 
+export const connectorColumnPins = pgTable(
+  'connector_column_pins',
+  {
+    columnId: uuid('column_id')
+      .primaryKey()
+      .references(() => columns.id, { onDelete: 'cascade' }),
+    allowedHosts: text('allowed_hosts')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    manifestSha256: text('manifest_sha256'),
+    protocolVersion: text('protocol_version').notNull(),
+  },
+  (table) => [
+    check(
+      'connector_column_pins_manifest_digest_shape',
+      sql`${table.manifestSha256} is null or ${table.manifestSha256} ~ '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'connector_column_pins_protocol_version',
+      sql`${table.protocolVersion} in ('1.0', '1.1', '1.2')`
+    ),
+  ]
+);
+
 export const savedGridViews = pgTable(
   'saved_grid_views',
   {

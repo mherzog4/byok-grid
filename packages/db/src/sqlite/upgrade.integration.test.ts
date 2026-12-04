@@ -62,7 +62,7 @@ describe('SQLite N-1 upgrade compatibility', () => {
             'connector',
             'json',
             'a',
-            '{}',
+            '{"actionId":"domain_search","artifactSha256":null,"connectorId":"hunter","connectorVersion":"1.0.0","credentialId":null,"inputBindings":{"domain":{"kind":"literal","value":"example.com"}},"kind":"connector_action","outputValueType":"json","protocolVersion":"1.1","publisherKeyIds":[],"registrySha256":null,"runMode":"manual"}',
           ],
           sql: 'insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, ?, ?, ?, ?)',
         },
@@ -105,12 +105,16 @@ describe('SQLite N-1 upgrade compatibility', () => {
     const beforeHeartbeatColumns = await handle.client.execute(
       'pragma table_info(worker_heartbeats)'
     );
+    const beforePins = await handle.client.execute(
+      "select name from sqlite_master where type = 'table' and name = 'connector_column_pins'"
+    );
     expect(beforeUpgrade.rows).toHaveLength(1);
+    expect(beforePins.rows).toHaveLength(0);
     expect(
       beforeHeartbeatColumns.rows.some(
         (column) => column.name === 'registry_sha256'
       )
-    ).toBe(false);
+    ).toBe(true);
 
     await migrateSqliteDatabase(handle.db, currentMigrationsFolder);
     await migrateSqliteDatabase(handle.db, previousMigrationsFolder);
@@ -132,11 +136,18 @@ describe('SQLite N-1 upgrade compatibility', () => {
       args: ['upgrade-run'],
       sql: 'select output, protocol_version, manifest_sha256, result_outcome, evidence, observed_at from cell_runs where id = ?',
     });
+    const migratedColumn = await handle.client.execute({
+      args: ['upgrade-column'],
+      sql: 'select configuration from columns where id = ?',
+    });
+    const pinCount = await handle.client.execute(
+      'select count(*) from connector_column_pins'
+    );
     const integrity = await handle.client.execute('PRAGMA quick_check');
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(11);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(12);
     expect(addedTable.rows).toHaveLength(1);
     expect(
       heartbeatColumns.rows.some((column) => column.name === 'registry_sha256')
@@ -149,6 +160,10 @@ describe('SQLite N-1 upgrade compatibility', () => {
       protocol_version: null,
       result_outcome: null,
     });
+    expect(migratedColumn.rows[0]?.configuration).toContain(
+      '"protocolVersion":"1.1"'
+    );
+    expect(Number(pinCount.rows[0]?.[0])).toBe(0);
     expect(integrity.rows[0]?.[0]).toBe('ok');
     expect(foreignKeys.rows).toHaveLength(0);
   });

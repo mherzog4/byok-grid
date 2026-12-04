@@ -288,6 +288,13 @@
       "when": 1796398298810,
       "tag": "0040_futuristic_titanium_man",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796401208488,
+      "tag": "0041_free_marvel_boy",
+      "breakpoints": true
     }
   ]
 }

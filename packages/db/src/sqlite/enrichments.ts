@@ -31,6 +31,7 @@ import {
   cellRuns,
   cells,
   columnDependencies,
+  connectorColumnPins,
   columns,
   credentials,
   dataTables,
@@ -93,6 +94,24 @@ export async function createSqliteConnectorActionColumn(
     registrySha256: input.registrySha256,
     runMode: input.runMode,
   });
+  const persistedConfiguration = {
+    actionId: configuration.actionId,
+    artifactSha256: configuration.artifactSha256,
+    connectorId: configuration.connectorId,
+    connectorVersion: configuration.connectorVersion,
+    credentialId: configuration.credentialId,
+    inputBindings: configuration.inputBindings,
+    kind: configuration.kind,
+    outputValueType: configuration.outputValueType,
+    // Rollback readers reject protocol 1.2; the pin row carries the actual protocol.
+    protocolVersion:
+      configuration.protocolVersion === '1.2'
+        ? ('1.1' as const)
+        : configuration.protocolVersion,
+    publisherKeyIds: configuration.publisherKeyIds,
+    registrySha256: configuration.registrySha256,
+    runMode: configuration.runMode,
+  };
   const name = input.name.trim();
   if (!name || name.length > 120) {
     throw new SqliteEnrichmentValidationError(
@@ -189,7 +208,7 @@ export async function createSqliteConnectorActionColumn(
     const [created] = await tx
       .insert(columns)
       .values({
-        configuration,
+        configuration: persistedConfiguration,
         kind: 'connector',
         name,
         position,
@@ -205,6 +224,12 @@ export async function createSqliteConnectorActionColumn(
         valueType: columns.valueType,
       });
     if (!created) throw new Error('The connector column could not be created.');
+    await tx.insert(connectorColumnPins).values({
+      allowedHosts: configuration.allowedHosts,
+      columnId: created.id,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+    });
     if (sourceColumnIds.length > 0) {
       await tx.insert(columnDependencies).values(
         sourceColumnIds.map((sourceColumnId) => ({
@@ -831,6 +856,15 @@ async function queueConnectorActionRun(
       'The enrichment column configuration is invalid.'
     );
   }
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+    })
+    .from(connectorColumnPins)
+    .where(eq(connectorColumnPins.columnId, input.columnId))
+    .limit(1);
   await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
     artifactSha256: configuration.data.artifactSha256,
     connectorId: configuration.data.connectorId,
@@ -912,7 +946,7 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.data.actionId,
-    allowedHosts: configuration.data.allowedHosts,
+    allowedHosts: pin ? pin.allowedHosts : configuration.data.allowedHosts,
     artifactSha256: configuration.data.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
@@ -921,8 +955,12 @@ async function queueConnectorActionRun(
     id: input.runId,
     input: actionInput,
     inputFingerprint,
-    manifestSha256: configuration.data.manifestSha256,
-    protocolVersion: configuration.data.protocolVersion,
+    manifestSha256: pin
+      ? pin.manifestSha256
+      : configuration.data.manifestSha256,
+    protocolVersion: pin
+      ? pin.protocolVersion
+      : configuration.data.protocolVersion,
     publisherKeyIds: configuration.data.publisherKeyIds,
     registrySha256: configuration.data.registrySha256,
     workspaceId: input.workspaceId,

@@ -17,6 +17,7 @@ import {
   cellRuns,
   cells,
   columnDependencies,
+  connectorColumnPins,
   columns,
   credentials,
   dataTables,
@@ -78,6 +79,24 @@ export async function createConnectorActionColumn(
     registrySha256: input.registrySha256,
     runMode: input.runMode,
   });
+  const persistedConfiguration = {
+    actionId: configuration.actionId,
+    artifactSha256: configuration.artifactSha256,
+    connectorId: configuration.connectorId,
+    connectorVersion: configuration.connectorVersion,
+    credentialId: configuration.credentialId,
+    inputBindings: configuration.inputBindings,
+    kind: configuration.kind,
+    outputValueType: configuration.outputValueType,
+    // Rollback readers reject protocol 1.2; the pin row carries the actual protocol.
+    protocolVersion:
+      configuration.protocolVersion === '1.2'
+        ? ('1.1' as const)
+        : configuration.protocolVersion,
+    publisherKeyIds: configuration.publisherKeyIds,
+    registrySha256: configuration.registrySha256,
+    runMode: configuration.runMode,
+  };
   const name = input.name.trim();
   if (!name || name.length > 120) {
     throw new EnrichmentValidationError(
@@ -157,7 +176,7 @@ export async function createConnectorActionColumn(
     const [created] = await tx
       .insert(columns)
       .values({
-        configuration,
+        configuration: persistedConfiguration,
         kind: 'connector',
         name,
         position: `z-${Date.now()}-${crypto.randomUUID()}`,
@@ -175,6 +194,12 @@ export async function createConnectorActionColumn(
     if (!created) {
       throw new Error('The connector column could not be created.');
     }
+    await tx.insert(connectorColumnPins).values({
+      allowedHosts: configuration.allowedHosts,
+      columnId: created.id,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+    });
 
     if (sourceColumnIds.length > 0) {
       await tx.insert(columnDependencies).values(
@@ -664,6 +689,15 @@ async function queueConnectorActionRun(
     typeof connectorActionColumnConfigurationSchema.parse
   >
 ): Promise<{ cellId: string; runId: string; status: 'queued' }> {
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+    })
+    .from(connectorColumnPins)
+    .where(eq(connectorColumnPins.columnId, input.columnId))
+    .limit(1);
   await requireConnectorExecutionAllowed(tx, input.workspaceId, {
     artifactSha256: configuration.artifactSha256,
     connectorId: configuration.connectorId,
@@ -749,7 +783,7 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
-    allowedHosts: configuration.allowedHosts,
+    allowedHosts: pin ? pin.allowedHosts : configuration.allowedHosts,
     artifactSha256: configuration.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
@@ -758,8 +792,8 @@ async function queueConnectorActionRun(
     id: runId,
     input: actionInput,
     inputFingerprint,
-    manifestSha256: configuration.manifestSha256,
-    protocolVersion: configuration.protocolVersion,
+    manifestSha256: pin ? pin.manifestSha256 : configuration.manifestSha256,
+    protocolVersion: pin ? pin.protocolVersion : configuration.protocolVersion,
     publisherKeyIds: configuration.publisherKeyIds,
     registrySha256: configuration.registrySha256,
     workspaceId: input.workspaceId,

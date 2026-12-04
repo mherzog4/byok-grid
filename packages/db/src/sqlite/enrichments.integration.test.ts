@@ -1,11 +1,19 @@
 import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+import {
+  connectorActionInputBindingSchema,
+  connectorIdentifierSchema,
+  connectorRunModeSchema,
+  connectorVersionSchema,
+  entityIdSchema,
+} from '@byok-grid/domain';
 import { parseMasterKey } from '@byok-grid/security';
 import { eq } from 'drizzle-orm';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
 import { createSqliteEncryptedCredential } from './credentials';
 import {
@@ -25,11 +33,81 @@ import {
 import { createSqliteGridRow, writeSqliteGridCell } from './grid';
 import { migrateSqliteDatabase } from './migrate';
 import { listSqliteCellRunHistory } from './run-evidence';
-import { cellRuns, cells, outboxEvents, rows } from './schema';
+import {
+  cellRuns,
+  cells,
+  columns,
+  connectorColumnPins,
+  outboxEvents,
+  rows,
+} from './schema';
 import { createSqliteWorkspaceTable } from './tables';
 
 const userId = '00000000-0000-4000-8000-000000000501';
 const workspaceId = '00000000-0000-4000-8000-000000000502';
+
+const previousConnectorActionColumnConfigurationSchema = z
+  .strictObject({
+    actionId: connectorIdentifierSchema,
+    artifactSha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable()
+      .default(null),
+    connectorId: connectorIdentifierSchema,
+    connectorVersion: connectorVersionSchema.default('1.0.0'),
+    credentialId: entityIdSchema.nullable(),
+    inputBindings: z
+      .record(connectorIdentifierSchema, connectorActionInputBindingSchema)
+      .refine(
+        (bindings) => Object.keys(bindings).length > 0,
+        'A connector action needs at least one input binding.'
+      )
+      .refine(
+        (bindings) => Object.keys(bindings).length <= 32,
+        'A connector action cannot bind more than 32 inputs.'
+      ),
+    kind: z.literal('connector_action'),
+    outputValueType: z
+      .enum(['boolean', 'json', 'number', 'text'])
+      .default('json'),
+    protocolVersion: z.enum(['1.0', '1.1']),
+    publisherKeyIds: z
+      .array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/))
+      .max(32)
+      .default([]),
+    registrySha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable()
+      .default(null),
+    runMode: connectorRunModeSchema.default('manual'),
+  })
+  .superRefine((configuration, context) => {
+    if (
+      configuration.protocolVersion === '1.0' &&
+      Object.values(configuration.inputBindings).some(
+        (binding) => binding.kind === 'literal'
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Literal connector bindings require protocol 1.1.',
+        path: ['inputBindings'],
+      });
+    }
+    if (
+      configuration.artifactSha256 === null &&
+      (configuration.registrySha256 !== null ||
+        configuration.publisherKeyIds.length > 0)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Registry provenance requires an artifact digest.',
+        path: ['artifactSha256'],
+      });
+    }
+  });
 
 describe('SQLite connector enrichment ledger', () => {
   let databasePath: string;
@@ -205,12 +283,12 @@ describe('SQLite connector enrichment ledger', () => {
       userId,
       workspaceId,
     });
-    expect(history.map(({ outcome }) => outcome)).toEqual([
+    expect(history.runs.map(({ outcome }) => outcome)).toEqual([
       'terminal_failure',
       'no_match',
     ]);
-    expect(JSON.stringify(history)).not.toContain('example.com');
-    expect(history[0]).toMatchObject({
+    expect(JSON.stringify(history.runs)).not.toContain('example.com');
+    expect(history.runs[0]).toMatchObject({
       errorCode: 'test_failure',
       identity: { pinning: 'legacy_unpinned' },
     });
@@ -228,6 +306,133 @@ describe('SQLite connector enrichment ledger', () => {
         stepId: randomUUID(),
       })
     ).rejects.toBeInstanceOf(SqliteConnectorRevokedError);
+  });
+
+  it('keeps new connector columns queueable by the previous strict reader after rollback', async () => {
+    const table = await createSqliteWorkspaceTable(handle.db, {
+      firstColumnName: 'Domain',
+      firstColumnValueType: 'text',
+      name: 'Rollback prospects',
+      userId,
+      workspaceId,
+    });
+    const row = await createSqliteGridRow(handle.db, {
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    await writeSqliteGridCell(handle.db, {
+      columnId: table.firstColumn.id,
+      expectedVersion: 0,
+      rowId: row.id,
+      tableId: table.id,
+      userId,
+      value: { type: 'text', value: 'rollback.example' },
+      workspaceId,
+    });
+    const column = await createSqliteConnectorActionColumn(handle.db, {
+      actionId: 'domain_search',
+      allowedHosts: ['api.hunter.io'],
+      connectorId: 'hunter',
+      connectorVersion: '1.1.0',
+      credentialId: null,
+      inputBindings: {
+        domain: { columnId: table.firstColumn.id, kind: 'column' },
+      },
+      manifestSha256: 'a'.repeat(64),
+      name: 'Rollback-safe Hunter',
+      outputValueType: 'json',
+      protocolVersion: '1.2',
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    const [storedColumn] = await handle.db
+      .select({ configuration: columns.configuration })
+      .from(columns)
+      .where(eq(columns.id, column.id));
+    const previousConfiguration =
+      previousConnectorActionColumnConfigurationSchema.parse(
+        storedColumn?.configuration
+      );
+    expect(storedColumn?.configuration).not.toHaveProperty('allowedHosts');
+    expect(storedColumn?.configuration).not.toHaveProperty('manifestSha256');
+    expect(previousConfiguration.protocolVersion).toBe('1.1');
+
+    const [pin] = await handle.db
+      .select()
+      .from(connectorColumnPins)
+      .where(eq(connectorColumnPins.columnId, column.id));
+    expect(pin).toEqual({
+      allowedHosts: ['api.hunter.io'],
+      columnId: column.id,
+      manifestSha256: 'a'.repeat(64),
+      protocolVersion: '1.2',
+    });
+
+    const currentRun = await queueSqliteEnrichmentCellRun(handle.db, {
+      columnId: column.id,
+      rowId: row.id,
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    const [storedCurrentRun] = await handle.db
+      .select()
+      .from(cellRuns)
+      .where(eq(cellRuns.id, currentRun.runId));
+    expect(storedCurrentRun).toMatchObject({
+      allowedHosts: ['api.hunter.io'],
+      manifestSha256: 'a'.repeat(64),
+      protocolVersion: '1.2',
+    });
+
+    const rollbackRunId = randomUUID();
+    const input = { domain: 'rollback.example' };
+    await handle.db.insert(cellRuns).values({
+      actionId: previousConfiguration.actionId,
+      allowedHosts: [],
+      artifactSha256: previousConfiguration.artifactSha256,
+      cellId: currentRun.cellId,
+      connectorId: previousConfiguration.connectorId,
+      connectorVersion: previousConfiguration.connectorVersion,
+      credentialId: previousConfiguration.credentialId,
+      id: rollbackRunId,
+      input,
+      inputFingerprint: createHash('sha256')
+        .update(JSON.stringify(input))
+        .digest('hex'),
+      publisherKeyIds: previousConfiguration.publisherKeyIds,
+      registrySha256: previousConfiguration.registrySha256,
+      workspaceId,
+    });
+    await handle.db.insert(outboxEvents).values({
+      aggregateId: rollbackRunId,
+      aggregateType: 'cell_run',
+      eventType: 'cell.run_requested',
+      payload: {
+        cellId: currentRun.cellId,
+        columnId: column.id,
+        credentialId: previousConfiguration.credentialId,
+        inputFingerprint: createHash('sha256')
+          .update(JSON.stringify(input))
+          .digest('hex'),
+        rowId: row.id,
+        runId: rollbackRunId,
+        workspaceId,
+      },
+      workspaceId,
+    });
+    const [rollbackRun] = await handle.db
+      .select()
+      .from(cellRuns)
+      .where(eq(cellRuns.id, rollbackRunId));
+    expect(rollbackRun).toMatchObject({
+      actionId: 'domain_search',
+      allowedHosts: [],
+      connectorId: 'hunter',
+      status: 'queued',
+    });
   });
 
   it('freezes authoritative HTTP identity and guarded plans without secrets', async () => {

@@ -22,4 +22,14 @@ describe('connector column catalog UI', () => {
     expect(httpForm).toContain('id="http-column-form"');
     expect(httpForm).toContain('/columns/http`');
   });
+
+  it('keeps older run evidence reachable through an accessible load-more control', () => {
+    const grid = readFileSync(join(appDirectory, 'grid-editor.tsx'), 'utf8');
+
+    expect(grid).toContain('?${query}`');
+    expect(grid).toContain("'Load more'");
+    expect(grid).toContain('type="button"');
+    expect(grid).toContain('aria-busy={loadingMoreHistory === cellKey}');
+    expect(grid).toContain('/runs/${run.runId}/evidence`');
+  });
 });

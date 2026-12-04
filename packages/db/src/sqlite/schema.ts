@@ -272,6 +272,37 @@ export const columns = sqliteTable(
   ]
 );
 
+export const connectorColumnPins = sqliteTable(
+  'connector_column_pins',
+  {
+    columnId: text('column_id')
+      .primaryKey()
+      .references(() => columns.id, { onDelete: 'cascade' }),
+    allowedHosts: text('allowed_hosts', { mode: 'json' })
+      .$type<ReadonlyArray<string>>()
+      .notNull()
+      .default([]),
+    manifestSha256: text('manifest_sha256'),
+    protocolVersion: text('protocol_version', {
+      enum: ['1.0', '1.1', '1.2'],
+    }).notNull(),
+  },
+  (table) => [
+    check(
+      'connector_column_pins_allowed_hosts_json',
+      sql`json_valid(${table.allowedHosts}) and json_type(${table.allowedHosts}) = 'array'`
+    ),
+    check(
+      'connector_column_pins_manifest_digest_shape',
+      sql`${table.manifestSha256} is null or (length(${table.manifestSha256}) = 64 and ${table.manifestSha256} not glob '*[^0-9a-f]*')`
+    ),
+    check(
+      'connector_column_pins_protocol_version',
+      sql`${table.protocolVersion} in ('1.0', '1.1', '1.2')`
+    ),
+  ]
+);
+
 export const savedGridViews = sqliteTable(
   'saved_grid_views',
   {
