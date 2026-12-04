@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canConnectWorkflowNodes,
   decorateWorkflowCanvas,
+  selectWorkflowCanvasOverlay,
   updateWorkflowSampleSelection,
   updateWorkflowSyntheticFixtureDrafts,
   validateWorkflowSyntheticFixtureDrafts,
@@ -479,6 +480,32 @@ describe('workflow editor model', () => {
         changedFixtures
       )
     );
+  });
+
+  it('gives the most recently selected simulation or durable run explicit precedence', () => {
+    const durableOverlay = { routes: {}, steps: {} };
+    const simulationOverlay = { routes: {}, steps: {} };
+
+    expect(
+      selectWorkflowCanvasOverlay({
+        durableOverlay,
+        selectionRevision: 1,
+        simulation: {
+          overlay: simulationOverlay,
+          selectionRevision: 1,
+        },
+      })
+    ).toBe(simulationOverlay);
+    expect(
+      selectWorkflowCanvasOverlay({
+        durableOverlay,
+        selectionRevision: 2,
+        simulation: {
+          overlay: simulationOverlay,
+          selectionRevision: 1,
+        },
+      })
+    ).toBe(durableOverlay);
   });
 
   it('does not decorate a run from another graph digest', () => {

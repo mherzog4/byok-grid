@@ -31,6 +31,7 @@ import {
   createWorkflowCanvasEdge,
   createWorkflowCanvasNode,
   decorateWorkflowCanvas,
+  selectWorkflowCanvasOverlay,
   workflowCanvasToDraft,
   workflowDraftToCanvas,
   updateWorkflowSampleSelection,
@@ -97,6 +98,7 @@ export function WorkflowEditor({
   onSave,
   resources,
   runOverlay,
+  runSelectionRevision,
   workflowId,
   workflowVersion,
   workspaceId,
@@ -111,6 +113,7 @@ export function WorkflowEditor({
   onSave: (submission: WorkflowEditorSubmission) => Promise<void> | void;
   resources: WorkflowEditorResources;
   runOverlay: WorkflowRunOverlay | undefined;
+  runSelectionRevision: number;
   workflowId: string | undefined;
   workflowVersion: number | undefined;
   workspaceId: string;
@@ -138,6 +141,7 @@ export function WorkflowEditor({
     graphKey: string;
     overlay: ReturnType<typeof workflowSimulationToCanvasOverlay>;
     sampleKey: string;
+    selectionRevision: number;
   }>();
   const [message, setMessage] = useState<{
     kind: 'error' | 'success';
@@ -202,22 +206,31 @@ export function WorkflowEditor({
     simulation.sampleKey === activeSampleKey
       ? simulation.overlay
       : undefined;
+  const selectedCanvasOverlay = selectWorkflowCanvasOverlay({
+    durableOverlay:
+      runDecoration?.kind === 'overlay' ? runDecoration : undefined,
+    selectionRevision: runSelectionRevision,
+    simulation: activeSimulationOverlay
+      ? {
+          overlay: activeSimulationOverlay,
+          selectionRevision: simulation?.selectionRevision ?? -1,
+        }
+      : undefined,
+  });
+  const simulationOverlayIsActive =
+    activeSimulationOverlay !== undefined &&
+    selectedCanvasOverlay === activeSimulationOverlay;
+  const simulationMatchesRunSelection =
+    simulation !== undefined &&
+    simulation.selectionRevision === runSelectionRevision;
   const decorated = useMemo(
     () =>
       decorateWorkflowCanvas(
         { edges, nodes, viewport },
         diagnostics,
-        activeSimulationOverlay ??
-          (runDecoration?.kind === 'overlay' ? runDecoration : undefined)
+        selectedCanvasOverlay
       ),
-    [
-      activeSimulationOverlay,
-      diagnostics,
-      edges,
-      nodes,
-      runDecoration,
-      viewport,
-    ]
+    [diagnostics, edges, nodes, selectedCanvasOverlay, viewport]
   );
   const publishBlocked =
     !draft || diagnostics.some((diagnostic) => diagnostic.severity === 'error');
@@ -532,6 +545,7 @@ export function WorkflowEditor({
           activeSamples,
           syntheticFixtureDrafts
         ),
+        selectionRevision: runSelectionRevision,
       });
       setMessage({ kind: 'success', text: 'Local simulation complete.' });
     } catch (cause) {
@@ -624,7 +638,7 @@ export function WorkflowEditor({
         >
           Simulate {selectedSampleCount} selected
         </button>
-        {simulation ? (
+        {simulationMatchesRunSelection ? (
           <button onClick={() => setSimulation(undefined)} type="button">
             Clear simulation
           </button>
@@ -761,12 +775,12 @@ export function WorkflowEditor({
       ) : null}
       {runOverlay &&
       draftIdentity !== initialGraphIdentity &&
-      !activeSimulationOverlay ? (
+      !simulationOverlayIsActive ? (
         <p className="workflow-overlay-mismatch" role="status">
           Save the current draft before overlaying a durable run.
         </p>
       ) : null}
-      {runDecoration?.kind === 'mismatch' && !activeSimulationOverlay ? (
+      {runDecoration?.kind === 'mismatch' && !simulationOverlayIsActive ? (
         <p className="workflow-overlay-mismatch" role="status">
           This run belongs to an older published graph and cannot be overlaid on
           the current draft.

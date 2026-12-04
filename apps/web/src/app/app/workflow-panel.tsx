@@ -51,6 +51,7 @@ export function WorkflowPanel({
   const [nextRunCursor, setNextRunCursor] = useState<string | null>(null);
   const [loadingMoreRuns, setLoadingMoreRuns] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string>();
+  const [runSelectionRevision, setRunSelectionRevision] = useState(0);
   const active = workflows.find((workflow) => workflow.id === activeId);
   const selectedRun = runs.find((run) => run.id === selectedRunId);
   const activeIdRef = useRef(activeId);
@@ -74,6 +75,7 @@ export function WorkflowPanel({
             ? current
             : page.runs[0]?.id
         );
+        setRunSelectionRevision((current) => current + 1);
       })
       .catch((cause) => {
         if (
@@ -90,11 +92,16 @@ export function WorkflowPanel({
     return () => controller.abort();
   }, [activeId, collectionUrl]);
 
+  function selectRun(runId: string | undefined) {
+    setSelectedRunId(runId);
+    setRunSelectionRevision((current) => current + 1);
+  }
+
   function replaceWorkflow(workflow: SqliteWorkflowSummary) {
     if (!workflows.some((item) => item.id === workflow.id)) {
       setRuns([]);
       setNextRunCursor(null);
-      setSelectedRunId(undefined);
+      selectRun(undefined);
     }
     setWorkflows((current) => {
       const found = current.some((item) => item.id === workflow.id);
@@ -163,7 +170,7 @@ export function WorkflowPanel({
       if (!response.ok)
         throw new Error(body.error ?? 'The run could not start.');
       setRuns((current) => [{ ...body, steps: [] }, ...current]);
-      setSelectedRunId(body.id);
+      selectRun(body.id);
       await pollRun(active.id, body.id);
     } catch (cause) {
       setError(
@@ -259,7 +266,7 @@ export function WorkflowPanel({
               setError(undefined);
               setRuns([]);
               setNextRunCursor(null);
-              setSelectedRunId(undefined);
+              selectRun(undefined);
             }}
             type="button"
           >
@@ -278,7 +285,7 @@ export function WorkflowPanel({
                 if (workflow.id !== activeId) {
                   setRuns([]);
                   setNextRunCursor(null);
-                  setSelectedRunId(undefined);
+                  selectRun(undefined);
                 }
                 selectWorkflow(workflow.id);
               }}
@@ -317,7 +324,8 @@ export function WorkflowPanel({
                     aria-label={workflowRunAccessibleLabel(run)}
                     checked={selectedRunId === run.id}
                     name="workflow-overlay-run"
-                    onChange={() => setSelectedRunId(run.id)}
+                    onClick={() => selectRun(run.id)}
+                    readOnly
                     type="radio"
                   />
                   Show on canvas
@@ -368,6 +376,7 @@ export function WorkflowPanel({
           }}
           resources={resources}
           runOverlay={selectedRun}
+          runSelectionRevision={runSelectionRevision}
           workflowId={active?.id}
           workflowVersion={active?.publishedVersion ?? undefined}
           workspaceId={workspaceId}

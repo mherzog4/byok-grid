@@ -160,6 +160,12 @@ export interface WorkflowCanvasModel {
   viewport: Viewport;
 }
 
+/** Transient execution data that can decorate the workflow canvas. */
+export interface WorkflowCanvasOverlay {
+  routes: Readonly<Record<string, WorkflowCanvasRouteOverlay>>;
+  steps: Readonly<Record<string, WorkflowCanvasStepOverlay>>;
+}
+
 /** Converts a portable draft graph to undecorated React Flow state. */
 export function workflowDraftToCanvas(
   graphInput: unknown
@@ -301,14 +307,31 @@ export function createWorkflowCanvasEdge(
   };
 }
 
+/** Selects the last explicit simulation or durable-run canvas choice. */
+export function selectWorkflowCanvasOverlay({
+  durableOverlay,
+  selectionRevision,
+  simulation,
+}: {
+  durableOverlay: WorkflowCanvasOverlay | undefined;
+  selectionRevision: number;
+  simulation:
+    | {
+        overlay: WorkflowCanvasOverlay;
+        selectionRevision: number;
+      }
+    | undefined;
+}): WorkflowCanvasOverlay | undefined {
+  return simulation && simulation.selectionRevision === selectionRevision
+    ? simulation.overlay
+    : durableOverlay;
+}
+
 /** Applies diagnostics and transient execution data without changing portable graph data. */
 export function decorateWorkflowCanvas(
   model: WorkflowCanvasModel,
   diagnostics: readonly WorkflowPublishDiagnostic[],
-  overlay?: {
-    routes: Readonly<Record<string, WorkflowCanvasRouteOverlay>>;
-    steps: Readonly<Record<string, WorkflowCanvasStepOverlay>>;
-  }
+  overlay?: WorkflowCanvasOverlay
 ): WorkflowCanvasModel {
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
   return {
