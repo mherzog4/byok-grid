@@ -17,8 +17,9 @@ export function createWorkflowRunHistoryHandler(dependencies: {
     if (!user)
       return Response.json({ error: 'Unauthorized.' }, { status: 401 });
 
+    const searchParams = new URL(request.url).searchParams;
     const parsedLimit = runHistoryLimitSchema.safeParse(
-      new URL(request.url).searchParams.get('limit') ?? 20
+      searchParams.get('limit') ?? 20
     );
     if (!parsedLimit.success) {
       return Response.json(
@@ -31,6 +32,7 @@ export function createWorkflowRunHistoryHandler(dependencies: {
       const { workflowId, workspaceId } = await context.params;
       return Response.json(
         await listSqliteWorkflowRuns(dependencies.db, {
+          cursor: searchParams.get('cursor'),
           limit: parsedLimit.data,
           userId: user.id,
           workflowId,

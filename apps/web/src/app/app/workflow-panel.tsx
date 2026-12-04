@@ -11,7 +11,10 @@ import {
   type WorkflowEditorResources,
   type WorkflowEditorSubmission,
 } from './workflow-editor';
-import type { WorkflowRunOverlay } from './workflow-editor-model';
+import {
+  workflowRunAccessibleLabel,
+  type WorkflowRunOverlay,
+} from './workflow-editor-model';
 
 const emptyGraph: WorkflowDraftGraph = {
   edges: [],
@@ -22,7 +25,11 @@ const emptyGraph: WorkflowDraftGraph = {
 
 interface WorkflowRunView extends WorkflowRunOverlay {
   createdAt: string;
-  workflowVersion: number;
+}
+
+interface WorkflowRunPage {
+  nextCursor: string | null;
+  runs: WorkflowRunView[];
 }
 
 export function WorkflowPanel({
@@ -41,26 +48,38 @@ export function WorkflowPanel({
   const [error, setError] = useState<string>();
   const [running, setRunning] = useState(false);
   const [runs, setRuns] = useState<WorkflowRunView[]>([]);
+  const [nextRunCursor, setNextRunCursor] = useState<string | null>(null);
+  const [loadingMoreRuns, setLoadingMoreRuns] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState<string>();
   const active = workflows.find((workflow) => workflow.id === activeId);
   const selectedRun = runs.find((run) => run.id === selectedRunId);
   const activeIdRef = useRef(activeId);
+  const runRequestTokenRef = useRef(0);
   const collectionUrl = `/api/workspaces/${workspaceId}/workflows`;
 
   useEffect(() => {
     if (!activeId) return;
-    let cancelled = false;
-    void requestWorkflowRuns(`${collectionUrl}/${activeId}/runs?limit=5`)
-      .then((loaded) => {
-        if (!cancelled) {
-          setRuns(loaded);
-          setSelectedRunId((current) =>
-            loaded.some((run) => run.id === current) ? current : loaded[0]?.id
-          );
-        }
+    const controller = new AbortController();
+    const requestToken = ++runRequestTokenRef.current;
+    void requestWorkflowRuns(
+      `${collectionUrl}/${activeId}/runs?limit=5`,
+      controller.signal
+    )
+      .then((page) => {
+        if (requestToken !== runRequestTokenRef.current) return;
+        setRuns(page.runs);
+        setNextRunCursor(page.nextCursor);
+        setSelectedRunId((current) =>
+          page.runs.some((run) => run.id === current)
+            ? current
+            : page.runs[0]?.id
+        );
       })
       .catch((cause) => {
-        if (!cancelled) {
+        if (
+          requestToken === runRequestTokenRef.current &&
+          !(cause instanceof DOMException && cause.name === 'AbortError')
+        ) {
           setError(
             cause instanceof Error
               ? cause.message
@@ -68,14 +87,13 @@ export function WorkflowPanel({
           );
         }
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [activeId, collectionUrl]);
 
   function replaceWorkflow(workflow: SqliteWorkflowSummary) {
     if (!workflows.some((item) => item.id === workflow.id)) {
       setRuns([]);
+      setNextRunCursor(null);
       setSelectedRunId(undefined);
     }
     setWorkflows((current) => {
@@ -89,6 +107,7 @@ export function WorkflowPanel({
   }
 
   function selectWorkflow(workflowId: string | undefined) {
+    if (activeIdRef.current !== workflowId) runRequestTokenRef.current += 1;
     activeIdRef.current = workflowId;
     setActiveId(workflowId);
   }
@@ -143,7 +162,7 @@ export function WorkflowPanel({
       };
       if (!response.ok)
         throw new Error(body.error ?? 'The run could not start.');
-      setRuns((current) => [{ ...body, steps: [] }, ...current].slice(0, 5));
+      setRuns((current) => [{ ...body, steps: [] }, ...current]);
       setSelectedRunId(body.id);
       await pollRun(active.id, body.id);
     } catch (cause) {
@@ -159,12 +178,24 @@ export function WorkflowPanel({
     for (let attempt = 0; attempt < 30; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       if (activeIdRef.current !== workflowId) return;
+      const requestToken = runRequestTokenRef.current;
       const latest = await requestWorkflowRuns(
         `${collectionUrl}/${workflowId}/runs?limit=5`
       );
-      if (activeIdRef.current !== workflowId) return;
-      setRuns(latest);
-      const run = latest.find((candidate) => candidate.id === runId);
+      if (
+        activeIdRef.current !== workflowId ||
+        requestToken !== runRequestTokenRef.current
+      ) {
+        return;
+      }
+      setRuns((current) => [
+        ...latest.runs,
+        ...current.filter(
+          (run) => !latest.runs.some((candidate) => candidate.id === run.id)
+        ),
+      ]);
+      setNextRunCursor((current) => current ?? latest.nextCursor);
+      const run = latest.runs.find((candidate) => candidate.id === runId);
       if (
         !run ||
         run.status === 'succeeded' ||
@@ -173,6 +204,44 @@ export function WorkflowPanel({
       ) {
         return;
       }
+    }
+  }
+
+  async function loadMoreRuns() {
+    if (!activeId || !nextRunCursor) return;
+    const workflowId = activeId;
+    const requestToken = runRequestTokenRef.current;
+    setLoadingMoreRuns(true);
+    setError(undefined);
+    try {
+      const query = new URLSearchParams({
+        cursor: nextRunCursor,
+        limit: '5',
+      });
+      const page = await requestWorkflowRuns(
+        `${collectionUrl}/${workflowId}/runs?${query}`
+      );
+      if (
+        activeIdRef.current !== workflowId ||
+        requestToken !== runRequestTokenRef.current
+      ) {
+        return;
+      }
+      setRuns((current) => [
+        ...current,
+        ...page.runs.filter(
+          (run) => !current.some((candidate) => candidate.id === run.id)
+        ),
+      ]);
+      setNextRunCursor(page.nextCursor);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'More run history could not load.'
+      );
+    } finally {
+      setLoadingMoreRuns(false);
     }
   }
 
@@ -189,6 +258,7 @@ export function WorkflowPanel({
               selectWorkflow(undefined);
               setError(undefined);
               setRuns([]);
+              setNextRunCursor(null);
               setSelectedRunId(undefined);
             }}
             type="button"
@@ -207,6 +277,7 @@ export function WorkflowPanel({
               onClick={() => {
                 if (workflow.id !== activeId) {
                   setRuns([]);
+                  setNextRunCursor(null);
                   setSelectedRunId(undefined);
                 }
                 selectWorkflow(workflow.id);
@@ -243,6 +314,7 @@ export function WorkflowPanel({
               <summary>
                 <label className="workflow-run-selector">
                   <input
+                    aria-label={workflowRunAccessibleLabel(run)}
                     checked={selectedRunId === run.id}
                     name="workflow-overlay-run"
                     onChange={() => setSelectedRunId(run.id)}
@@ -251,7 +323,12 @@ export function WorkflowPanel({
                   Show on canvas
                 </label>
                 <span data-status={run.status}>{run.status}</span>
-                <small>v{run.workflowVersion}</small>
+                <small>
+                  v{run.workflowVersion} ·{' '}
+                  <time dateTime={run.createdAt}>
+                    {new Date(run.createdAt).toLocaleString()}
+                  </time>
+                </small>
               </summary>
               <ol>
                 {run.steps.map((step) => (
@@ -267,6 +344,15 @@ export function WorkflowPanel({
               {run.errorMessage ? <p>{run.errorMessage}</p> : null}
             </details>
           ))}
+          {nextRunCursor ? (
+            <button
+              disabled={loadingMoreRuns}
+              onClick={() => void loadMoreRuns()}
+              type="button"
+            >
+              {loadingMoreRuns ? 'Loading…' : 'Load more runs'}
+            </button>
+          ) : null}
         </div>
       </nav>
 
@@ -282,6 +368,8 @@ export function WorkflowPanel({
           }}
           resources={resources}
           runOverlay={selectedRun}
+          workflowId={active?.id}
+          workflowVersion={active?.publishedVersion ?? undefined}
           workspaceId={workspaceId}
         />
         {error ? (
@@ -312,15 +400,23 @@ async function requestWorkflow(
   return body;
 }
 
-async function requestWorkflowRuns(url: string): Promise<WorkflowRunView[]> {
-  const response = await fetch(url, { cache: 'no-store' });
-  const body = (await response.json()) as
-    WorkflowRunView[] | { error?: string };
+async function requestWorkflowRuns(
+  url: string,
+  signal?: AbortSignal
+): Promise<WorkflowRunPage> {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    ...(signal ? { signal } : {}),
+  });
+  const body = (await response.json()) as WorkflowRunPage | { error?: string };
   if (!response.ok) {
     throw new Error(
-      (!Array.isArray(body) ? body.error : undefined) ??
+      ('error' in body ? body.error : undefined) ??
         'Run history could not load.'
     );
   }
-  return body as WorkflowRunView[];
+  if (!('runs' in body) || !Array.isArray(body.runs)) {
+    throw new Error('Run history could not load.');
+  }
+  return body;
 }

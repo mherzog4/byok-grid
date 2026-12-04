@@ -4,6 +4,7 @@ import {
   migrateSqliteDatabase,
   openSqliteDatabase,
   publishSqliteWorkflow,
+  workflowRuns,
   workflowStepRuns,
   type SqliteDatabaseHandle,
 } from '@byok-grid/db';
@@ -113,13 +114,20 @@ describe('workflow run history route', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     const body = await response.json();
-    expect(body).toHaveLength(1);
-    expect(body[0].steps).toEqual(
+    expect(body.nextCursor).toBeNull();
+    expect(body.runs).toHaveLength(1);
+    expect(body.runs[0].steps).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           destinationRowCount: null,
           outputSummary: [
             {
+              gridContext: {
+                searchQuery: null,
+                tableId,
+                triggerNodeId: triggerId,
+                viewId: null,
+              },
               handle: 'rows',
               rowCount: 6,
               sampleRows: rows.slice(0, 5),
@@ -137,7 +145,54 @@ describe('workflow run history route', () => {
     );
     expect(JSON.stringify(body)).not.toContain('must not leave the database');
     expect(JSON.stringify(body)).not.toContain('"destinationId"');
-    expect(body[0].steps[0]).not.toHaveProperty('output');
+    expect(body.runs[0].steps[0]).not.toHaveProperty('output');
+  });
+
+  it('returns descending keyset pages without repeating runs', async () => {
+    const runs = await Promise.all(
+      Array.from({ length: 3 }, () =>
+        createSqliteWorkflowRun(handle.db, {
+          userId,
+          workflowId,
+          workspaceId,
+        })
+      )
+    );
+    for (const [index, run] of runs.entries()) {
+      await handle.db
+        .update(workflowRuns)
+        .set({ createdAt: new Date(`2030-01-01T12:00:0${index}.000Z`) })
+        .where(eq(workflowRuns.id, run.id));
+    }
+    const GET = createWorkflowRunHistoryHandler({
+      db: handle.db,
+      errorResponse: () =>
+        Response.json({ error: 'Unexpected.' }, { status: 500 }),
+      getUser: async () => ({ id: userId }),
+    });
+
+    const firstResponse = await GET(
+      new Request('http://localhost/workflow-runs?limit=2'),
+      { params: Promise.resolve({ workflowId, workspaceId }) }
+    );
+    const first = await firstResponse.json();
+    expect(first.runs.map((run: { id: string }) => run.id)).toEqual([
+      runs[2]?.id,
+      runs[1]?.id,
+    ]);
+    expect(first.nextCursor).toBeTypeOf('string');
+
+    const secondResponse = await GET(
+      new Request(
+        `http://localhost/workflow-runs?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`
+      ),
+      { params: Promise.resolve({ workflowId, workspaceId }) }
+    );
+    const second = await secondResponse.json();
+    expect(second).toMatchObject({ nextCursor: null });
+    expect(second.runs.map((run: { id: string }) => run.id)).toEqual([
+      runs[0]?.id,
+    ]);
   });
 
   it.each(['0', '101', '1.5', 'not-a-number'])(

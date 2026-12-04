@@ -1,5 +1,8 @@
 import { createElement, type CSSProperties, type ReactElement } from 'react';
-import type { WorkflowCanvasEdgeData } from './workflow-editor-model';
+import {
+  workflowRouteReasonText,
+  type WorkflowCanvasEdgeData,
+} from './workflow-editor-model';
 
 /** Renders visible branch meaning, execution state, diagnostics, and row links. */
 export function WorkflowOverlayPanel({
@@ -17,7 +20,12 @@ export function WorkflowOverlayPanel({
       createElement(
         'span',
         { className: 'workflow-edge-overlay', key: 'overlay' },
-        `${data.overlay.status} · ${data.overlay.rowCount} rows · attempt ${data.overlay.attempt}`
+        `${data.overlay.status} · ${data.overlay.rowCount === null ? 'row count unknown' : `${data.overlay.rowCount} rows`} · attempt ${data.overlay.attempt}`
+      ),
+      createElement(
+        'span',
+        { key: 'reason' },
+        workflowRouteReasonText(data.overlay.reason)
       )
     );
     if (data.overlay.errorMessage) {
@@ -38,12 +46,17 @@ export function WorkflowOverlayPanel({
       )
     );
   }
-  if (data.overlay?.rowLinks.length) {
+  if (data.overlay?.rowLinks.length || data.overlay?.completeRowsLink) {
     children.push(
       createElement(
         'span',
         { className: 'workflow-edge-row-links', key: 'rows' },
-        data.overlay.rowLinks.map((rowLink) =>
+        [
+          ...(data.overlay?.rowLinks ?? []),
+          ...(data.overlay?.completeRowsLink
+            ? [data.overlay.completeRowsLink]
+            : []),
+        ].map((rowLink) =>
           createElement(
             'a',
             { href: rowLink.href, key: rowLink.href },

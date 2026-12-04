@@ -1,6 +1,6 @@
 import {
   MAXIMUM_WORKFLOW_ROW_BATCH_SIZE,
-  workflowRowBatchSchema,
+  workflowRowReferenceSchema,
   type CompiledWorkflowPlan,
   type CompiledWorkflowStep,
   type WorkflowNodeKind,
@@ -77,7 +77,15 @@ export interface SqliteWorkflowRunSummary {
   workspaceId: string;
 }
 
+export interface SqliteWorkflowGridContext {
+  searchQuery: string | null;
+  tableId: string;
+  triggerNodeId: string;
+  viewId: string | null;
+}
+
 export interface SqliteWorkflowStepOutputSummary {
+  gridContext: SqliteWorkflowGridContext | null;
   handle: string;
   rowCount: number;
   sampleRows: WorkflowRowReference[];
@@ -106,8 +114,20 @@ export interface SqliteWorkflowRunDetails extends SqliteWorkflowRunSummary {
   }>;
 }
 
+export interface SqliteWorkflowRunPage {
+  nextCursor: string | null;
+  runs: SqliteWorkflowRunDetails[];
+}
+
 interface WorkflowRunScope {
   userId: string;
+  workspaceId: string;
+}
+
+interface WorkflowRunHistoryCursor {
+  createdAt: Date;
+  id: string;
+  workflowId: string;
   workspaceId: string;
 }
 
@@ -200,8 +220,12 @@ export async function createSqliteWorkflowRun(
 
 export async function listSqliteWorkflowRuns(
   db: SqliteDatabase,
-  input: WorkflowRunScope & { limit?: number; workflowId: string }
-): Promise<SqliteWorkflowRunDetails[]> {
+  input: WorkflowRunScope & {
+    cursor?: string | null;
+    limit?: number;
+    workflowId: string;
+  }
+): Promise<SqliteWorkflowRunPage> {
   const [accessible] = await db
     .select({ id: workflows.id })
     .from(workflows)
@@ -225,21 +249,87 @@ export async function listSqliteWorkflowRuns(
     );
   }
   const limit = Math.max(1, Math.min(Math.trunc(input.limit ?? 20), 100));
-  const runs = await db
-    .select({ run: workflowRuns })
+  const cursor = input.cursor
+    ? decodeWorkflowRunHistoryCursor(input.cursor, input)
+    : null;
+  const candidates = await db
+    .select({
+      createdAt: workflowRuns.createdAt,
+      errorCode: workflowRuns.errorCode,
+      errorMessage: workflowRuns.errorMessage,
+      finishedAt: workflowRuns.finishedAt,
+      graphDigest: workflowRuns.graphDigest,
+      id: workflowRuns.id,
+      plan: workflowVersions.compiledPlan,
+      startedAt: workflowRuns.startedAt,
+      status: workflowRuns.status,
+      workflowId: workflowRuns.workflowId,
+      workflowVersion: workflowRuns.workflowVersion,
+      workspaceId: workflowRuns.workspaceId,
+    })
     .from(workflowRuns)
+    .innerJoin(
+      workflowVersions,
+      and(
+        eq(workflowVersions.workflowId, workflowRuns.workflowId),
+        eq(workflowVersions.version, workflowRuns.workflowVersion),
+        eq(workflowVersions.workspaceId, workflowRuns.workspaceId)
+      )
+    )
     .where(
       and(
         eq(workflowRuns.workflowId, input.workflowId),
-        eq(workflowRuns.workspaceId, input.workspaceId)
+        eq(workflowRuns.workspaceId, input.workspaceId),
+        cursor
+          ? or(
+              lt(workflowRuns.createdAt, cursor.createdAt),
+              and(
+                eq(workflowRuns.createdAt, cursor.createdAt),
+                lt(workflowRuns.id, cursor.id)
+              )
+            )
+          : undefined
       )
     )
     .orderBy(desc(workflowRuns.createdAt), desc(workflowRuns.id))
-    .limit(limit);
-  if (runs.length === 0) return [];
-  const runIds = runs.map(({ run }) => run.id);
+    .limit(limit + 1);
+  const hasMore = candidates.length > limit;
+  const page = candidates.slice(0, limit);
+  if (page.length === 0) return { nextCursor: null, runs: [] };
+
+  const runIds = page.map((run) => run.id);
   const steps = await db
-    .select({ step: workflowStepRuns })
+    .select({
+      attempt: workflowStepRuns.attempt,
+      deliveredRows: jsonNumber('$.deliveredRows'),
+      errorCode: workflowStepRuns.errorCode,
+      errorMessage: workflowStepRuns.errorMessage,
+      finishedAt: workflowStepRuns.finishedAt,
+      kind: workflowStepRuns.stepKind,
+      matchedCount: jsonArrayLength('$.matched.rows'),
+      matchedSample0: jsonValue('$.matched.rows[0]'),
+      matchedSample1: jsonValue('$.matched.rows[1]'),
+      matchedSample2: jsonValue('$.matched.rows[2]'),
+      matchedSample3: jsonValue('$.matched.rows[3]'),
+      matchedSample4: jsonValue('$.matched.rows[4]'),
+      rejectedCount: jsonArrayLength('$.rejected.rows'),
+      rejectedSample0: jsonValue('$.rejected.rows[0]'),
+      rejectedSample1: jsonValue('$.rejected.rows[1]'),
+      rejectedSample2: jsonValue('$.rejected.rows[2]'),
+      rejectedSample3: jsonValue('$.rejected.rows[3]'),
+      rejectedSample4: jsonValue('$.rejected.rows[4]'),
+      rowsCount: jsonArrayLength('$.rows.rows'),
+      rowsSample0: jsonValue('$.rows.rows[0]'),
+      rowsSample1: jsonValue('$.rows.rows[1]'),
+      rowsSample2: jsonValue('$.rows.rows[2]'),
+      rowsSample3: jsonValue('$.rows.rows[3]'),
+      rowsSample4: jsonValue('$.rows.rows[4]'),
+      runId: workflowStepRuns.runId,
+      startedAt: workflowStepRuns.startedAt,
+      status: workflowStepRuns.status,
+      stepId: workflowStepRuns.stepId,
+      writtenRows: jsonNumber('$.writtenRows'),
+    })
     .from(workflowStepRuns)
     .where(
       and(
@@ -248,31 +338,39 @@ export async function listSqliteWorkflowRuns(
       )
     )
     .orderBy(asc(workflowStepRuns.stepId));
+  const contextsByRun = new Map(
+    page.map((run) => [run.id, workflowStepGridContexts(run.plan)])
+  );
   const stepsByRun = new Map<string, SqliteWorkflowRunDetails['steps']>();
-  for (const { step } of steps) {
+  for (const step of steps) {
     stepsByRun.set(step.runId, [
       ...(stepsByRun.get(step.runId) ?? []),
       {
         attempt: step.attempt,
-        destinationRowCount: summarizeDestinationRowCount(
-          step.stepKind,
-          step.output
-        ),
+        destinationRowCount: projectedDestinationRowCount(step),
         errorCode: step.errorCode,
         errorMessage: step.errorMessage,
         finishedAt: step.finishedAt,
-        kind: step.stepKind,
-        outputSummary: summarizeWorkflowStepOutput(step.stepKind, step.output),
+        kind: step.kind,
+        outputSummary: projectedWorkflowStepOutput(
+          step,
+          contextsByRun.get(step.runId)?.get(step.stepId) ?? null
+        ),
         startedAt: step.startedAt,
         status: step.status,
         stepId: step.stepId,
       },
     ]);
   }
-  return runs.map(({ run }) => ({
-    ...mapRun(run),
+  const runs = page.map(({ plan: _plan, ...run }) => ({
+    ...run,
     steps: stepsByRun.get(run.id) ?? [],
   }));
+  const last = runs.at(-1);
+  return {
+    nextCursor: hasMore && last ? encodeWorkflowRunHistoryCursor(last) : null,
+    runs,
+  };
 }
 
 export async function claimSqliteWorkflowSteps(
@@ -1065,55 +1163,242 @@ function assertClaimId(claimId: string): void {
   }
 }
 
-function summarizeWorkflowStepOutput(
-  kind: WorkflowNodeKind,
-  output: unknown
-): SqliteWorkflowStepOutputSummary[] {
-  const handles =
-    kind === 'logic.filter'
-      ? ['matched', 'rejected']
-      : kind === 'trigger.table_rows' || kind === 'action.enrich_column'
-        ? ['rows']
-        : [];
-  const summaries: SqliteWorkflowStepOutputSummary[] = [];
-  if (!isUnknownRecord(output)) return summaries;
-  for (const handle of handles) {
-    const batch = workflowRowBatchSchema.safeParse(output[handle]);
-    if (!batch.success) continue;
-    summaries.push({
-      handle,
-      rowCount: batch.data.rows.length,
-      sampleRows: batch.data.rows.slice(0, 5),
-      truncated: batch.data.rows.length > 5,
-    });
-  }
-  return summaries;
+function jsonArrayLength(path: string) {
+  return sql<
+    number | null
+  >`json_array_length(${workflowStepRuns.output}, ${path})`;
 }
 
-function summarizeDestinationRowCount(
-  kind: WorkflowNodeKind,
-  output: unknown
-): number | null {
-  const field =
-    kind === 'destination.send_webhook'
-      ? 'deliveredRows'
-      : kind === 'destination.write_table'
-        ? 'writtenRows'
-        : null;
-  if (!field || !isUnknownRecord(output)) return null;
-  const count = output[field];
-  return typeof count === 'number' &&
-    Number.isSafeInteger(count) &&
-    count >= 0 &&
-    count <= MAXIMUM_WORKFLOW_ROW_BATCH_SIZE
-    ? count
+function jsonNumber(path: string) {
+  return sql<number | null>`json_extract(${workflowStepRuns.output}, ${path})`;
+}
+
+function jsonValue(path: string) {
+  return sql<unknown>`json_extract(${workflowStepRuns.output}, ${path})`;
+}
+
+function projectedWorkflowStepOutput(
+  step: {
+    kind: WorkflowNodeKind;
+    matchedCount: number | null;
+    matchedSample0: unknown;
+    matchedSample1: unknown;
+    matchedSample2: unknown;
+    matchedSample3: unknown;
+    matchedSample4: unknown;
+    rejectedCount: number | null;
+    rejectedSample0: unknown;
+    rejectedSample1: unknown;
+    rejectedSample2: unknown;
+    rejectedSample3: unknown;
+    rejectedSample4: unknown;
+    rowsCount: number | null;
+    rowsSample0: unknown;
+    rowsSample1: unknown;
+    rowsSample2: unknown;
+    rowsSample3: unknown;
+    rowsSample4: unknown;
+  },
+  gridContext: SqliteWorkflowGridContext | null
+): SqliteWorkflowStepOutputSummary[] {
+  if (step.kind === 'logic.filter') {
+    return [
+      projectedOutputSummary(
+        'matched',
+        step.matchedCount,
+        [
+          step.matchedSample0,
+          step.matchedSample1,
+          step.matchedSample2,
+          step.matchedSample3,
+          step.matchedSample4,
+        ],
+        gridContext
+      ),
+      projectedOutputSummary(
+        'rejected',
+        step.rejectedCount,
+        [
+          step.rejectedSample0,
+          step.rejectedSample1,
+          step.rejectedSample2,
+          step.rejectedSample3,
+          step.rejectedSample4,
+        ],
+        gridContext
+      ),
+    ].filter((summary) => summary !== null);
+  }
+  if (
+    step.kind !== 'trigger.table_rows' &&
+    step.kind !== 'action.enrich_column'
+  ) {
+    return [];
+  }
+  const summary = projectedOutputSummary(
+    'rows',
+    step.rowsCount,
+    [
+      step.rowsSample0,
+      step.rowsSample1,
+      step.rowsSample2,
+      step.rowsSample3,
+      step.rowsSample4,
+    ],
+    gridContext
+  );
+  return summary ? [summary] : [];
+}
+
+function projectedOutputSummary(
+  handle: string,
+  count: number | null,
+  samples: readonly unknown[],
+  gridContext: SqliteWorkflowGridContext | null
+): SqliteWorkflowStepOutputSummary | null {
+  const rowCount = boundedWorkflowRowCount(count);
+  if (rowCount === null) return null;
+  return {
+    gridContext,
+    handle,
+    rowCount,
+    sampleRows: samples.flatMap((sample) => {
+      const value = parseProjectedWorkflowRow(sample);
+      return value ? [value] : [];
+    }),
+    truncated: rowCount > 5,
+  };
+}
+
+function projectedDestinationRowCount(step: {
+  deliveredRows: number | null;
+  kind: WorkflowNodeKind;
+  writtenRows: number | null;
+}): number | null {
+  if (step.kind === 'destination.send_webhook') {
+    return boundedWorkflowRowCount(step.deliveredRows);
+  }
+  if (step.kind === 'destination.write_table') {
+    return boundedWorkflowRowCount(step.writtenRows);
+  }
+  return null;
+}
+
+function boundedWorkflowRowCount(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= MAXIMUM_WORKFLOW_ROW_BATCH_SIZE
+    ? value
     : null;
 }
 
-function isUnknownRecord(
+function parseProjectedWorkflowRow(
   value: unknown
-): value is Readonly<Record<string, unknown>> {
-  return Boolean(value) && !Array.isArray(value) && typeof value === 'object';
+): WorkflowRowReference | null {
+  if (typeof value === 'string') {
+    if (value.length > 1_024) return null;
+    try {
+      return (
+        workflowRowReferenceSchema.safeParse(JSON.parse(value)).data ?? null
+      );
+    } catch {
+      return null;
+    }
+  }
+  return workflowRowReferenceSchema.safeParse(value).data ?? null;
+}
+
+function workflowStepGridContexts(
+  plan: CompiledWorkflowPlan | null
+): ReadonlyMap<string, SqliteWorkflowGridContext> {
+  const contexts = new Map<string, SqliteWorkflowGridContext>();
+  if (!plan) return contexts;
+  for (const step of plan.steps) {
+    if (
+      step.kind === 'trigger.table_rows' &&
+      'tableId' in step.configuration &&
+      'searchQuery' in step.configuration &&
+      'viewId' in step.configuration
+    ) {
+      contexts.set(step.stepId, {
+        searchQuery: step.configuration.searchQuery,
+        tableId: step.configuration.tableId,
+        triggerNodeId: step.stepId,
+        viewId: step.configuration.viewId,
+      });
+      continue;
+    }
+    const sourceStepId = step.inboundRoutes[0]?.sourceStepId;
+    const context = sourceStepId ? contexts.get(sourceStepId) : undefined;
+    if (context) contexts.set(step.stepId, context);
+  }
+  return contexts;
+}
+
+function encodeWorkflowRunHistoryCursor(
+  run: Pick<
+    SqliteWorkflowRunSummary,
+    'createdAt' | 'id' | 'workflowId' | 'workspaceId'
+  >
+): string {
+  return Buffer.from(
+    JSON.stringify({
+      createdAt: run.createdAt.toISOString(),
+      id: run.id,
+      workflowId: run.workflowId,
+      workspaceId: run.workspaceId,
+    })
+  ).toString('base64url');
+}
+
+function decodeWorkflowRunHistoryCursor(
+  cursor: string,
+  scope: Pick<WorkflowRunHistoryCursor, 'workflowId' | 'workspaceId'>
+): WorkflowRunHistoryCursor {
+  if (cursor.length > 512) {
+    throw new SqliteWorkflowRunValidationError(
+      'The workflow run history cursor is invalid.'
+    );
+  }
+  try {
+    const value = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8')
+    ) as unknown;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('Invalid cursor.');
+    }
+    const candidate = value as Record<string, unknown>;
+    if (
+      typeof candidate.createdAt !== 'string' ||
+      typeof candidate.id !== 'string' ||
+      typeof candidate.workflowId !== 'string' ||
+      typeof candidate.workspaceId !== 'string' ||
+      candidate.id.length > 128 ||
+      candidate.workflowId !== scope.workflowId ||
+      candidate.workspaceId !== scope.workspaceId
+    ) {
+      throw new Error('Invalid cursor shape.');
+    }
+    const createdAt = new Date(candidate.createdAt);
+    if (
+      Number.isNaN(createdAt.getTime()) ||
+      createdAt.toISOString() !== candidate.createdAt
+    ) {
+      throw new Error('Invalid cursor timestamp.');
+    }
+    return {
+      createdAt,
+      id: candidate.id,
+      workflowId: candidate.workflowId,
+      workspaceId: candidate.workspaceId,
+    };
+  } catch (cause) {
+    throw new SqliteWorkflowRunValidationError(
+      'The workflow run history cursor is invalid.',
+      { cause }
+    );
+  }
 }
 
 function parseJsonValue<T>(value: T, maximumBytes: number): T {

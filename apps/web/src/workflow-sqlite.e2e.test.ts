@@ -378,20 +378,24 @@ describe.skipIf(!runE2e || !databaseUrl)(
 
       const runHistoryResponse = await fetch(runCollectionUrl);
       expect(runHistoryResponse.status).toBe(200);
-      const runHistory = (await runHistoryResponse.json()) as Array<{
-        id: string;
-        status: string;
-        steps: Array<{
-          destinationRowCount: number | null;
-          outputSummary: Array<{
-            handle: string;
-            rowCount: number;
-            sampleRows: Array<{ rowId: string; tableId: string }>;
-            truncated: boolean;
-          }>;
+      const runHistoryPage = (await runHistoryResponse.json()) as {
+        nextCursor: string | null;
+        runs: Array<{
+          id: string;
           status: string;
+          steps: Array<{
+            destinationRowCount: number | null;
+            outputSummary: Array<{
+              handle: string;
+              rowCount: number;
+              sampleRows: Array<{ rowId: string; tableId: string }>;
+              truncated: boolean;
+            }>;
+            status: string;
+          }>;
         }>;
-      }>;
+      };
+      const runHistory = runHistoryPage.runs;
       expect(runHistory[0]?.id).toBe(run.id);
       if (drainDrillRows === null) {
         expect(runHistory[0]?.status).toBe('queued');

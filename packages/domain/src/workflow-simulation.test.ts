@@ -110,7 +110,10 @@ function simulationRow(rowId: string, value: number): WorkflowSimulationRow {
       },
     },
     rowId,
+    searchQuery: 'qualified leads',
     tableId: ids.table,
+    triggerNodeId: ids.trigger,
+    viewId: '00000000-0000-4000-8000-000000000012',
   };
 }
 
@@ -122,60 +125,79 @@ function simulate(rows: readonly WorkflowSimulationRow[]) {
 }
 
 describe('workflow simulation', () => {
-  it('routes matched and rejected rows through the correct edge', () => {
+  it('never chooses a filter branch without synthetic enrichment output', () => {
     const result = simulate([matchedRow, rejectedRow]);
 
     expect(result.routes[ids.edgeFilterMatched]).toEqual({
-      active: true,
-      rowCount: 1,
-      rows: [matchedRow],
+      active: false,
+      reason: 'indeterminate',
+      rowCount: null,
+      rows: [],
     });
     expect(result.routes[ids.edgeFilterRejected]).toEqual({
+      active: false,
+      reason: 'indeterminate',
+      rowCount: null,
+      rows: [],
+    });
+  });
+
+  it('reports selected and no-match reasons for a directly simulated filter', () => {
+    const triggerEdge = graph.edges[0];
+    if (!triggerEdge) throw new Error('Expected a trigger edge fixture.');
+    const directGraph: WorkflowDraftGraph = {
+      ...graph,
+      edges: [
+        {
+          ...triggerEdge,
+          targetNodeId: ids.filter,
+        },
+        ...graph.edges.slice(2),
+      ],
+      nodes: graph.nodes.filter((node) => node.id !== ids.enrich),
+    };
+    const result = simulateWorkflowGraph({
+      graph: directGraph,
+      rowsByTriggerId: { [ids.trigger]: [matchedRow] },
+    });
+
+    expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
       active: true,
+      reason: 'selected',
       rowCount: 1,
-      rows: [rejectedRow],
     });
-  });
-
-  it('skips inactive descendants', () => {
-    const result = simulate([matchedRow]);
-
-    expect(result.steps[ids.destinationMatched]).toMatchObject({
-      attempt: 1,
-      rowCount: 1,
-      status: 'succeeded',
-    });
-    expect(result.steps[ids.destinationRejected]).toEqual({
-      attempt: 0,
+    expect(result.routes[ids.edgeFilterRejected]).toEqual({
+      active: false,
+      reason: 'no_match',
       rowCount: 0,
-      status: 'skipped',
+      rows: [],
     });
   });
 
-  it('passes enrichment rows through unchanged without an adapter call', () => {
+  it('marks enrichment output and downstream branches indeterminate', () => {
     const result = simulate([matchedRow]);
 
-    expect(result.routes[ids.edgeActionFilter]?.rows).toEqual([matchedRow]);
+    expect(result.routes[ids.edgeActionFilter]).toEqual({
+      active: false,
+      reason: 'indeterminate',
+      rowCount: null,
+      rows: [],
+    });
     expect(result.steps[ids.enrich]).toEqual({
-      attempt: 1,
-      note: 'Simulated; provider not called.',
-      rowCount: 1,
-      status: 'succeeded',
+      attempt: 0,
+      note: 'Synthetic enrichment output is required to simulate downstream filters and branches.',
+      rowCount: null,
+      status: 'indeterminate',
     });
-  });
-
-  it('reports destination rows without side effects', () => {
-    const result = simulate([matchedRow, rejectedRow]);
-
+    expect(result.steps[ids.filter]).toMatchObject({
+      attempt: 0,
+      rowCount: null,
+      status: 'indeterminate',
+    });
     expect(result.steps[ids.destinationMatched]).toMatchObject({
-      note: 'Simulated; webhook not called.',
-      rowCount: 1,
-      status: 'succeeded',
-    });
-    expect(result.steps[ids.destinationRejected]).toMatchObject({
-      note: 'Simulated; webhook not called.',
-      rowCount: 1,
-      status: 'succeeded',
+      attempt: 0,
+      rowCount: null,
+      status: 'indeterminate',
     });
   });
 
@@ -196,6 +218,18 @@ describe('workflow simulation', () => {
       attempt: 0,
       rowCount: 0,
       status: 'skipped',
+    });
+    expect(result.routes[ids.edgeTriggerAction]).toEqual({
+      active: false,
+      reason: 'no_match',
+      rowCount: 0,
+      rows: [],
+    });
+    expect(result.routes[ids.edgeActionFilter]).toEqual({
+      active: false,
+      reason: 'upstream_inactive',
+      rowCount: 0,
+      rows: [],
     });
   });
 

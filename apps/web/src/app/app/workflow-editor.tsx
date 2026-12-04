@@ -23,6 +23,7 @@ import {
   useNodesState,
 } from '@xyflow/react';
 import { useMemo, useState } from 'react';
+import { WorkflowConnectionForm } from './workflow-connection-form';
 import {
   canConnectWorkflowNodes,
   createWorkflowCanvasEdge,
@@ -30,6 +31,7 @@ import {
   decorateWorkflowCanvas,
   workflowCanvasToDraft,
   workflowDraftToCanvas,
+  workflowGraphIdentity,
   workflowRunToCanvasOverlay,
   workflowSimulationToCanvasOverlay,
   type WorkflowCanvasEdge,
@@ -59,6 +61,24 @@ export interface WorkflowEditorSubmission {
   name: string;
 }
 
+interface LoadedWorkflowSamples {
+  graphIdentity: string;
+  selectedRows: ReadonlySet<string>;
+  triggers: Record<
+    string,
+    {
+      provenance: {
+        graphIdentity: string;
+        searchQuery: string | null;
+        tableId: string;
+        triggerNodeId: string;
+        viewId: string | null;
+      };
+      rows: GridSnapshot['rows'];
+    }
+  >;
+}
+
 export function WorkflowEditor({
   draftDigest,
   initialGraph,
@@ -67,6 +87,8 @@ export function WorkflowEditor({
   onSave,
   resources,
   runOverlay,
+  workflowId,
+  workflowVersion,
   workspaceId,
 }: {
   draftDigest: string | undefined;
@@ -79,6 +101,8 @@ export function WorkflowEditor({
   onSave: (submission: WorkflowEditorSubmission) => Promise<void> | void;
   resources: WorkflowEditorResources;
   runOverlay: WorkflowRunOverlay | undefined;
+  workflowId: string | undefined;
+  workflowVersion: number | undefined;
   workspaceId: string;
 }) {
   const initial = useMemo(
@@ -95,12 +119,7 @@ export function WorkflowEditor({
   const [selectedNodeId, setSelectedNodeId] = useState<string>();
   const [operation, setOperation] = useState<'publish' | 'save'>();
   const [loadingSamples, setLoadingSamples] = useState(false);
-  const [sampleRows, setSampleRows] = useState<
-    Record<string, GridSnapshot['rows']>
-  >({});
-  const [selectedSampleRows, setSelectedSampleRows] = useState<Set<string>>(
-    () => new Set()
-  );
+  const [loadedSamples, setLoadedSamples] = useState<LoadedWorkflowSamples>();
   const [simulation, setSimulation] = useState<{
     graphKey: string;
     overlay: ReturnType<typeof workflowSimulationToCanvasOverlay>;
@@ -117,9 +136,9 @@ export function WorkflowEditor({
       return undefined;
     }
   }, [edges, nodes, viewport]);
-  const draftKey = draft ? JSON.stringify(draft) : undefined;
-  const initialGraphKey = useMemo(
-    () => JSON.stringify(initialGraph),
+  const draftIdentity = draft ? workflowGraphIdentity(draft) : undefined;
+  const initialGraphIdentity = useMemo(
+    () => workflowGraphIdentity(initialGraph),
     [initialGraph]
   );
   const diagnostics = useMemo(
@@ -128,18 +147,36 @@ export function WorkflowEditor({
   );
   const runDecoration = useMemo(
     () =>
-      runOverlay && draftDigest && draftKey === initialGraphKey
-        ? workflowRunToCanvasOverlay(
-            { edges, nodes, viewport },
-            runOverlay,
-            draftDigest
-          )
+      runOverlay &&
+      draftDigest &&
+      workflowId &&
+      workflowVersion &&
+      draftIdentity === initialGraphIdentity
+        ? workflowRunToCanvasOverlay({ edges, nodes, viewport }, runOverlay, {
+            graphDigest: draftDigest,
+            workflowId,
+            workflowVersion,
+          })
         : undefined,
-    [draftDigest, draftKey, edges, initialGraphKey, nodes, runOverlay, viewport]
+    [
+      draftDigest,
+      draftIdentity,
+      edges,
+      initialGraphIdentity,
+      nodes,
+      runOverlay,
+      viewport,
+      workflowId,
+      workflowVersion,
+    ]
   );
   const activeSimulationOverlay =
-    simulation && simulation.graphKey === draftKey
+    simulation && simulation.graphKey === draftIdentity
       ? simulation.overlay
+      : undefined;
+  const activeSamples =
+    loadedSamples && loadedSamples.graphIdentity === draftIdentity
+      ? loadedSamples
       : undefined;
   const decorated = useMemo(
     () =>
@@ -160,9 +197,9 @@ export function WorkflowEditor({
   );
   const publishBlocked =
     !draft || diagnostics.some((diagnostic) => diagnostic.severity === 'error');
-  const selectedSampleCount = selectedSampleRows.size;
-  const hasSampleRows = Object.values(sampleRows).some(
-    (rows) => rows.length > 0
+  const selectedSampleCount = activeSamples?.selectedRows.size ?? 0;
+  const hasSampleRows = Object.values(activeSamples?.triggers ?? {}).some(
+    ({ rows }) => rows.length > 0
   );
 
   function onNodesChange(changes: Parameters<typeof onNodesChangeBase>[0]) {
@@ -236,47 +273,56 @@ export function WorkflowEditor({
   }
 
   async function loadSampleRows() {
+    if (!draftIdentity) return;
     const triggers = nodes.filter(
       (node) => node.data.node.kind === 'trigger.table_rows'
     );
     setLoadingSamples(true);
     setMessage(undefined);
     try {
-      const loaded = await Promise.all(
-        triggers.map(async (trigger) => {
-          if (trigger.data.node.kind !== 'trigger.table_rows') {
-            return [trigger.id, []] as const;
-          }
-          const query = new URLSearchParams({ limit: '20' });
-          if (trigger.data.node.configuration.viewId) {
-            query.set('view', trigger.data.node.configuration.viewId);
-          }
-          if (trigger.data.node.configuration.searchQuery) {
-            query.set('search', trigger.data.node.configuration.searchQuery);
-          }
-          const response = await fetch(
-            `/api/workspaces/${workspaceId}/tables/${trigger.data.node.configuration.tableId}?${query}`,
-            { cache: 'no-store' }
-          );
-          if (!response.ok) {
-            throw new Error(
-              `Sample rows could not load for ${trigger.data.node.name}.`
-            );
-          }
-          const snapshot = (await response.json()) as GridSnapshot;
-          return [trigger.id, snapshot.rows] as const;
-        })
-      );
-      const nextRows = Object.fromEntries(loaded);
-      const nextSelection = new Set<string>();
-      for (const [triggerId, rows] of loaded) {
-        for (const row of rows) {
-          if (nextSelection.size === 20) break;
-          nextSelection.add(sampleRowKey(triggerId, row.id));
+      const loaded: LoadedWorkflowSamples['triggers'] = {};
+      const selectedRows = new Set<string>();
+      let remaining = 20;
+      for (const trigger of triggers) {
+        if (remaining === 0) break;
+        if (trigger.data.node.kind !== 'trigger.table_rows') continue;
+        const configuration = trigger.data.node.configuration;
+        const query = new URLSearchParams({ limit: String(remaining) });
+        if (configuration.viewId) query.set('view', configuration.viewId);
+        if (configuration.searchQuery) {
+          query.set('search', configuration.searchQuery);
         }
+        const response = await fetch(
+          `/api/workspaces/${workspaceId}/tables/${configuration.tableId}?${query}`,
+          { cache: 'no-store' }
+        );
+        if (!response.ok) {
+          throw new Error(
+            `Sample rows could not load for ${trigger.data.node.name}.`
+          );
+        }
+        const snapshot = (await response.json()) as GridSnapshot;
+        const rows = snapshot.rows.slice(0, remaining);
+        loaded[trigger.id] = {
+          provenance: {
+            graphIdentity: draftIdentity,
+            searchQuery: configuration.searchQuery,
+            tableId: configuration.tableId,
+            triggerNodeId: trigger.id,
+            viewId: configuration.viewId,
+          },
+          rows,
+        };
+        for (const row of rows) {
+          selectedRows.add(sampleRowKey(trigger.id, row.id));
+        }
+        remaining -= rows.length;
       }
-      setSampleRows(nextRows);
-      setSelectedSampleRows(nextSelection);
+      setLoadedSamples({
+        graphIdentity: draftIdentity,
+        selectedRows,
+        triggers: loaded,
+      });
       setSimulation(undefined);
     } catch (cause) {
       setMessage({ kind: 'error', text: readableError(cause) });
@@ -287,29 +333,25 @@ export function WorkflowEditor({
 
   function toggleSampleRow(triggerId: string, rowId: string) {
     const key = sampleRowKey(triggerId, rowId);
-    setSelectedSampleRows((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else if (next.size < 20) next.add(key);
-      return next;
+    setLoadedSamples((current) => {
+      if (!current || current.graphIdentity !== draftIdentity) return current;
+      const selectedRows = new Set(current.selectedRows);
+      if (selectedRows.has(key)) selectedRows.delete(key);
+      else if (selectedRows.size < 20) selectedRows.add(key);
+      return { ...current, selectedRows };
     });
   }
 
   function simulate() {
-    if (!draft) return;
+    if (!draft || !activeSamples) return;
     try {
       const rowsByTriggerId = Object.fromEntries(
-        Object.entries(sampleRows).map(([triggerId, rows]) => {
-          const trigger = nodes.find((node) => node.id === triggerId);
-          if (trigger?.data.node.kind !== 'trigger.table_rows') {
-            return [triggerId, []] as const;
-          }
-          const tableId = trigger.data.node.configuration.tableId;
-          return [
+        Object.entries(activeSamples.triggers).map(
+          ([triggerId, { provenance, rows }]) => [
             triggerId,
             rows
               .filter((row) =>
-                selectedSampleRows.has(sampleRowKey(triggerId, row.id))
+                activeSamples.selectedRows.has(sampleRowKey(triggerId, row.id))
               )
               .map((row) => ({
                 cells: Object.fromEntries(
@@ -319,17 +361,20 @@ export function WorkflowEditor({
                   ])
                 ),
                 rowId: row.id,
-                tableId,
+                searchQuery: provenance.searchQuery,
+                tableId: provenance.tableId,
+                triggerNodeId: provenance.triggerNodeId,
+                viewId: provenance.viewId,
               })),
-          ] as const;
-        })
+          ]
+        )
       );
       const simulation = simulateWorkflowGraph({
         graph: draft,
         rowsByTriggerId,
       });
       setSimulation({
-        graphKey: JSON.stringify(draft),
+        graphKey: workflowGraphIdentity(draft),
         overlay: workflowSimulationToCanvasOverlay(simulation, workspaceId),
       });
       setMessage({ kind: 'success', text: 'Local simulation complete.' });
@@ -428,27 +473,29 @@ export function WorkflowEditor({
             Clear simulation
           </button>
         ) : null}
-        {Object.entries(sampleRows).map(([triggerId, rows]) => {
-          const trigger = nodes.find((node) => node.id === triggerId);
-          return (
-            <fieldset key={triggerId}>
-              <legend>{trigger?.data.node.name ?? 'Table trigger'}</legend>
-              {rows.length === 0 ? <span>No sample rows.</span> : null}
-              {rows.map((row, index) => (
-                <label key={row.id}>
-                  <input
-                    checked={selectedSampleRows.has(
-                      sampleRowKey(triggerId, row.id)
-                    )}
-                    onChange={() => toggleSampleRow(triggerId, row.id)}
-                    type="checkbox"
-                  />
-                  Row {index + 1} · {row.id.slice(0, 8)}
-                </label>
-              ))}
-            </fieldset>
-          );
-        })}
+        {Object.entries(activeSamples?.triggers ?? {}).map(
+          ([triggerId, { rows }]) => {
+            const trigger = nodes.find((node) => node.id === triggerId);
+            return (
+              <fieldset key={triggerId}>
+                <legend>{trigger?.data.node.name ?? 'Table trigger'}</legend>
+                {rows.length === 0 ? <span>No sample rows.</span> : null}
+                {rows.map((row, index) => (
+                  <label key={row.id}>
+                    <input
+                      checked={activeSamples?.selectedRows.has(
+                        sampleRowKey(triggerId, row.id)
+                      )}
+                      onChange={() => toggleSampleRow(triggerId, row.id)}
+                      type="checkbox"
+                    />
+                    Row {index + 1} · {row.id.slice(0, 8)}
+                  </label>
+                ))}
+              </fieldset>
+            );
+          }
+        )}
       </section>
 
       <div className="workflow-editor-shell">
@@ -493,11 +540,18 @@ export function WorkflowEditor({
           </ReactFlow>
         </div>
 
-        <WorkflowNodeInspector
-          node={selectedNode}
-          onChange={updateSelectedNode}
-          resources={resources}
-        />
+        <div className="workflow-editor-sidebar">
+          <WorkflowConnectionForm
+            edges={edges}
+            nodes={nodes}
+            onConnect={connect}
+          />
+          <WorkflowNodeInspector
+            node={selectedNode}
+            onChange={updateSelectedNode}
+            resources={resources}
+          />
+        </div>
       </div>
       {diagnostics.length > 0 || message?.kind === 'error' ? (
         <div className="workflow-diagnostics grid-error" role="alert">
@@ -520,13 +574,18 @@ export function WorkflowEditor({
           {message.text}
         </p>
       ) : null}
+      {loadedSamples && !activeSamples ? (
+        <p className="workflow-overlay-mismatch" role="status">
+          The trigger or workflow changed. Load sample rows again.
+        </p>
+      ) : null}
       {simulation && !activeSimulationOverlay ? (
         <p className="workflow-overlay-mismatch" role="status">
           The graph changed after simulation. Run the simulation again.
         </p>
       ) : null}
       {runOverlay &&
-      draftKey !== initialGraphKey &&
+      draftIdentity !== initialGraphIdentity &&
       !activeSimulationOverlay ? (
         <p className="workflow-overlay-mismatch" role="status">
           Save the current draft before overlaying a durable run.

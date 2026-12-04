@@ -32,8 +32,14 @@ export interface WorkflowSimulationRow {
   readonly cells: Readonly<Record<string, WorkflowSimulationCell | undefined>>;
   /** Portable row ID. */
   readonly rowId: string;
+  /** Search context that selected the row. */
+  readonly searchQuery: string | null;
   /** Portable table ID. */
   readonly tableId: string;
+  /** Trigger node that selected the row. */
+  readonly triggerNodeId: string;
+  /** Saved-view context that selected the row. */
+  readonly viewId: string | null;
 }
 
 /** Input for deterministic local workflow simulation. */
@@ -48,22 +54,28 @@ export interface SimulateWorkflowGraphInput {
 
 /** Transient result for one simulated workflow step. */
 export interface WorkflowSimulationStepResult {
-  /** Attempt number; executed steps use one and skipped steps use zero. */
+  /** Attempt number; executed steps use one and non-executed steps use zero. */
   readonly attempt: 0 | 1;
   /** Optional explanation of simulated behavior. */
   readonly note?: string;
-  /** Number of rows processed by the step. */
-  readonly rowCount: number;
+  /** Number of rows processed, or null when synthetic output is required. */
+  readonly rowCount: number | null;
   /** Final simulated state. */
-  readonly status: 'skipped' | 'succeeded';
+  readonly status: 'indeterminate' | 'skipped' | 'succeeded';
 }
+
+/** Reason a simulated workflow route has its current result. */
+export type WorkflowSimulationRouteReason =
+  'indeterminate' | 'no_match' | 'selected' | 'upstream_inactive';
 
 /** Transient result for one simulated workflow route. */
 export interface WorkflowSimulationRouteResult {
   /** Whether at least one row used the route. */
   readonly active: boolean;
-  /** Number of rows that used the route. */
-  readonly rowCount: number;
+  /** Why the route has its current result. */
+  readonly reason: WorkflowSimulationRouteReason;
+  /** Number of rows that used the route, or null when it cannot be known. */
+  readonly rowCount: number | null;
   /** Portable rows that used the route. */
   readonly rows: readonly WorkflowSimulationRow[];
 }
@@ -99,54 +111,59 @@ export function simulateWorkflowGraph({
   const plan = compileWorkflowGraph(graph);
   const steps: Record<string, WorkflowSimulationStepResult> = {};
   const routes: Record<string, WorkflowSimulationRouteResult> = {};
-  const rowsByRouteId = new Map<string, readonly WorkflowSimulationRow[]>();
+  const resultsByRouteId = new Map<string, WorkflowSimulationRouteResult>();
 
   for (const step of plan.steps) {
-    const inputRows = workflowStepInputRows(
-      step,
-      rowsByTriggerId,
-      rowsByRouteId
-    );
-    const outputs = simulateWorkflowStep(step, inputRows);
-    steps[step.stepId] = outputs.result;
+    const input = workflowStepInput(step, rowsByTriggerId, resultsByRouteId);
+    const output = simulateWorkflowStep(step, input);
+    steps[step.stepId] = output.result;
     for (const route of step.outboundRoutes) {
-      const rows = outputRowsForRoute(route, outputs);
-      rowsByRouteId.set(route.edgeId, rows);
-      routes[route.edgeId] = {
-        active: rows.length > 0,
-        rowCount: rows.length,
-        rows,
-      };
+      const result = routeResult(route, output);
+      resultsByRouteId.set(route.edgeId, result);
+      routes[route.edgeId] = result;
     }
   }
 
   return { routes, steps };
 }
 
+type SimulatedStepInput =
+  | Readonly<{ kind: 'indeterminate' }>
+  | Readonly<{ kind: 'rows'; rows: readonly WorkflowSimulationRow[] }>
+  | Readonly<{ kind: 'upstream_inactive' }>;
+
 type SimulatedStepOutput = Readonly<{
   matched: readonly WorkflowSimulationRow[];
   rejected: readonly WorkflowSimulationRow[];
   result: WorkflowSimulationStepResult;
+  routeReason?: 'indeterminate' | 'upstream_inactive';
   rows: readonly WorkflowSimulationRow[];
 }>;
 
-function workflowStepInputRows(
+function workflowStepInput(
   step: CompiledWorkflowStep,
   rowsByTriggerId: SimulateWorkflowGraphInput['rowsByTriggerId'],
-  rowsByRouteId: ReadonlyMap<string, readonly WorkflowSimulationRow[]>
-): readonly WorkflowSimulationRow[] {
+  resultsByRouteId: ReadonlyMap<string, WorkflowSimulationRouteResult>
+): SimulatedStepInput {
   if (step.kind === 'trigger.table_rows') {
-    return rowsByTriggerId[step.stepId] ?? [];
+    return { kind: 'rows', rows: rowsByTriggerId[step.stepId] ?? [] };
   }
   const inboundRoute = step.inboundRoutes[0];
-  return inboundRoute ? (rowsByRouteId.get(inboundRoute.edgeId) ?? []) : [];
+  const inbound = inboundRoute
+    ? resultsByRouteId.get(inboundRoute.edgeId)
+    : undefined;
+  if (!inbound || inbound.reason === 'upstream_inactive') {
+    return { kind: 'upstream_inactive' };
+  }
+  if (inbound.reason === 'indeterminate') return { kind: 'indeterminate' };
+  return { kind: 'rows', rows: inbound.rows };
 }
 
 function simulateWorkflowStep(
   step: CompiledWorkflowStep,
-  inputRows: readonly WorkflowSimulationRow[]
+  input: SimulatedStepInput
 ): SimulatedStepOutput {
-  if (step.kind !== 'trigger.table_rows' && inputRows.length === 0) {
+  if (input.kind === 'upstream_inactive') {
     return {
       matched: [],
       rejected: [],
@@ -155,6 +172,25 @@ function simulateWorkflowStep(
         rowCount: 0,
         status: skippedWorkflowStepStatus(),
       },
+      routeReason: 'upstream_inactive',
+      rows: [],
+    };
+  }
+  if (input.kind === 'indeterminate') {
+    return indeterminateStep(
+      'Cannot determine this step because an upstream synthetic output is missing.'
+    );
+  }
+  if (step.kind !== 'trigger.table_rows' && input.rows.length === 0) {
+    return {
+      matched: [],
+      rejected: [],
+      result: {
+        attempt: 0,
+        rowCount: 0,
+        status: skippedWorkflowStepStatus(),
+      },
+      routeReason: 'upstream_inactive',
       rows: [],
     };
   }
@@ -165,7 +201,7 @@ function simulateWorkflowStep(
     }
     const matched: WorkflowSimulationRow[] = [];
     const rejected: WorkflowSimulationRow[] = [];
-    for (const row of inputRows) {
+    for (const row of input.rows) {
       (matchesGridViewFilterTree(step.configuration.filterTree, row.cells)
         ? matched
         : rejected
@@ -174,24 +210,59 @@ function simulateWorkflowStep(
     return {
       matched,
       rejected,
-      result: succeededWorkflowStepResult(inputRows.length),
+      result: succeededWorkflowStepResult(input.rows.length),
       rows: [],
     };
   }
 
+  if (step.kind === 'action.enrich_column') {
+    return indeterminateStep(
+      'Synthetic enrichment output is required to simulate downstream filters and branches.'
+    );
+  }
+
   const note =
-    step.kind === 'action.enrich_column'
-      ? 'Simulated; provider not called.'
-      : step.kind === 'destination.write_table'
-        ? 'Simulated; rows not written.'
-        : step.kind === 'destination.send_webhook'
-          ? 'Simulated; webhook not called.'
-          : undefined;
+    step.kind === 'destination.write_table'
+      ? 'Simulated; rows not written.'
+      : step.kind === 'destination.send_webhook'
+        ? 'Simulated; webhook not called.'
+        : undefined;
   return {
     matched: [],
     rejected: [],
-    result: succeededWorkflowStepResult(inputRows.length, note),
-    rows: inputRows,
+    result: succeededWorkflowStepResult(input.rows.length, note),
+    rows: input.rows,
+  };
+}
+
+function indeterminateStep(note: string): SimulatedStepOutput {
+  return {
+    matched: [],
+    rejected: [],
+    result: { attempt: 0, note, rowCount: null, status: 'indeterminate' },
+    routeReason: 'indeterminate',
+    rows: [],
+  };
+}
+
+function routeResult(
+  route: CompiledWorkflowRoute,
+  output: SimulatedStepOutput
+): WorkflowSimulationRouteResult {
+  if (output.routeReason) {
+    return {
+      active: false,
+      reason: output.routeReason,
+      rowCount: output.routeReason === 'indeterminate' ? null : 0,
+      rows: [],
+    };
+  }
+  const rows = outputRowsForRoute(route, output);
+  return {
+    active: rows.length > 0,
+    reason: rows.length > 0 ? 'selected' : 'no_match',
+    rowCount: rows.length,
+    rows,
   };
 }
 

@@ -19,6 +19,7 @@ describe('workflow overlay accessibility', () => {
             active: true,
             attempt: 2,
             errorMessage: 'Provider request failed safely.',
+            reason: 'selected',
             rowCount: 3,
             rowLinks: [{ href: rowHref, label: 'Open row 1' }],
             status: 'failed',
@@ -29,6 +30,7 @@ describe('workflow overlay accessibility', () => {
 
     expect(html).toContain('Matched');
     expect(html).toContain('failed · 3 rows · attempt 2');
+    expect(html).toContain('Selected rows used this route.');
     expect(html).toContain('Provider request failed safely.');
     expect(html).toContain('Open row 1');
     expect(html).toContain(rowHref.replaceAll('&', '&amp;'));

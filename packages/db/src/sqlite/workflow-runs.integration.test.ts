@@ -17,6 +17,7 @@ import {
   listSqliteWorkflowRuns,
   retrySqliteWorkflowStep,
   SqliteWorkflowRunConflictError,
+  SqliteWorkflowRunValidationError,
   SqliteWorkflowStepClaimLostError,
 } from './workflow-runs';
 import { outboxEvents, workflowRuns, workflowStepRuns } from './schema';
@@ -371,15 +372,24 @@ describe('SQLite workflow run engine', () => {
         )
       );
 
-    const [history] = await listSqliteWorkflowRuns(handle.db, {
+    const {
+      runs: [history],
+    } = await listSqliteWorkflowRuns(handle.db, {
       userId,
       workflowId: workflow.id,
       workspaceId,
     });
     expect(history).toBeDefined();
     const steps = new Map(history?.steps.map((step) => [step.stepId, step]));
+    const gridContext = {
+      searchQuery: null,
+      tableId: projectionTableId,
+      triggerNodeId: projectionTriggerId,
+      viewId: null,
+    };
     expect(steps.get(projectionTriggerId)?.outputSummary).toEqual([
       {
+        gridContext,
         handle: 'rows',
         rowCount: 7,
         sampleRows: rows.slice(0, 5),
@@ -388,6 +398,7 @@ describe('SQLite workflow run engine', () => {
     ]);
     expect(steps.get(projectionEnrichmentId)?.outputSummary).toEqual([
       {
+        gridContext,
         handle: 'rows',
         rowCount: 7,
         sampleRows: rows.slice(0, 5),
@@ -401,12 +412,14 @@ describe('SQLite workflow run engine', () => {
       errorMessage: 'A bounded error remains visible.',
       outputSummary: [
         {
+          gridContext,
           handle: 'matched',
           rowCount: 6,
           sampleRows: rows.slice(0, 5),
           truncated: true,
         },
         {
+          gridContext,
           handle: 'rejected',
           rowCount: 1,
           sampleRows: rows.slice(6),
@@ -436,7 +449,9 @@ describe('SQLite workflow run engine', () => {
           eq(workflowStepRuns.stepId, projectionTriggerId)
         )
       );
-    const [legacyHistory] = await listSqliteWorkflowRuns(handle.db, {
+    const {
+      runs: [legacyHistory],
+    } = await listSqliteWorkflowRuns(handle.db, {
       userId,
       workflowId: workflow.id,
       workspaceId,
@@ -446,6 +461,78 @@ describe('SQLite workflow run engine', () => {
         ?.outputSummary
     ).toEqual([]);
     expect(JSON.stringify(legacyHistory)).not.toContain('still private');
+  });
+
+  it('paginates newest-first without duplicates and scopes cursors to the tenant workflow', async () => {
+    const created = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        createSqliteWorkflowRun(handle.db, {
+          userId,
+          workflowId,
+          workspaceId,
+        })
+      )
+    );
+    for (const run of created) {
+      await handle.db
+        .update(workflowRuns)
+        .set({ createdAt: start })
+        .where(eq(workflowRuns.id, run.id));
+    }
+    const expectedIds = created
+      .map((run) => run.id)
+      .sort()
+      .reverse();
+
+    const first = await listSqliteWorkflowRuns(handle.db, {
+      limit: 2,
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    expect(first.runs.map((run) => run.id)).toEqual(expectedIds.slice(0, 2));
+    expect(first.nextCursor).toBeTypeOf('string');
+
+    const second = await listSqliteWorkflowRuns(handle.db, {
+      cursor: first.nextCursor,
+      limit: 2,
+      userId,
+      workflowId,
+      workspaceId,
+    });
+    expect(second.runs.map((run) => run.id)).toEqual(expectedIds.slice(2));
+    expect(second.nextCursor).toBeNull();
+    expect(
+      new Set([...first.runs, ...second.runs].map((run) => run.id)).size
+    ).toBe(4);
+
+    const otherWorkspaceId = '00000000-0000-4000-8000-000000000099';
+    await handle.client.executeMultiple(`
+      insert into workspaces (id, name, slug)
+        values ('${otherWorkspaceId}', 'Other Workflow Runs', 'other-workflow-runs');
+      insert into workspace_members (workspace_id, user_id, role)
+        values ('${otherWorkspaceId}', '${userId}', 'owner');
+    `);
+    const otherWorkflow = await createSqliteWorkflow(handle.db, {
+      graph: branchingGraph(),
+      name: 'Other workflow',
+      userId,
+      workspaceId: otherWorkspaceId,
+    });
+    await publishSqliteWorkflow(handle.db, {
+      expectedRevision: otherWorkflow.draftRevision,
+      userId,
+      workflowId: otherWorkflow.id,
+      workspaceId: otherWorkspaceId,
+    });
+    await expect(
+      listSqliteWorkflowRuns(handle.db, {
+        cursor: first.nextCursor,
+        userId,
+        workflowId: otherWorkflow.id,
+        workspaceId: otherWorkspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteWorkflowRunValidationError);
   });
 
   it('rejects an illegal completion transition before writing any run rows', async () => {

@@ -7,6 +7,7 @@ import {
   type WorkflowPublishDiagnostic,
   type WorkflowRowReference,
   type WorkflowSimulation,
+  type WorkflowSimulationRouteReason,
 } from '@byok-grid/domain';
 import type {
   Connection,
@@ -28,18 +29,28 @@ export interface WorkflowCanvasRowLink {
   label: string;
 }
 
+/** Saved grid context that selected workflow rows. */
+export interface WorkflowGridContext {
+  searchQuery: string | null;
+  tableId: string;
+  triggerNodeId: string;
+  viewId: string | null;
+}
+
 /** Transient status shown on a workflow node. */
 export interface WorkflowCanvasStepOverlay {
   attempt: number;
   errorMessage?: string;
   note?: string;
-  rowCount: number;
+  rowCount: number | null;
   status: string;
 }
 
 /** Transient status shown on a workflow route. */
 export interface WorkflowCanvasRouteOverlay extends WorkflowCanvasStepOverlay {
   active: boolean;
+  completeRowsLink?: WorkflowCanvasRowLink;
+  reason: WorkflowSimulationRouteReason;
   rowLinks: readonly WorkflowCanvasRowLink[];
 }
 
@@ -78,13 +89,23 @@ export interface WorkflowRunOverlay {
     outputSummary: Array<{
       handle: string;
       rowCount: number;
+      gridContext: WorkflowGridContext | null;
       sampleRows: WorkflowRowReference[];
       truncated: boolean;
     }>;
     status: string;
     stepId: string;
   }>;
+  workflowId: string;
+  workflowVersion: number;
   workspaceId: string;
+}
+
+/** Durable graph identity required before a run can decorate a canvas. */
+export interface WorkflowRunOverlayBinding {
+  graphDigest: string;
+  workflowId: string;
+  workflowVersion: number;
 }
 
 /** The transient React Flow representation of a portable workflow graph. */
@@ -275,7 +296,7 @@ export function decorateWorkflowCanvas(
       const targetName =
         nodesById.get(edge.target)?.data.node.name ?? 'workflow node';
       const statusText = routeOverlay
-        ? ` ${routeOverlay.rowCount} rows. ${routeOverlay.status}. Attempt ${routeOverlay.attempt}.`
+        ? ` ${workflowRowCountText(routeOverlay.rowCount)}. ${routeOverlay.status}. ${workflowRouteReasonText(routeOverlay.reason)} Attempt ${routeOverlay.attempt}.`
         : '';
       const accessibleDescription = `${sourceName} ${edge.data.branchLabel.toLowerCase()} branch to ${targetName}.${statusText}`;
       return {
@@ -302,19 +323,34 @@ export function workflowSimulationToCanvasOverlay(
 } {
   return {
     routes: Object.fromEntries(
-      Object.entries(simulation.routes).map(([edgeId, route]) => [
-        edgeId,
-        {
-          active: route.active,
-          attempt: route.active ? 1 : 0,
-          rowCount: route.rowCount,
-          rowLinks: route.rows.map((row, index) => ({
-            href: workflowRowHref(workspaceId, row),
-            label: `Open row ${index + 1}`,
-          })),
-          status: route.active ? 'simulated' : 'inactive',
-        },
-      ])
+      Object.entries(simulation.routes).map(([edgeId, route]) => {
+        const firstRow = route.rows[0];
+        const completeRowsLink =
+          route.rows.length > 5 && firstRow !== undefined
+            ? {
+                href: workflowGridHref(workspaceId, firstRow),
+                label: 'Open all relevant rows',
+              }
+            : undefined;
+        return [
+          edgeId,
+          {
+            active: route.active,
+            attempt:
+              route.reason === 'selected' || route.reason === 'no_match'
+                ? 1
+                : 0,
+            ...(completeRowsLink ? { completeRowsLink } : {}),
+            reason: route.reason,
+            rowCount: route.rowCount,
+            rowLinks: route.rows.slice(0, 5).map((row, index) => ({
+              href: workflowRowHref(workspaceId, row, row),
+              label: `Open row ${index + 1}`,
+            })),
+            status: workflowSimulationRouteStatus(route.reason),
+          },
+        ];
+      })
     ),
     steps: Object.fromEntries(
       Object.entries(simulation.steps).map(([stepId, step]) => [
@@ -330,11 +366,11 @@ export function workflowSimulationToCanvasOverlay(
   };
 }
 
-/** Adapts one durable run to overlays when it belongs to the active draft. */
+/** Adapts one durable run to overlays when it belongs to the active workflow version. */
 export function workflowRunToCanvasOverlay(
   model: WorkflowCanvasModel,
   run: WorkflowRunOverlay,
-  draftDigest: string
+  binding: WorkflowRunOverlayBinding
 ):
   | { kind: 'mismatch' }
   | {
@@ -342,7 +378,13 @@ export function workflowRunToCanvasOverlay(
       routes: Record<string, WorkflowCanvasRouteOverlay>;
       steps: Record<string, WorkflowCanvasStepOverlay>;
     } {
-  if (run.graphDigest !== draftDigest) return { kind: 'mismatch' };
+  if (
+    run.graphDigest !== binding.graphDigest ||
+    run.workflowId !== binding.workflowId ||
+    run.workflowVersion !== binding.workflowVersion
+  ) {
+    return { kind: 'mismatch' };
+  }
 
   const runSteps = new Map(run.steps.map((step) => [step.stepId, step]));
   const routes = Object.fromEntries(
@@ -352,20 +394,34 @@ export function workflowRunToCanvasOverlay(
         (summary) => summary.handle === edge.sourceHandle
       );
       const rowCount = handle?.rowCount ?? 0;
+      const reason = durableRouteReason(sourceStep?.status, rowCount);
       return [
         edge.id,
         {
-          active: rowCount > 0,
+          active: reason === 'selected',
           attempt: sourceStep?.attempt ?? 0,
+          ...(handle?.truncated && handle.gridContext
+            ? {
+                completeRowsLink: {
+                  href: workflowGridHref(run.workspaceId, handle.gridContext),
+                  label: 'Open all relevant rows',
+                },
+              }
+            : {}),
           ...(sourceStep?.errorMessage
             ? { errorMessage: shortCanvasError(sourceStep.errorMessage) }
             : {}),
+          reason,
           rowCount,
           rowLinks: (handle?.sampleRows ?? []).map((row, index) => ({
-            href: workflowRowHref(run.workspaceId, row),
+            href: workflowRowHref(
+              run.workspaceId,
+              row,
+              handle?.gridContext ?? undefined
+            ),
             label: `Open row ${index + 1}`,
           })),
-          status: sourceStep?.status ?? 'blocked',
+          status: durableRouteStatus(reason, sourceStep?.status),
         },
       ];
     })
@@ -408,17 +464,105 @@ export function workflowPortAriaLabel(
   return `${nodeName} ${portLabel.toLowerCase()} ${direction}`;
 }
 
+/** Builds an execution-semantic graph identity that ignores canvas layout. */
+export function workflowGraphIdentity(graph: WorkflowDraftGraph): string {
+  return JSON.stringify({
+    edges: graph.edges,
+    nodes: graph.nodes.map((node) => ({
+      configuration: node.configuration,
+      id: node.id,
+      kind: node.kind,
+      name: node.name,
+    })),
+    schemaVersion: graph.schemaVersion,
+  });
+}
+
 /** Builds the stable grid URL for a bounded workflow row reference. */
 export function workflowRowHref(
   workspaceId: string,
-  row: WorkflowRowReference
+  row: WorkflowRowReference,
+  context?: Pick<WorkflowGridContext, 'searchQuery' | 'viewId'>
 ): string {
+  const query = workflowGridQuery(workspaceId, {
+    searchQuery: context?.searchQuery ?? null,
+    tableId: row.tableId,
+    viewId: context?.viewId ?? null,
+  });
+  query.set('row', row.rowId);
+  return `/app?${query}`;
+}
+
+/** Builds the stable grid URL for all rows in one workflow grid context. */
+export function workflowGridHref(
+  workspaceId: string,
+  context: Pick<WorkflowGridContext, 'searchQuery' | 'tableId' | 'viewId'>
+): string {
+  return `/app?${workflowGridQuery(workspaceId, context)}`;
+}
+
+/** Builds a unique accessible label for one durable run selector. */
+export function workflowRunAccessibleLabel(run: {
+  createdAt: string;
+  id: string;
+  status: string;
+  workflowVersion: number;
+}): string {
+  return `Show run v${run.workflowVersion}, ${run.status}, ${new Date(run.createdAt).toISOString()}, ${run.id.slice(0, 8)} on canvas`;
+}
+
+function workflowGridQuery(
+  workspaceId: string,
+  context: Pick<WorkflowGridContext, 'searchQuery' | 'tableId' | 'viewId'>
+): URLSearchParams {
   const query = new URLSearchParams({
-    row: row.rowId,
-    table: row.tableId,
+    table: context.tableId,
     workspace: workspaceId,
   });
-  return `/app?${query}`;
+  if (context.viewId) query.set('view', context.viewId);
+  if (context.searchQuery) query.set('search', context.searchQuery);
+  return query;
+}
+
+function workflowSimulationRouteStatus(
+  reason: WorkflowSimulationRouteReason
+): string {
+  if (reason === 'selected') return 'simulated';
+  if (reason === 'no_match') return 'inactive';
+  if (reason === 'upstream_inactive') return 'skipped';
+  return 'indeterminate';
+}
+
+function durableRouteReason(
+  sourceStatus: string | undefined,
+  rowCount: number
+): WorkflowSimulationRouteReason {
+  if (rowCount > 0) return 'selected';
+  if (sourceStatus === 'succeeded') return 'no_match';
+  return 'upstream_inactive';
+}
+
+function durableRouteStatus(
+  reason: WorkflowSimulationRouteReason,
+  sourceStatus: string | undefined
+): string {
+  if (reason === 'selected') return sourceStatus ?? 'blocked';
+  if (reason === 'no_match') return 'inactive';
+  return sourceStatus === 'failed' ? 'failed' : 'skipped';
+}
+
+/** Explains one workflow route result without relying on color. */
+export function workflowRouteReasonText(
+  reason: WorkflowSimulationRouteReason
+): string {
+  if (reason === 'selected') return 'Selected rows used this route.';
+  if (reason === 'no_match') return 'No rows matched this route.';
+  if (reason === 'upstream_inactive') return 'The upstream route was inactive.';
+  return 'Synthetic output is required before this route can be determined.';
+}
+
+function workflowRowCountText(rowCount: number | null): string {
+  return rowCount === null ? 'Row count unknown' : `${rowCount} rows`;
 }
 
 function shortCanvasError(message: string): string {

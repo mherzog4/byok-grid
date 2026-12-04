@@ -40,7 +40,13 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ row?: string; table?: string; workspace?: string }>;
+  searchParams: Promise<{
+    row?: string;
+    search?: string;
+    table?: string;
+    view?: string;
+    workspace?: string;
+  }>;
 }) {
   const user = await getLocalOwner();
 
@@ -77,11 +83,18 @@ export default async function AppPage({
       userId: user.id,
       workspaceId: workspace.id,
     }),
-    getSqliteGridSnapshot(sqliteDb, {
-      tableId: table.id,
-      userId: user.id,
-      workspaceId: workspace.id,
-    }),
+    getSqliteGridSnapshot(
+      sqliteDb,
+      {
+        tableId: table.id,
+        userId: user.id,
+        workspaceId: workspace.id,
+      },
+      {
+        ...(requested.search ? { searchQuery: requested.search } : {}),
+        ...(requested.view ? { viewId: requested.view } : {}),
+      }
+    ),
     listSqliteConnectorColumnIdentities(sqliteDb, {
       tableId: table.id,
       userId: user.id,

@@ -53,8 +53,11 @@ export function WorkflowNodeView({
       {data.overlay ? (
         <div className="workflow-node-overlay">
           <span>
-            {data.overlay.status} · {data.overlay.rowCount} rows · attempt{' '}
-            {data.overlay.attempt}
+            {data.overlay.status} ·{' '}
+            {data.overlay.rowCount === null
+              ? 'row count unknown'
+              : `${data.overlay.rowCount} rows`}{' '}
+            · attempt {data.overlay.attempt}
           </span>
           {data.overlay.note ? <span>{data.overlay.note}</span> : null}
           {data.overlay.errorMessage ? (
