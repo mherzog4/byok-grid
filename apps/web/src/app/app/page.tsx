@@ -40,7 +40,7 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ table?: string; workspace?: string }>;
+  searchParams: Promise<{ row?: string; table?: string; workspace?: string }>;
 }) {
   const user = await getLocalOwner();
 
@@ -196,6 +196,7 @@ export default async function AppPage({
       />
 
       <GridEditor
+        focusedRowId={requested.row}
         initial={gridWithReadiness}
         webhookDestinations={webhookDestinations}
         writebackDestinations={writebackDestinations}

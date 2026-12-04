@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
   canWorkflowStepTransition,
+  transitionWorkflowStepState,
   type WorkflowStepEvent,
   type WorkflowStepState,
 } from './workflow-step-transition';
+
+const transitionResults: Partial<
+  Record<`${WorkflowStepState}:${WorkflowStepEvent}`, WorkflowStepState>
+> = {
+  'blocked:ACTIVATE': 'ready',
+  'blocked:SKIP': 'skipped',
+  'blocked:CANCEL': 'cancelled',
+  'ready:CLAIM': 'running',
+  'ready:CANCEL': 'cancelled',
+  'running:RECLAIM': 'running',
+  'running:COMPLETE': 'succeeded',
+  'running:RETRY': 'ready',
+  'running:FAIL': 'failed',
+  'running:CANCEL': 'cancelled',
+};
 
 const transitionMatrix = {
   blocked: {
@@ -93,6 +109,11 @@ describe('workflow step transitions', () => {
   it('restores every durable state and accepts only the 10 defined transitions', () => {
     for (const [state, events] of typedEntries(transitionMatrix)) {
       for (const [event, accepted] of typedEntries(events)) {
+        const expected = transitionResults[`${state}:${event}`] ?? null;
+        expect(
+          transitionWorkflowStepState(state, event),
+          `${state} + ${event}`
+        ).toBe(expected);
         expect(
           canWorkflowStepTransition(state, event),
           `${state} + ${event}`

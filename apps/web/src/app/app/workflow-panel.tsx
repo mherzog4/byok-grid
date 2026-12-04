@@ -11,6 +11,7 @@ import {
   type WorkflowEditorResources,
   type WorkflowEditorSubmission,
 } from './workflow-editor';
+import type { WorkflowRunOverlay } from './workflow-editor-model';
 
 const emptyGraph: WorkflowDraftGraph = {
   edges: [],
@@ -19,18 +20,8 @@ const emptyGraph: WorkflowDraftGraph = {
   viewport: { x: 0, y: 0, zoom: 1 },
 };
 
-interface WorkflowRunView {
+interface WorkflowRunView extends WorkflowRunOverlay {
   createdAt: string;
-  errorMessage: string | null;
-  id: string;
-  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
-  steps: Array<{
-    attempt: number;
-    errorMessage: string | null;
-    kind: string;
-    status: string;
-    stepId: string;
-  }>;
   workflowVersion: number;
 }
 
@@ -50,16 +41,23 @@ export function WorkflowPanel({
   const [error, setError] = useState<string>();
   const [running, setRunning] = useState(false);
   const [runs, setRuns] = useState<WorkflowRunView[]>([]);
+  const [selectedRunId, setSelectedRunId] = useState<string>();
   const active = workflows.find((workflow) => workflow.id === activeId);
+  const selectedRun = runs.find((run) => run.id === selectedRunId);
   const activeIdRef = useRef(activeId);
   const collectionUrl = `/api/workspaces/${workspaceId}/workflows`;
 
   useEffect(() => {
     if (!activeId) return;
     let cancelled = false;
-    void requestWorkflowRuns(`${collectionUrl}/${activeId}/runs`)
+    void requestWorkflowRuns(`${collectionUrl}/${activeId}/runs?limit=5`)
       .then((loaded) => {
-        if (!cancelled) setRuns(loaded);
+        if (!cancelled) {
+          setRuns(loaded);
+          setSelectedRunId((current) =>
+            loaded.some((run) => run.id === current) ? current : loaded[0]?.id
+          );
+        }
       })
       .catch((cause) => {
         if (!cancelled) {
@@ -76,7 +74,10 @@ export function WorkflowPanel({
   }, [activeId, collectionUrl]);
 
   function replaceWorkflow(workflow: SqliteWorkflowSummary) {
-    if (!workflows.some((item) => item.id === workflow.id)) setRuns([]);
+    if (!workflows.some((item) => item.id === workflow.id)) {
+      setRuns([]);
+      setSelectedRunId(undefined);
+    }
     setWorkflows((current) => {
       const found = current.some((item) => item.id === workflow.id);
       return found
@@ -142,7 +143,8 @@ export function WorkflowPanel({
       };
       if (!response.ok)
         throw new Error(body.error ?? 'The run could not start.');
-      setRuns((current) => [{ ...body, steps: [] }, ...current]);
+      setRuns((current) => [{ ...body, steps: [] }, ...current].slice(0, 5));
+      setSelectedRunId(body.id);
       await pollRun(active.id, body.id);
     } catch (cause) {
       setError(
@@ -158,7 +160,7 @@ export function WorkflowPanel({
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       if (activeIdRef.current !== workflowId) return;
       const latest = await requestWorkflowRuns(
-        `${collectionUrl}/${workflowId}/runs`
+        `${collectionUrl}/${workflowId}/runs?limit=5`
       );
       if (activeIdRef.current !== workflowId) return;
       setRuns(latest);
@@ -187,6 +189,7 @@ export function WorkflowPanel({
               selectWorkflow(undefined);
               setError(undefined);
               setRuns([]);
+              setSelectedRunId(undefined);
             }}
             type="button"
           >
@@ -202,7 +205,10 @@ export function WorkflowPanel({
               className={workflow.id === activeId ? 'active' : ''}
               key={workflow.id}
               onClick={() => {
-                if (workflow.id !== activeId) setRuns([]);
+                if (workflow.id !== activeId) {
+                  setRuns([]);
+                  setSelectedRunId(undefined);
+                }
                 selectWorkflow(workflow.id);
               }}
               type="button"
@@ -232,9 +238,18 @@ export function WorkflowPanel({
         <div className="workflow-runs" aria-live="polite">
           <strong>Recent runs</strong>
           {runs.length === 0 ? <span>No runs yet.</span> : null}
-          {runs.slice(0, 5).map((run) => (
+          {runs.map((run) => (
             <details key={run.id} open={run.status === 'running'}>
               <summary>
+                <label className="workflow-run-selector">
+                  <input
+                    checked={selectedRunId === run.id}
+                    name="workflow-overlay-run"
+                    onChange={() => setSelectedRunId(run.id)}
+                    type="radio"
+                  />
+                  Show on canvas
+                </label>
                 <span data-status={run.status}>{run.status}</span>
                 <small>v{run.workflowVersion}</small>
               </summary>
@@ -257,6 +272,7 @@ export function WorkflowPanel({
 
       <div className="workflow-editor-column">
         <WorkflowEditor
+          draftDigest={active?.draftDigest}
           initialGraph={active?.draftGraph ?? emptyGraph}
           initialName={active?.name ?? 'Untitled workflow'}
           key={active ? `${active.id}:${active.draftRevision}` : 'new'}
@@ -265,6 +281,8 @@ export function WorkflowPanel({
             await save(submission);
           }}
           resources={resources}
+          runOverlay={selectedRun}
+          workspaceId={workspaceId}
         />
         {error ? (
           <p className="grid-error" role="alert">

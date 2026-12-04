@@ -21,6 +21,7 @@ import type { RedactedRunEvidence } from '@byok-grid/security';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { mergeFocusedGridRow } from './grid-focused-row';
 
 type RunHistoryPage = {
   nextCursor: string | null;
@@ -28,10 +29,12 @@ type RunHistoryPage = {
 };
 
 export function GridEditor({
+  focusedRowId,
   initial,
   webhookDestinations,
   writebackDestinations,
 }: {
+  focusedRowId: string | undefined;
   initial: GridSnapshot;
   webhookDestinations: SqliteWebhookDestinationSummary[];
   writebackDestinations: SqliteWritebackDestinationSummary[];
@@ -78,6 +81,7 @@ export function GridEditor({
   const [startingBulk, setStartingBulk] = useState(false);
   const [cancellingBulk, setCancellingBulk] = useState(false);
   const gridScrollRef = useRef<HTMLElement>(null);
+  const focusedRowRef = useRef<HTMLDivElement>(null);
   const bulkColumn = snapshot.columns.find(
     (column) => column.id === bulkColumnId
   );
@@ -90,6 +94,39 @@ export function GridEditor({
   }, [initial]);
 
   const baseUrl = `/api/workspaces/${snapshot.workspaceId}/tables/${snapshot.table.id}`;
+
+  useEffect(() => {
+    if (!focusedRowId || snapshot.rows.some((row) => row.id === focusedRowId)) {
+      return;
+    }
+    let cancelled = false;
+    void fetch(`${baseUrl}/rows/${focusedRowId}`)
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error('The linked row could not be loaded.');
+        return (await response.json()) as GridSnapshot['rows'][number];
+      })
+      .then((row) => {
+        if (!cancelled) {
+          setSnapshot((current) => ({
+            ...current,
+            rows: mergeFocusedGridRow(current.rows, row),
+          }));
+        }
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'The linked row could not be loaded.'
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseUrl, focusedRowId, snapshot.rows]);
   const hasOutboundActions =
     activeWebhookDestinations.length > 0 ||
     activeWritebackDestinations.length > 0;
@@ -107,6 +144,27 @@ export function GridEditor({
     getScrollElement: () => gridScrollRef.current,
     overscan: 10,
   });
+
+  useEffect(() => {
+    if (!focusedRowId) return;
+    const index = snapshot.rows.findIndex((row) => row.id === focusedRowId);
+    if (index === -1) return;
+    rowVirtualizer.scrollToIndex(index, { align: 'center' });
+    let frame = 0;
+    let remainingFrames = 5;
+    const focusWhenMounted = () => {
+      if (focusedRowRef.current) {
+        focusedRowRef.current.focus();
+        return;
+      }
+      remainingFrames -= 1;
+      if (remainingFrames > 0) {
+        frame = requestAnimationFrame(focusWhenMounted);
+      }
+    };
+    frame = requestAnimationFrame(focusWhenMounted);
+    return () => cancelAnimationFrame(frame);
+  }, [focusedRowId, rowVirtualizer, snapshot.rows]);
 
   async function addRow() {
     setAddingRow(true);
@@ -446,7 +504,7 @@ export function GridEditor({
     const latest = (await response.json()) as GridSnapshot['rows'][number];
     setSnapshot((current) => ({
       ...current,
-      rows: current.rows.map((row) => (row.id === rowId ? latest : row)),
+      rows: mergeFocusedGridRow(current.rows, latest),
     }));
     return latest;
   }
@@ -944,15 +1002,28 @@ export function GridEditor({
               const rowIndex = virtualRow.index;
               return (
                 <div
-                  className="editable-grid-row virtual-grid-row"
+                  aria-label={
+                    row.id === focusedRowId
+                      ? `Focused row ${rowIndex + 1} in ${snapshot.table.name}`
+                      : undefined
+                  }
+                  className={`editable-grid-row virtual-grid-row${
+                    row.id === focusedRowId ? ' focused-row' : ''
+                  }`}
                   data-index={virtualRow.index}
                   key={virtualRow.key}
-                  ref={rowVirtualizer.measureElement}
+                  ref={(element) => {
+                    rowVirtualizer.measureElement(element);
+                    if (row.id === focusedRowId) {
+                      focusedRowRef.current = element;
+                    }
+                  }}
                   style={{
                     gridTemplateColumns,
                     minWidth: minimumGridWidth,
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
+                  tabIndex={row.id === focusedRowId ? -1 : undefined}
                 >
                   <span className="row-number">{rowIndex + 1}</span>
                   {snapshot.columns.map((column) => {

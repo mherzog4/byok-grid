@@ -381,13 +381,36 @@ describe.skipIf(!runE2e || !databaseUrl)(
       const runHistory = (await runHistoryResponse.json()) as Array<{
         id: string;
         status: string;
-        steps: Array<{ status: string }>;
+        steps: Array<{
+          destinationRowCount: number | null;
+          outputSummary: Array<{
+            handle: string;
+            rowCount: number;
+            sampleRows: Array<{ rowId: string; tableId: string }>;
+            truncated: boolean;
+          }>;
+          status: string;
+        }>;
       }>;
       expect(runHistory[0]?.id).toBe(run.id);
       if (drainDrillRows === null) {
         expect(runHistory[0]?.status).toBe('queued');
       }
       expect(runHistory[0]?.steps).toHaveLength(executionNodeIds.length);
+      expect(
+        runHistory[0]?.steps.every(
+          (step) =>
+            Array.isArray(step.outputSummary) &&
+            !Object.prototype.hasOwnProperty.call(step, 'output')
+        )
+      ).toBe(true);
+
+      const focusedRowResponse = await fetch(
+        `${appUrl}/app?workspace=${workspaceId}&table=${tableId}&row=${row.id}`
+      );
+      expect(focusedRowResponse.status).toBe(200);
+      expect(await focusedRowResponse.text()).toContain('Focused row');
+
       const storedRun = await one(
         'select workflow_version, graph_digest, status from workflow_runs where id = ?',
         run.id

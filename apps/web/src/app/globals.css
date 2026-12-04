@@ -2312,6 +2312,52 @@ input:focus {
   gap: 10px;
 }
 
+.workflow-simulation {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 18px;
+}
+
+.workflow-simulation > div {
+  display: grid;
+  gap: 3px;
+  margin-right: auto;
+}
+
+.workflow-simulation > div > span,
+.workflow-simulation fieldset span,
+.workflow-simulation label {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.workflow-simulation fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  width: 100%;
+}
+
+.workflow-simulation legend {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 5px;
+}
+
+.workflow-simulation label {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+}
+
 .workflow-editor-shell {
   display: grid;
   grid-template-columns: 180px minmax(420px, 1fr) 250px;
@@ -2377,6 +2423,40 @@ input:focus {
 .workflow-node.selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgb(184 243 74 / 12%);
+}
+
+.workflow-node.invalid {
+  border-color: #ff8e86;
+}
+
+.workflow-node.warning {
+  border-color: #f1bd5c;
+}
+
+.workflow-node-overlay,
+.workflow-node-diagnostic {
+  display: grid;
+  font-size: 9px;
+  gap: 3px;
+  line-height: 1.35;
+  margin-top: 8px;
+}
+
+.workflow-node-overlay {
+  color: var(--text);
+}
+
+.workflow-node-diagnostic,
+.workflow-edge-diagnostic,
+.workflow-overlay-mismatch {
+  color: #ff9b9b;
+}
+
+.virtual-grid-row.focused-row,
+.virtual-grid-row:focus {
+  background: rgb(105 166 255 / 10%);
+  box-shadow: inset 0 0 0 2px #69a6ff;
+  outline: 0;
 }
 
 .workflow-node > p {
@@ -2450,19 +2530,87 @@ input:focus {
   gap: 16px;
 }
 
+.workflow-node-output .react-flow__handle.error {
+  background: #ff8e86;
+  box-shadow: 0 0 0 3px rgb(255 142 134 / 18%);
+}
+
+.workflow-node-output .react-flow__handle.warning {
+  background: #f1bd5c;
+  box-shadow: 0 0 0 3px rgb(241 189 92 / 18%);
+}
+
+.workflow-edge-label {
+  background: #181c19;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  display: grid;
+  font-size: 9px;
+  gap: 3px;
+  max-width: 190px;
+  padding: 5px 7px;
+  pointer-events: all;
+  position: absolute;
+}
+
+.workflow-edge-label[data-tone='positive'] > strong {
+  color: var(--accent);
+}
+
+.workflow-edge-label[data-tone='negative'] > strong {
+  color: #ff9b9b;
+}
+
+.workflow-edge-label[data-tone='neutral'] > strong {
+  color: #8bbaff;
+}
+
+.workflow-edge-overlay,
+.workflow-edge-row-links {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.workflow-edge-row-links a {
+  color: #8bbaff;
+}
+
 .workflow-inspector > span,
 .workflow-inspector-note,
-.workflow-editor-hint {
+.workflow-editor-hint,
+.workflow-overlay-mismatch {
   color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
 }
 
 .workflow-editor-hint,
+.workflow-overlay-mismatch,
 .workflow-editor > .grid-error,
 .workflow-editor > .grid-success {
   border-top: 1px solid var(--line);
   padding: 13px 18px;
+}
+
+.workflow-diagnostics p,
+.workflow-diagnostics ul {
+  margin: 0;
+}
+
+.workflow-diagnostics ul {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+}
+
+.workflow-run-selector {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  font-size: 9px;
+  gap: 4px;
 }
 
 .workflow-canvas .react-flow__controls button {

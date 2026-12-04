@@ -1,7 +1,10 @@
-import type {
-  CompiledWorkflowPlan,
-  CompiledWorkflowStep,
-  WorkflowNodeKind,
+import {
+  MAXIMUM_WORKFLOW_ROW_BATCH_SIZE,
+  workflowRowBatchSchema,
+  type CompiledWorkflowPlan,
+  type CompiledWorkflowStep,
+  type WorkflowNodeKind,
+  type WorkflowRowReference,
 } from '@byok-grid/domain';
 import {
   canWorkflowStepTransition,
@@ -74,13 +77,22 @@ export interface SqliteWorkflowRunSummary {
   workspaceId: string;
 }
 
+export interface SqliteWorkflowStepOutputSummary {
+  handle: string;
+  rowCount: number;
+  sampleRows: WorkflowRowReference[];
+  truncated: boolean;
+}
+
 export interface SqliteWorkflowRunDetails extends SqliteWorkflowRunSummary {
   steps: Array<{
     attempt: number;
+    destinationRowCount: number | null;
     errorCode: string | null;
     errorMessage: string | null;
     finishedAt: Date | null;
     kind: WorkflowNodeKind;
+    outputSummary: SqliteWorkflowStepOutputSummary[];
     startedAt: Date | null;
     status:
       | 'blocked'
@@ -242,10 +254,15 @@ export async function listSqliteWorkflowRuns(
       ...(stepsByRun.get(step.runId) ?? []),
       {
         attempt: step.attempt,
+        destinationRowCount: summarizeDestinationRowCount(
+          step.stepKind,
+          step.output
+        ),
         errorCode: step.errorCode,
         errorMessage: step.errorMessage,
         finishedAt: step.finishedAt,
         kind: step.stepKind,
+        outputSummary: summarizeWorkflowStepOutput(step.stepKind, step.output),
         startedAt: step.startedAt,
         status: step.status,
         stepId: step.stepId,
@@ -1046,6 +1063,57 @@ function assertClaimId(claimId: string): void {
       'The workflow step claim identifier is invalid.'
     );
   }
+}
+
+function summarizeWorkflowStepOutput(
+  kind: WorkflowNodeKind,
+  output: unknown
+): SqliteWorkflowStepOutputSummary[] {
+  const handles =
+    kind === 'logic.filter'
+      ? ['matched', 'rejected']
+      : kind === 'trigger.table_rows' || kind === 'action.enrich_column'
+        ? ['rows']
+        : [];
+  const summaries: SqliteWorkflowStepOutputSummary[] = [];
+  if (!isUnknownRecord(output)) return summaries;
+  for (const handle of handles) {
+    const batch = workflowRowBatchSchema.safeParse(output[handle]);
+    if (!batch.success) continue;
+    summaries.push({
+      handle,
+      rowCount: batch.data.rows.length,
+      sampleRows: batch.data.rows.slice(0, 5),
+      truncated: batch.data.rows.length > 5,
+    });
+  }
+  return summaries;
+}
+
+function summarizeDestinationRowCount(
+  kind: WorkflowNodeKind,
+  output: unknown
+): number | null {
+  const field =
+    kind === 'destination.send_webhook'
+      ? 'deliveredRows'
+      : kind === 'destination.write_table'
+        ? 'writtenRows'
+        : null;
+  if (!field || !isUnknownRecord(output)) return null;
+  const count = output[field];
+  return typeof count === 'number' &&
+    Number.isSafeInteger(count) &&
+    count >= 0 &&
+    count <= MAXIMUM_WORKFLOW_ROW_BATCH_SIZE
+    ? count
+    : null;
+}
+
+function isUnknownRecord(
+  value: unknown
+): value is Readonly<Record<string, unknown>> {
+  return Boolean(value) && !Array.isArray(value) && typeof value === 'object';
 }
 
 function parseJsonValue<T>(value: T, maximumBytes: number): T {
