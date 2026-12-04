@@ -18,8 +18,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: "postgres:17.10-alpine3.24@sha256:\
-          742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193"
+        image: postgres:17.10-alpine3.24@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
         env:
           POSTGRES_DB: byok_grid
           POSTGRES_PASSWORD: postgres
@@ -67,18 +66,15 @@ jobs:
           PGPASSWORD: postgres
         run: >-
           psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d byok_grid
-          -c "CREATE ROLE byok_grid_web LOGIN PASSWORD 'byok-grid-web-ci'
-          NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"
-          -c "CREATE ROLE byok_grid_worker LOGIN PASSWORD 'byok-grid-worker-ci'
-          NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT BYPASSRLS"
+          -c "CREATE ROLE byok_grid_web LOGIN PASSWORD 'byok-grid-web-ci' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"
+          -c "CREATE ROLE byok_grid_worker LOGIN PASSWORD 'byok-grid-worker-ci' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT BYPASSRLS"
 
       - name: Apply SQLite migrations
         run: npm run db:migrate
 
       - name: Apply legacy PostgreSQL compatibility migrations
         env:
-          MIGRATION_DATABASE_URL: "postgresql://postgres:postgres@\
-            127.0.0.1:5432/byok_grid"
+          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/byok_grid
         run: npm run db:postgres:migrate
 
       - name: Check formatting
@@ -109,12 +105,9 @@ jobs:
 
       - name: Run legacy PostgreSQL compatibility tests
         env:
-          RLS_DATABASE_URL: "postgresql://byok_grid_web:byok-grid-web-ci@\
-            127.0.0.1:5432/byok_grid"
-          RLS_WORKER_DATABASE_URL: "postgresql://byok_grid_worker:\
-            byok-grid-worker-ci@127.0.0.1:5432/byok_grid"
-          TEST_DATABASE_URL: "postgresql://postgres:postgres@\
-            127.0.0.1:5432/byok_grid"
+          RLS_DATABASE_URL: postgresql://byok_grid_web:byok-grid-web-ci@127.0.0.1:5432/byok_grid
+          RLS_WORKER_DATABASE_URL: postgresql://byok_grid_worker:byok-grid-worker-ci@127.0.0.1:5432/byok_grid
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/byok_grid
         run: npm test --workspace=@byok-grid/db
 
       - name: Build production artifacts
@@ -129,20 +122,15 @@ jobs:
       - name: Build production container targets
         run: |
           docker build --target web --tag byok-grid-web:ci .
-          docker build --target workflow-worker \
-            --tag byok-grid-workflow-worker:ci .
+          docker build --target workflow-worker --tag byok-grid-workflow-worker:ci .
           docker build --target migration --tag byok-grid-migration:ci .
           docker build --target maintenance --tag byok-grid-maintenance:ci .
-          docker build --target connector-runner \
-            --tag byok-grid-connector-runner:ci .
-          docker build --target airbyte-destination \
-            --tag byok-grid-airbyte-destination:ci .
-          docker build --target analytics-projector \
-            --tag byok-grid-analytics-projector:ci .
+          docker build --target connector-runner --tag byok-grid-connector-runner:ci .
+          docker build --target airbyte-destination --tag byok-grid-airbyte-destination:ci .
+          docker build --target analytics-projector --tag byok-grid-analytics-projector:ci .
 
       - name: Set up Trivy
-        # v0.2.6
-        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
         with:
           version: v0.70.0
           cache: true
@@ -176,14 +164,12 @@ jobs:
           output="$(docker run --rm byok-grid-connector-runner:ci \
             --image-smoke)"
           test "$output" = \
-            '{"marker":"BYOK_GRID_IMAGE_SMOKE_READY",'\
-            '"target":"connector-runner"}'
+            '{"marker":"BYOK_GRID_IMAGE_SMOKE_READY","target":"connector-runner"}'
 
       - name: Assert minimal SQLite-only Node runtime images
         run: |
           set -euo pipefail
-          maintenance_volume="byok-grid-ci-maintenance-${GITHUB_RUN_ID}"
-          maintenance_volume+="-${GITHUB_RUN_ATTEMPT}"
+          maintenance_volume="byok-grid-ci-maintenance-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           trap 'docker volume rm --force "$maintenance_volume" >/dev/null' EXIT
           images=(
             byok-grid-web:ci
@@ -194,55 +180,19 @@ jobs:
             byok-grid-analytics-projector:ci
           )
           for image in "${images[@]}"; do
-            docker run --rm --entrypoint sh "$image" -c \
-              'test ! -e /usr/local/bin/npm &&
-              test ! -e /usr/local/bin/npx &&
-              test ! -e /usr/local/lib/node_modules/npm'
+            docker run --rm --entrypoint sh "$image" -c 'test ! -e /usr/local/bin/npm && test ! -e /usr/local/bin/npx && test ! -e /usr/local/lib/node_modules/npm'
           done
-          docker run --rm --entrypoint node \
-            byok-grid-workflow-worker:ci -e \
-            "let leaked=false; \
-            try { require.resolve('postgres'); leaked=true } \
-            catch {} \
-            if (leaked) process.exit(1)"
-          docker run --rm --entrypoint node \
-            byok-grid-analytics-projector:ci -e \
-            "let leaked=false; \
-            try { require.resolve('postgres'); leaked=true } \
-            catch {} \
-            if (leaked) process.exit(1)"
-          docker run --rm --entrypoint node \
-            byok-grid-workflow-worker:ci -e \
-            "const { existsSync } = require('node:fs'); \
-            if (['/app/node_modules/drizzle-kit', \
-            '/app/node_modules/@esbuild-kit/core-utils', \
-            '/app/node_modules/@esbuild-kit/esm-loader'].some(existsSync)) \
-            process.exit(1)"
-          docker run --rm --entrypoint node \
-            byok-grid-workflow-worker:ci --import tsx \
-            --input-type=module -e \
-            "await import('./packages/connectors/src/sandbox-schema.ts')"
-          docker run --rm --entrypoint node \
-            byok-grid-workflow-worker:ci --import tsx \
-            --input-type=module -e \
-            "await import('./packages/db/src/sqlite/operational-metrics.ts'); \
-            await import( \
-            './apps/workflow-worker/src/operational-metrics.ts')"
-          docker run --rm --entrypoint node \
-            byok-grid-workflow-worker:ci -e \
-            "require.resolve('prom-client')"
+          docker run --rm --entrypoint node byok-grid-workflow-worker:ci -e "let leaked=false; try { require.resolve('postgres'); leaked=true } catch {} if (leaked) process.exit(1)"
+          docker run --rm --entrypoint node byok-grid-analytics-projector:ci -e "let leaked=false; try { require.resolve('postgres'); leaked=true } catch {} if (leaked) process.exit(1)"
+          docker run --rm --entrypoint node byok-grid-workflow-worker:ci -e "const { existsSync } = require('node:fs'); if (['/app/node_modules/drizzle-kit', '/app/node_modules/@esbuild-kit/core-utils', '/app/node_modules/@esbuild-kit/esm-loader'].some(existsSync)) process.exit(1)"
+          docker run --rm --entrypoint node byok-grid-workflow-worker:ci --import tsx --input-type=module -e "await import('./packages/connectors/src/sandbox-schema.ts')"
+          docker run --rm --entrypoint node byok-grid-workflow-worker:ci --import tsx --input-type=module -e "await import('./packages/db/src/sqlite/operational-metrics.ts'); await import('./apps/workflow-worker/src/operational-metrics.ts')"
+          docker run --rm --entrypoint node byok-grid-workflow-worker:ci -e "require.resolve('prom-client')"
           docker volume create "$maintenance_volume"
-          docker run --rm --volume "$maintenance_volume:/data" \
-            -e SQLITE_DATABASE_URL=file:/data/ci.sqlite \
-            byok-grid-migration:ci
-          docker run --rm --volume "$maintenance_volume:/data" \
-            -e SQLITE_DATABASE_URL=file:/data/ci.sqlite \
-            byok-grid-maintenance:ci backup /data/backups/ci.sqlite
-          docker run --rm --volume "$maintenance_volume:/data" \
-            byok-grid-maintenance:ci verify /data/backups/ci.sqlite
-          docker run --rm --volume "$maintenance_volume:/data" \
-            byok-grid-maintenance:ci restore /data/backups/ci.sqlite \
-            /data/restored/ci.sqlite
+          docker run --rm --volume "$maintenance_volume:/data" -e SQLITE_DATABASE_URL=file:/data/ci.sqlite byok-grid-migration:ci
+          docker run --rm --volume "$maintenance_volume:/data" -e SQLITE_DATABASE_URL=file:/data/ci.sqlite byok-grid-maintenance:ci backup /data/backups/ci.sqlite
+          docker run --rm --volume "$maintenance_volume:/data" byok-grid-maintenance:ci verify /data/backups/ci.sqlite
+          docker run --rm --volume "$maintenance_volume:/data" byok-grid-maintenance:ci restore /data/backups/ci.sqlite /data/restored/ci.sqlite
 
       - name: Verify connector SDK package contents
         run: npm run pack:connector-sdk
