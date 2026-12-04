@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowDraftGraph } from './workflow-policy';
 import {
+  parseWorkflowSimulationFixtureDraft,
   simulateWorkflowGraph,
   type WorkflowSimulationRow,
 } from './workflow-simulation';
 
 const ids = {
   column: '00000000-0000-4000-8000-000000000011',
+  otherColumn: '00000000-0000-4000-8000-000000000012',
   destinationMatched: '00000000-0000-4000-8000-000000000004',
   destinationRejected: '00000000-0000-4000-8000-000000000005',
   edgeActionFilter: '00000000-0000-4000-8000-000000000103',
@@ -117,15 +119,49 @@ function simulationRow(rowId: string, value: number): WorkflowSimulationRow {
   };
 }
 
-function simulate(rows: readonly WorkflowSimulationRow[]) {
+function simulate(
+  rows: readonly WorkflowSimulationRow[],
+  syntheticNodeOutputs: Parameters<
+    typeof simulateWorkflowGraph
+  >[0]['syntheticNodeOutputs'] = {}
+) {
   return simulateWorkflowGraph({
     graph,
     rowsByTriggerId: { [ids.trigger]: rows },
+    syntheticNodeOutputs,
   });
 }
 
 describe('workflow simulation', () => {
-  it('never chooses a filter branch without synthetic enrichment output', () => {
+  it('uses synthetic enrichment output to resolve matched and rejected branches', () => {
+    const result = simulate([matchedRow, rejectedRow], {
+      [ids.enrich]: {
+        [matchedRow.rowId]: { type: 'number', value: 20 },
+        [rejectedRow.rowId]: { type: 'number', value: 5 },
+      },
+    });
+
+    expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
+      active: true,
+      reason: 'selected',
+      rowCount: 1,
+      rows: [expect.objectContaining({ rowId: matchedRow.rowId })],
+    });
+    expect(result.routes[ids.edgeFilterRejected]).toMatchObject({
+      active: true,
+      reason: 'selected',
+      rowCount: 1,
+      rows: [expect.objectContaining({ rowId: rejectedRow.rowId })],
+    });
+    expect(result.steps[ids.enrich]).toEqual({
+      attempt: 1,
+      note: 'Used synthetic enrichment output; provider was not called.',
+      rowCount: 2,
+      status: 'succeeded',
+    });
+  });
+
+  it('marks branches that depend on missing synthetic enrichment output indeterminate', () => {
     const result = simulate([matchedRow, rejectedRow]);
 
     expect(result.routes[ids.edgeFilterMatched]).toEqual({
@@ -139,6 +175,57 @@ describe('workflow simulation', () => {
       reason: 'indeterminate',
       rowCount: null,
       rows: [],
+    });
+  });
+
+  it('resolves a downstream filter that uses only unrelated known values', () => {
+    const unrelatedGraph: WorkflowDraftGraph = {
+      ...graph,
+      nodes: graph.nodes.map((node) => {
+        if (node.kind !== 'logic.filter') return node;
+        return {
+          ...node,
+          configuration: {
+            filterTree: {
+              children: [
+                {
+                  columnId: ids.otherColumn,
+                  operator: 'number_gt' as const,
+                  value: 10,
+                },
+              ],
+              combinator: 'and' as const,
+            },
+          },
+        };
+      }),
+    };
+    const row = {
+      ...matchedRow,
+      cells: {
+        ...matchedRow.cells,
+        [ids.otherColumn]: {
+          status: 'succeeded' as const,
+          value: { type: 'number' as const, value: 20 },
+        },
+      },
+    };
+    const result = simulateWorkflowGraph({
+      graph: unrelatedGraph,
+      rowsByTriggerId: { [ids.trigger]: [row] },
+      syntheticNodeOutputs: {},
+    });
+
+    expect(result.steps[ids.enrich]).toMatchObject({ status: 'indeterminate' });
+    expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
+      active: true,
+      reason: 'selected',
+      rowCount: 1,
+    });
+    expect(result.routes[ids.edgeFilterRejected]).toMatchObject({
+      active: false,
+      reason: 'no_match',
+      rowCount: 0,
     });
   });
 
@@ -177,15 +264,14 @@ describe('workflow simulation', () => {
   it('marks enrichment output and downstream branches indeterminate', () => {
     const result = simulate([matchedRow]);
 
-    expect(result.routes[ids.edgeActionFilter]).toEqual({
-      active: false,
-      reason: 'indeterminate',
-      rowCount: null,
-      rows: [],
+    expect(result.routes[ids.edgeActionFilter]).toMatchObject({
+      active: true,
+      reason: 'selected',
+      rowCount: 1,
     });
     expect(result.steps[ids.enrich]).toEqual({
       attempt: 0,
-      note: 'Synthetic enrichment output is required to simulate downstream filters and branches.',
+      note: 'Synthetic enrichment output is missing for one or more rows.',
       rowCount: null,
       status: 'indeterminate',
     });
@@ -242,6 +328,60 @@ describe('workflow simulation', () => {
     );
 
     expect(() => simulate(rows)).toThrow(/more than 20 rows/);
+  });
+
+  it('rejects malformed synthetic output', () => {
+    expect(() =>
+      simulateWorkflowGraph({
+        graph,
+        rowsByTriggerId: { [ids.trigger]: [matchedRow] },
+        syntheticNodeOutputs: {
+          [ids.enrich]: {
+            [matchedRow.rowId]: { type: 'number', value: Number.NaN },
+          },
+        },
+      })
+    ).toThrow();
+  });
+
+  it('rejects more than 20 synthetic fixtures', () => {
+    expect(() =>
+      simulateWorkflowGraph({
+        graph,
+        rowsByTriggerId: { [ids.trigger]: [matchedRow] },
+        syntheticNodeOutputs: {
+          [ids.enrich]: Object.fromEntries(
+            Array.from({ length: 21 }, (_, index) => [
+              `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+              { type: 'number' as const, value: index },
+            ])
+          ),
+        },
+      })
+    ).toThrow(/more than 20 synthetic fixtures/);
+  });
+
+  it('bounds JSON fixture size and depth', () => {
+    expect(() =>
+      parseWorkflowSimulationFixtureDraft(
+        'json',
+        JSON.stringify({
+          one: {
+            two: {
+              three: {
+                four: { five: { six: { seven: { eight: { nine: true } } } } },
+              },
+            },
+          },
+        })
+      )
+    ).toThrow(/8 levels/);
+    expect(() =>
+      parseWorkflowSimulationFixtureDraft(
+        'json',
+        JSON.stringify('x'.repeat(16_385))
+      )
+    ).toThrow(/16 KiB/);
   });
 
   it('returns deterministic results', () => {

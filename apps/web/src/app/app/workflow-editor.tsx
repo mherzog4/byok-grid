@@ -6,6 +6,7 @@ import {
   simulateWorkflowGraph,
   workflowDraftGraphSchema,
   workflowGraphSchema,
+  type EditableInputValueType,
   type WorkflowDraftGraph,
   type WorkflowGraph,
   type WorkflowNodeKind,
@@ -32,6 +33,8 @@ import {
   workflowCanvasToDraft,
   workflowDraftToCanvas,
   updateWorkflowSampleSelection,
+  updateWorkflowSyntheticFixtureDrafts,
+  validateWorkflowSyntheticFixtureDrafts,
   workflowGraphIdentity,
   workflowRunToCanvasOverlay,
   workflowSampleSelectionIdentity,
@@ -40,8 +43,10 @@ import {
   type WorkflowCanvasNode,
   type WorkflowCanvasNodeValue,
   type WorkflowRunOverlay,
+  type WorkflowSyntheticFixtureDrafts,
 } from './workflow-editor-model';
 import { WorkflowEdgeView } from './workflow-edge';
+import { WorkflowSyntheticFixtureEditor } from './workflow-synthetic-fixture-editor';
 import { WorkflowNodeView } from './workflow-node';
 
 const edgeTypes = { workflow: WorkflowEdgeView };
@@ -53,6 +58,7 @@ export interface WorkflowEditorResources {
     kind: 'connector' | 'formula' | 'function' | 'input';
     name: string;
     tableId: string;
+    valueType: GridSnapshot['columns'][number]['valueType'];
   }>;
   tables: ReadonlyArray<{ id: string; name: string }>;
   webhookDestinations: ReadonlyArray<{ id: string; name: string }>;
@@ -122,6 +128,10 @@ export function WorkflowEditor({
   const [operation, setOperation] = useState<'publish' | 'save'>();
   const [loadingSamples, setLoadingSamples] = useState(false);
   const [loadedSamples, setLoadedSamples] = useState<LoadedWorkflowSamples>();
+  const [syntheticFixtureDrafts, setSyntheticFixtureDrafts] =
+    useState<WorkflowSyntheticFixtureDrafts>({});
+  const [syntheticFixtureLimitError, setSyntheticFixtureLimitError] =
+    useState<string>();
   const [simulation, setSimulation] = useState<{
     graphKey: string;
     overlay: ReturnType<typeof workflowSimulationToCanvasOverlay>;
@@ -177,8 +187,12 @@ export function WorkflowEditor({
     loadedSamples && loadedSamples.graphIdentity === draftIdentity
       ? loadedSamples
       : undefined;
+  const syntheticFixtureValidation = useMemo(
+    () => validateWorkflowSyntheticFixtureDrafts(syntheticFixtureDrafts),
+    [syntheticFixtureDrafts]
+  );
   const activeSampleKey = activeSamples
-    ? workflowSampleSelectionIdentity(activeSamples)
+    ? workflowSampleSelectionIdentity(activeSamples, syntheticFixtureDrafts)
     : undefined;
   const activeSimulationOverlay =
     simulation &&
@@ -209,6 +223,40 @@ export function WorkflowEditor({
   const hasSampleRows = Object.values(activeSamples?.triggers ?? {}).some(
     ({ rows }) => rows.length > 0
   );
+  const selectedFixtureRows = Object.entries(
+    activeSamples?.triggers ?? {}
+  ).flatMap(([triggerId, { rows }]) => {
+    const triggerName =
+      nodes.find((node) => node.id === triggerId)?.data.node.name ??
+      'Table trigger';
+    return rows.flatMap((row, index) =>
+      activeSamples?.selectedRows.has(sampleRowKey(triggerId, row.id))
+        ? [
+            {
+              id: row.id,
+              label: `${triggerName} row ${index + 1} · ${row.id.slice(0, 8)}`,
+            },
+          ]
+        : []
+    );
+  });
+  const syntheticFixtureNodes = nodes.flatMap((node) => {
+    const value = node.data.node;
+    if (value.kind !== 'action.enrich_column') return [];
+    const column = resources.columns.find(
+      (candidate) => candidate.id === value.configuration.columnId
+    );
+    return [
+      {
+        columnName: column?.name ?? 'Configured output',
+        id: node.id,
+        name: value.name,
+        valueType: syntheticFixtureValueType(column?.valueType),
+      },
+    ];
+  });
+  const hasSyntheticFixtureErrors =
+    Object.keys(syntheticFixtureValidation.errors).length > 0;
 
   function onNodesChange(changes: Parameters<typeof onNodesChangeBase>[0]) {
     onNodesChangeBase(changes);
@@ -334,6 +382,8 @@ export function WorkflowEditor({
         }),
         triggers: loaded,
       });
+      setSyntheticFixtureDrafts({});
+      setSyntheticFixtureLimitError(undefined);
       setSimulation(undefined);
     } catch (cause) {
       setMessage({ kind: 'error', text: readableError(cause) });
@@ -344,6 +394,7 @@ export function WorkflowEditor({
 
   function toggleSampleRow(triggerId: string, rowId: string) {
     const key = sampleRowKey(triggerId, rowId);
+    const removing = activeSamples?.selectedRows.has(key) ?? false;
     setLoadedSamples((current) =>
       !current || current.graphIdentity !== draftIdentity
         ? current
@@ -355,14 +406,58 @@ export function WorkflowEditor({
             }),
           }
     );
+    if (removing) {
+      setSyntheticFixtureDrafts((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([, fixture]) => fixture?.rowId !== rowId
+          )
+        )
+      );
+      setSyntheticFixtureLimitError(undefined);
+    }
     setSimulation(undefined);
     setMessage((current) =>
       current?.kind === 'success' ? undefined : current
     );
   }
 
+  function changeSyntheticFixture(
+    nodeId: string,
+    rowId: string,
+    valueType: EditableInputValueType,
+    fixtureDraft: string
+  ) {
+    const updated = updateWorkflowSyntheticFixtureDrafts(
+      syntheticFixtureDrafts,
+      {
+        draft: fixtureDraft,
+        kind: 'set',
+        nodeId,
+        rowId,
+        valueType,
+      }
+    );
+    setSyntheticFixtureDrafts(updated.drafts);
+    setSyntheticFixtureLimitError(updated.error);
+    setSimulation(undefined);
+  }
+
+  function clearSyntheticFixture(nodeId: string, rowId: string) {
+    setSyntheticFixtureDrafts(
+      (current) =>
+        updateWorkflowSyntheticFixtureDrafts(current, {
+          kind: 'clear',
+          nodeId,
+          rowId,
+        }).drafts
+    );
+    setSyntheticFixtureLimitError(undefined);
+    setSimulation(undefined);
+  }
+
   function simulate() {
-    if (!draft || !activeSamples) return;
+    if (!draft || !activeSamples || hasSyntheticFixtureErrors) return;
     try {
       const rowsByTriggerId = Object.fromEntries(
         Object.entries(activeSamples.triggers).map(
@@ -391,11 +486,15 @@ export function WorkflowEditor({
       const simulation = simulateWorkflowGraph({
         graph: draft,
         rowsByTriggerId,
+        syntheticNodeOutputs: syntheticFixtureValidation.outputs,
       });
       setSimulation({
         graphKey: workflowGraphIdentity(draft),
         overlay: workflowSimulationToCanvasOverlay(simulation, workspaceId),
-        sampleKey: workflowSampleSelectionIdentity(activeSamples),
+        sampleKey: workflowSampleSelectionIdentity(
+          activeSamples,
+          syntheticFixtureDrafts
+        ),
       });
       setMessage({ kind: 'success', text: 'Local simulation complete.' });
     } catch (cause) {
@@ -482,7 +581,11 @@ export function WorkflowEditor({
           {loadingSamples ? 'Loading…' : 'Load sample rows'}
         </button>
         <button
-          disabled={!hasSampleRows || selectedSampleCount === 0}
+          disabled={
+            !hasSampleRows ||
+            selectedSampleCount === 0 ||
+            hasSyntheticFixtureErrors
+          }
           onClick={simulate}
           type="button"
         >
@@ -516,6 +619,19 @@ export function WorkflowEditor({
             );
           }
         )}
+        <WorkflowSyntheticFixtureEditor
+          drafts={syntheticFixtureDrafts}
+          errors={syntheticFixtureValidation.errors}
+          nodes={syntheticFixtureNodes}
+          onChange={changeSyntheticFixture}
+          onClear={clearSyntheticFixture}
+          rows={selectedFixtureRows}
+        />
+        {syntheticFixtureLimitError ? (
+          <p className="grid-error" role="alert">
+            {syntheticFixtureLimitError}
+          </p>
+        ) : null}
       </section>
 
       <div className="workflow-editor-shell">
@@ -913,6 +1029,12 @@ function missingResourceMessage(kind: WorkflowNodeKind): string {
 
 function sampleRowKey(triggerId: string, rowId: string): string {
   return `${triggerId}:${rowId}`;
+}
+
+function syntheticFixtureValueType(
+  valueType: GridSnapshot['columns'][number]['valueType'] | undefined
+): EditableInputValueType {
+  return valueType && valueType !== 'empty' ? valueType : 'json';
 }
 
 function readableError(cause: unknown): string {

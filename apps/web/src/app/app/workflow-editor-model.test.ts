@@ -3,6 +3,8 @@ import {
   canConnectWorkflowNodes,
   decorateWorkflowCanvas,
   updateWorkflowSampleSelection,
+  updateWorkflowSyntheticFixtureDrafts,
+  validateWorkflowSyntheticFixtureDrafts,
   workflowCanvasToDraft,
   workflowDraftToCanvas,
   workflowGraphIdentity,
@@ -12,6 +14,7 @@ import {
   workflowRunToCanvasOverlay,
   workflowSampleSelectionIdentity,
   workflowSimulationToCanvasOverlay,
+  workflowSyntheticFixtureKey,
   type WorkflowSampleSelection,
 } from './workflow-editor-model';
 
@@ -273,7 +276,89 @@ describe('workflow editor model', () => {
     });
   });
 
-  it('invalidates simulation identity for every selection and provenance change', () => {
+  it('validates typed synthetic fixtures with bounded accessible errors', () => {
+    const numberKey = workflowSyntheticFixtureKey(filterId, rowId);
+    const valid = validateWorkflowSyntheticFixtureDrafts({
+      [numberKey]: {
+        draft: '42',
+        nodeId: filterId,
+        rowId,
+        valueType: 'number',
+      },
+    });
+    expect(valid).toEqual({
+      errors: {},
+      outputs: {
+        [filterId]: { [rowId]: { type: 'number', value: 42 } },
+      },
+    });
+
+    const invalid = validateWorkflowSyntheticFixtureDrafts({
+      [numberKey]: {
+        draft: '{"nested":',
+        nodeId: filterId,
+        rowId,
+        valueType: 'json',
+      },
+    });
+    expect(invalid.outputs).toEqual({});
+    expect(invalid.errors[numberKey]).toBe('Enter valid JSON.');
+  });
+
+  it('caps transient synthetic fixtures at 20 and lets users clear them', () => {
+    let drafts = {};
+    for (let index = 0; index < 20; index += 1) {
+      const row = `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+      const updated = updateWorkflowSyntheticFixtureDrafts(drafts, {
+        draft: String(index),
+        kind: 'set',
+        nodeId: filterId,
+        rowId: row,
+        valueType: 'number',
+      });
+      expect(updated.error).toBeUndefined();
+      drafts = updated.drafts;
+    }
+    const rejected = updateWorkflowSyntheticFixtureDrafts(drafts, {
+      draft: '21',
+      kind: 'set',
+      nodeId: filterId,
+      rowId: '00000000-0000-4000-8000-000000000099',
+      valueType: 'number',
+    });
+    expect(rejected.error).toContain('20 synthetic outputs');
+    expect(Object.keys(rejected.drafts)).toHaveLength(20);
+
+    const cleared = updateWorkflowSyntheticFixtureDrafts(drafts, {
+      kind: 'clear',
+      nodeId: filterId,
+      rowId: '00000000-0000-4000-8000-000000000000',
+    });
+    expect(Object.keys(cleared.drafts)).toHaveLength(19);
+  });
+
+  it('keeps synthetic fixtures out of the portable graph', () => {
+    const canvas = workflowDraftToCanvas(draft());
+    const fixtureDrafts = updateWorkflowSyntheticFixtureDrafts(
+      {},
+      {
+        draft: 'synthetic-only-value',
+        kind: 'set',
+        nodeId: filterId,
+        rowId,
+        valueType: 'text',
+      }
+    ).drafts;
+
+    expect(
+      JSON.stringify(
+        workflowCanvasToDraft(canvas.nodes, canvas.edges, canvas.viewport)
+      )
+    ).not.toContain('synthetic-only-value');
+    expect(fixtureDrafts).not.toEqual({});
+  });
+
+  it('invalidates simulation identity for every selection, provenance, and fixture change', () => {
     const trigger = {
       provenance: {
         graphIdentity: 'graph-1',
@@ -333,6 +418,35 @@ describe('workflow editor model', () => {
         provenance: { ...trigger.provenance, searchQuery: 'new search' },
       })
     ).not.toBe(identity(oneSelected));
+
+    const fixtures = updateWorkflowSyntheticFixtureDrafts(
+      {},
+      {
+        draft: 'first',
+        kind: 'set',
+        nodeId: filterId,
+        rowId,
+        valueType: 'text',
+      }
+    ).drafts;
+    const changedFixtures = updateWorkflowSyntheticFixtureDrafts(fixtures, {
+      draft: 'second',
+      kind: 'set',
+      nodeId: filterId,
+      rowId,
+      valueType: 'text',
+    }).drafts;
+    expect(
+      workflowSampleSelectionIdentity(
+        { selectedRows: oneSelected, triggers: { [triggerId]: trigger } },
+        fixtures
+      )
+    ).not.toBe(
+      workflowSampleSelectionIdentity(
+        { selectedRows: oneSelected, triggers: { [triggerId]: trigger } },
+        changedFixtures
+      )
+    );
   });
 
   it('does not decorate a run from another graph digest', () => {

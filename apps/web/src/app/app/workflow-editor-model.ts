@@ -1,12 +1,16 @@
 import {
+  MAXIMUM_WORKFLOW_SIMULATION_FIXTURES,
+  parseWorkflowSimulationFixtureDraft,
   workflowDraftGraphSchema,
   workflowNodePorts,
+  type EditableInputValueType,
   type WorkflowDraftGraph,
   type WorkflowEdge,
   type WorkflowNode,
   type WorkflowPublishDiagnostic,
   type WorkflowRowReference,
   type WorkflowSimulation,
+  type WorkflowSimulationNodeOutputs,
   type WorkflowSimulationRouteReason,
 } from '@byok-grid/domain';
 import type {
@@ -55,6 +59,24 @@ export type WorkflowSampleSelectionChange =
   | { kind: 'remove'; rowKey: string }
   | { kind: 'select_all'; rowKeys: readonly string[] }
   | { kind: 'toggle'; rowKey: string };
+
+/** One transient synthetic enrichment output as entered by the user. */
+export interface WorkflowSyntheticFixtureDraft {
+  draft: string;
+  nodeId: string;
+  rowId: string;
+  valueType: EditableInputValueType;
+}
+
+/** Transient synthetic enrichment drafts keyed by node and row. */
+export type WorkflowSyntheticFixtureDrafts = Readonly<
+  Record<string, WorkflowSyntheticFixtureDraft | undefined>
+>;
+
+/** An edit to transient synthetic enrichment output. */
+export type WorkflowSyntheticFixtureChange =
+  | { kind: 'clear'; nodeId: string; rowId: string }
+  | (WorkflowSyntheticFixtureDraft & { kind: 'set' });
 
 export type WorkflowCanvasRouteReason =
   WorkflowSimulationRouteReason | 'pending';
@@ -548,10 +570,89 @@ export function updateWorkflowSampleSelection(
   return selectedRows;
 }
 
+/** Applies one bounded synthetic fixture edit to transient editor state. */
+export function updateWorkflowSyntheticFixtureDrafts(
+  current: WorkflowSyntheticFixtureDrafts,
+  change: WorkflowSyntheticFixtureChange
+): { drafts: WorkflowSyntheticFixtureDrafts; error?: string } {
+  const key = workflowSyntheticFixtureKey(change.nodeId, change.rowId);
+  if (change.kind === 'clear') {
+    const drafts = { ...current };
+    delete drafts[key];
+    return { drafts };
+  }
+  if (
+    current[key] === undefined &&
+    Object.values(current).filter((fixture) => fixture !== undefined).length >=
+      MAXIMUM_WORKFLOW_SIMULATION_FIXTURES
+  ) {
+    return {
+      drafts: current,
+      error: `A local simulation can include at most ${MAXIMUM_WORKFLOW_SIMULATION_FIXTURES} synthetic outputs.`,
+    };
+  }
+  return {
+    drafts: {
+      ...current,
+      [key]: {
+        draft: change.draft,
+        nodeId: change.nodeId,
+        rowId: change.rowId,
+        valueType: change.valueType,
+      },
+    },
+  };
+}
+
+/** Parses transient fixture drafts into typed simulator input and field errors. */
+export function validateWorkflowSyntheticFixtureDrafts(
+  drafts: WorkflowSyntheticFixtureDrafts
+): {
+  errors: Readonly<Record<string, string>>;
+  outputs: WorkflowSimulationNodeOutputs;
+} {
+  const errors: Record<string, string> = {};
+  const outputs: Record<
+    string,
+    Record<string, ReturnType<typeof parseWorkflowSimulationFixtureDraft>>
+  > = {};
+  for (const [key, fixture] of Object.entries(drafts)) {
+    if (!fixture) continue;
+    try {
+      const nodeOutputs = outputs[fixture.nodeId] ?? {};
+      nodeOutputs[fixture.rowId] = parseWorkflowSimulationFixtureDraft(
+        fixture.valueType,
+        fixture.draft
+      );
+      outputs[fixture.nodeId] = nodeOutputs;
+    } catch (cause) {
+      errors[key] =
+        cause instanceof Error
+          ? cause.message
+          : 'Enter a valid synthetic output.';
+    }
+  }
+  return { errors, outputs };
+}
+
+/** Builds a stable key for one node-and-row synthetic output. */
+export function workflowSyntheticFixtureKey(
+  nodeId: string,
+  rowId: string
+): string {
+  return `${nodeId}:${rowId}`;
+}
+
 export function workflowSampleSelectionIdentity(
-  selection: WorkflowSampleSelection
+  selection: WorkflowSampleSelection,
+  fixtureDrafts: WorkflowSyntheticFixtureDrafts = {}
 ): string {
   return JSON.stringify({
+    fixtureDrafts: Object.entries(fixtureDrafts)
+      .filter((entry): entry is [string, WorkflowSyntheticFixtureDraft] =>
+        Boolean(entry[1])
+      )
+      .sort(([left], [right]) => left.localeCompare(right)),
     selectedRows: [...selection.selectedRows].sort(),
     triggers: Object.entries(selection.triggers)
       .sort(([left], [right]) => left.localeCompare(right))

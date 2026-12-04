@@ -2358,6 +2358,51 @@ input:focus {
   gap: 5px;
 }
 
+.workflow-synthetic-fixtures {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  width: 100%;
+}
+
+.workflow-synthetic-fixtures > div {
+  display: grid;
+  gap: 3px;
+}
+
+.workflow-synthetic-fixture {
+  align-items: center;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(150px, 1fr) minmax(180px, 2fr) auto;
+  width: 100%;
+}
+
+.workflow-synthetic-fixture input,
+.workflow-synthetic-fixture select,
+.workflow-synthetic-fixture textarea {
+  background: #0d100e;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  padding: 7px 8px;
+  width: 100%;
+}
+
+.workflow-synthetic-fixture textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.workflow-synthetic-fixture p {
+  color: var(--danger);
+  font-size: 10px;
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
 .workflow-editor-shell {
   display: grid;
   grid-template-columns: 180px minmax(420px, 1fr) 250px;

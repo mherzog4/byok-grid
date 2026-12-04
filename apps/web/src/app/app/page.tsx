@@ -279,6 +279,7 @@ export default async function AppPage({
             kind: column.kind,
             name: column.name,
             tableId: table.id,
+            valueType: column.valueType,
           })),
           tables,
           webhookDestinations,

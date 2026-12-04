@@ -1,7 +1,15 @@
-import type { CellValue } from './cell-values';
 import {
+  cellValueSchema,
+  parseEditableCellDraft,
+  type CellValue,
+  type EditableInputValueType,
+} from './cell-values';
+import {
+  isGridViewFilterGroup,
   matchesGridViewFilterTree,
   type GridViewFilterCellStatus,
+  type GridViewFilterGroup,
+  type GridViewFilterNode,
 } from './grid-view-policy';
 import {
   compileWorkflowGraph,
@@ -17,6 +25,15 @@ import {
 
 /** Maximum number of selected rows accepted by one local simulation. */
 export const MAXIMUM_WORKFLOW_SIMULATION_ROWS = 20;
+
+/** Maximum number of synthetic node outputs accepted by one local simulation. */
+export const MAXIMUM_WORKFLOW_SIMULATION_FIXTURES = 20;
+
+/** Maximum UTF-8 size of one synthetic output draft. */
+export const MAXIMUM_WORKFLOW_SIMULATION_FIXTURE_BYTES = 16 * 1_024;
+
+/** Maximum nesting depth of one synthetic JSON output. */
+export const MAXIMUM_WORKFLOW_SIMULATION_JSON_DEPTH = 8;
 
 /** Portable cell data used by local workflow simulation. */
 export interface WorkflowSimulationCell {
@@ -42,6 +59,11 @@ export interface WorkflowSimulationRow {
   readonly viewId: string | null;
 }
 
+/** Synthetic cell values keyed first by enrichment node ID, then row ID. */
+export type WorkflowSimulationNodeOutputs = Readonly<
+  Record<string, Readonly<Record<string, CellValue | undefined>> | undefined>
+>;
+
 /** Input for deterministic local workflow simulation. */
 export interface SimulateWorkflowGraphInput {
   /** Structurally valid portable workflow draft to compile and simulate. */
@@ -50,6 +72,8 @@ export interface SimulateWorkflowGraphInput {
   readonly rowsByTriggerId: Readonly<
     Record<string, readonly WorkflowSimulationRow[] | undefined>
   >;
+  /** Transient synthetic enrichment outputs keyed by node and row. */
+  readonly syntheticNodeOutputs?: WorkflowSimulationNodeOutputs;
 }
 
 /** Transient result for one simulated workflow step. */
@@ -89,14 +113,32 @@ export interface WorkflowSimulation {
 }
 
 /**
+ * Parses one bounded synthetic output draft into a portable cell value.
+ *
+ * @throws {TypeError} When the draft exceeds the size or JSON depth limit.
+ */
+export function parseWorkflowSimulationFixtureDraft(
+  valueType: EditableInputValueType,
+  draft: string
+): CellValue {
+  if (utf8ByteLength(draft) > MAXIMUM_WORKFLOW_SIMULATION_FIXTURE_BYTES) {
+    throw new TypeError('Synthetic output cannot exceed 16 KiB.');
+  }
+  return parseWorkflowSimulationFixtureValue(
+    parseEditableCellDraft(valueType, draft)
+  );
+}
+
+/**
  * Simulates a publishable workflow with selected rows and no external effects.
  *
- * @throws {RangeError} When more than 20 rows are selected across all triggers.
- * @throws {ZodError} When the graph is not publishable.
+ * @throws {RangeError} When more than 20 rows or synthetic fixtures are supplied.
+ * @throws {ZodError} When the graph or a synthetic output is malformed.
  */
 export function simulateWorkflowGraph({
   graph,
   rowsByTriggerId,
+  syntheticNodeOutputs = {},
 }: SimulateWorkflowGraphInput): WorkflowSimulation {
   const selectedRowCount = Object.values(rowsByTriggerId).reduce(
     (total, rows) => total + (rows?.length ?? 0),
@@ -107,46 +149,67 @@ export function simulateWorkflowGraph({
       `A workflow simulation cannot include more than ${MAXIMUM_WORKFLOW_SIMULATION_ROWS} rows.`
     );
   }
+  const parsedSyntheticNodeOutputs =
+    parseSyntheticNodeOutputs(syntheticNodeOutputs);
 
   const plan = compileWorkflowGraph(graph);
   const steps: Record<string, WorkflowSimulationStepResult> = {};
   const routes: Record<string, WorkflowSimulationRouteResult> = {};
-  const resultsByRouteId = new Map<string, WorkflowSimulationRouteResult>();
+  const resultsByRouteId = new Map<string, SimulatedRouteResult>();
 
   for (const step of plan.steps) {
     const input = workflowStepInput(step, rowsByTriggerId, resultsByRouteId);
-    const output = simulateWorkflowStep(step, input);
+    const output = simulateWorkflowStep(
+      step,
+      input,
+      parsedSyntheticNodeOutputs[step.stepId]
+    );
     steps[step.stepId] = output.result;
     for (const route of step.outboundRoutes) {
       const result = routeResult(route, output);
       resultsByRouteId.set(route.edgeId, result);
-      routes[route.edgeId] = result;
+      const { simulatedRows: _simulatedRows, ...publicResult } = result;
+      routes[route.edgeId] = publicResult;
     }
   }
 
   return { routes, steps };
 }
 
+type SimulatedRow = Readonly<{
+  row: WorkflowSimulationRow;
+  unknownColumnIds: ReadonlySet<string>;
+}>;
+
 type SimulatedStepInput =
   | Readonly<{ kind: 'indeterminate' }>
-  | Readonly<{ kind: 'rows'; rows: readonly WorkflowSimulationRow[] }>
+  | Readonly<{ kind: 'rows'; rows: readonly SimulatedRow[] }>
   | Readonly<{ kind: 'upstream_inactive' }>;
 
 type SimulatedStepOutput = Readonly<{
-  matched: readonly WorkflowSimulationRow[];
-  rejected: readonly WorkflowSimulationRow[];
+  matched: readonly SimulatedRow[];
+  rejected: readonly SimulatedRow[];
   result: WorkflowSimulationStepResult;
   routeReason?: 'indeterminate' | 'upstream_inactive';
-  rows: readonly WorkflowSimulationRow[];
+  rows: readonly SimulatedRow[];
 }>;
+
+type SimulatedRouteResult = WorkflowSimulationRouteResult &
+  Readonly<{ simulatedRows: readonly SimulatedRow[] }>;
 
 function workflowStepInput(
   step: CompiledWorkflowStep,
   rowsByTriggerId: SimulateWorkflowGraphInput['rowsByTriggerId'],
-  resultsByRouteId: ReadonlyMap<string, WorkflowSimulationRouteResult>
+  resultsByRouteId: ReadonlyMap<string, SimulatedRouteResult>
 ): SimulatedStepInput {
   if (step.kind === 'trigger.table_rows') {
-    return { kind: 'rows', rows: rowsByTriggerId[step.stepId] ?? [] };
+    return {
+      kind: 'rows',
+      rows: (rowsByTriggerId[step.stepId] ?? []).map((row) => ({
+        row,
+        unknownColumnIds: new Set<string>(),
+      })),
+    };
   }
   const inboundRoute = step.inboundRoutes[0];
   const inbound = inboundRoute
@@ -156,12 +219,13 @@ function workflowStepInput(
     return { kind: 'upstream_inactive' };
   }
   if (inbound.reason === 'indeterminate') return { kind: 'indeterminate' };
-  return { kind: 'rows', rows: inbound.rows };
+  return { kind: 'rows', rows: inbound.simulatedRows };
 }
 
 function simulateWorkflowStep(
   step: CompiledWorkflowStep,
-  input: SimulatedStepInput
+  input: SimulatedStepInput,
+  syntheticOutputs: Readonly<Record<string, CellValue | undefined>> | undefined
 ): SimulatedStepOutput {
   if (input.kind === 'upstream_inactive') {
     return {
@@ -199,26 +263,78 @@ function simulateWorkflowStep(
     if (!('filterTree' in step.configuration)) {
       throw new Error('A compiled filter step has invalid configuration.');
     }
-    const matched: WorkflowSimulationRow[] = [];
-    const rejected: WorkflowSimulationRow[] = [];
+    const matched: SimulatedRow[] = [];
+    const rejected: SimulatedRow[] = [];
+    let unresolved = false;
     for (const row of input.rows) {
-      (matchesGridViewFilterTree(step.configuration.filterTree, row.cells)
-        ? matched
-        : rejected
-      ).push(row);
+      const outcome = evaluateFilterTree(step.configuration.filterTree, row);
+      if (outcome === 'unknown') unresolved = true;
+      else (outcome ? matched : rejected).push(row);
     }
-    return {
-      matched,
-      rejected,
-      result: succeededWorkflowStepResult(input.rows.length),
-      rows: [],
-    };
+    return unresolved
+      ? {
+          matched: [],
+          rejected: [],
+          result: {
+            attempt: 0,
+            note: 'Synthetic enrichment output is required to resolve this filter.',
+            rowCount: null,
+            status: 'indeterminate',
+          },
+          routeReason: 'indeterminate',
+          rows: [],
+        }
+      : {
+          matched,
+          rejected,
+          result: succeededWorkflowStepResult(input.rows.length),
+          rows: [],
+        };
   }
 
   if (step.kind === 'action.enrich_column') {
-    return indeterminateStep(
-      'Synthetic enrichment output is required to simulate downstream filters and branches.'
-    );
+    const configuration = step.configuration;
+    if (!('columnId' in configuration)) {
+      throw new Error('A compiled enrichment step has invalid configuration.');
+    }
+    const { columnId } = configuration;
+    let missingOutput = false;
+    const rows = input.rows.map((simulatedRow) => {
+      const value = syntheticOutputs?.[simulatedRow.row.rowId];
+      const unknownColumnIds = new Set(simulatedRow.unknownColumnIds);
+      if (value === undefined) {
+        missingOutput = true;
+        unknownColumnIds.add(columnId);
+        return { ...simulatedRow, unknownColumnIds };
+      }
+      unknownColumnIds.delete(columnId);
+      return {
+        row: {
+          ...simulatedRow.row,
+          cells: {
+            ...simulatedRow.row.cells,
+            [columnId]: { status: 'succeeded' as const, value },
+          },
+        },
+        unknownColumnIds,
+      };
+    });
+    return {
+      matched: [],
+      rejected: [],
+      result: missingOutput
+        ? {
+            attempt: 0,
+            note: 'Synthetic enrichment output is missing for one or more rows.',
+            rowCount: null,
+            status: 'indeterminate',
+          }
+        : succeededWorkflowStepResult(
+            input.rows.length,
+            'Used synthetic enrichment output; provider was not called.'
+          ),
+      rows,
+    };
   }
 
   const note =
@@ -248,31 +364,133 @@ function indeterminateStep(note: string): SimulatedStepOutput {
 function routeResult(
   route: CompiledWorkflowRoute,
   output: SimulatedStepOutput
-): WorkflowSimulationRouteResult {
+): SimulatedRouteResult {
   if (output.routeReason) {
     return {
       active: false,
       reason: output.routeReason,
       rowCount: output.routeReason === 'indeterminate' ? null : 0,
       rows: [],
+      simulatedRows: [],
     };
   }
-  const rows = outputRowsForRoute(route, output);
+  const simulatedRows = outputRowsForRoute(route, output);
   return {
-    active: rows.length > 0,
-    reason: rows.length > 0 ? 'selected' : 'no_match',
-    rowCount: rows.length,
-    rows,
+    active: simulatedRows.length > 0,
+    reason: simulatedRows.length > 0 ? 'selected' : 'no_match',
+    rowCount: simulatedRows.length,
+    rows: simulatedRows.map(({ row }) => row),
+    simulatedRows,
   };
 }
 
 function outputRowsForRoute(
   route: CompiledWorkflowRoute,
   output: SimulatedStepOutput
-): readonly WorkflowSimulationRow[] {
+): readonly SimulatedRow[] {
   if (route.sourceHandle === 'matched') return output.matched;
   if (route.sourceHandle === 'rejected') return output.rejected;
   return output.rows;
+}
+
+function evaluateFilterTree(
+  filterTree: GridViewFilterGroup,
+  row: SimulatedRow
+): boolean | 'unknown' {
+  if (filterTree.children.length === 0) return true;
+  const outcomes = filterTree.children.map((child) =>
+    evaluateFilterNode(child, row)
+  );
+  if (filterTree.combinator === 'and') {
+    if (outcomes.includes(false)) return false;
+    return outcomes.includes('unknown') ? 'unknown' : true;
+  }
+  if (outcomes.includes(true)) return true;
+  return outcomes.includes('unknown') ? 'unknown' : false;
+}
+
+function evaluateFilterNode(
+  node: GridViewFilterNode,
+  row: SimulatedRow
+): boolean | 'unknown' {
+  if (isGridViewFilterGroup(node)) return evaluateFilterTree(node, row);
+  if (row.unknownColumnIds.has(node.columnId)) return 'unknown';
+  return matchesGridViewFilterTree(
+    { children: [node], combinator: 'and' },
+    row.row.cells
+  );
+}
+
+function parseSyntheticNodeOutputs(
+  outputs: WorkflowSimulationNodeOutputs
+): WorkflowSimulationNodeOutputs {
+  const fixtures = Object.values(outputs).flatMap((rows) =>
+    Object.entries(rows ?? {}).filter((entry) => entry[1] !== undefined)
+  );
+  if (fixtures.length > MAXIMUM_WORKFLOW_SIMULATION_FIXTURES) {
+    throw new RangeError(
+      `A workflow simulation cannot include more than ${MAXIMUM_WORKFLOW_SIMULATION_FIXTURES} synthetic fixtures.`
+    );
+  }
+  return Object.fromEntries(
+    Object.entries(outputs).map(([nodeId, rows]) => [
+      nodeId,
+      Object.fromEntries(
+        Object.entries(rows ?? {}).map(([rowId, value]) => [
+          rowId,
+          value === undefined
+            ? undefined
+            : parseWorkflowSimulationFixtureValue(value),
+        ])
+      ),
+    ])
+  );
+}
+
+function parseWorkflowSimulationFixtureValue(value: unknown): CellValue {
+  const parsed = cellValueSchema.parse(value);
+  const serialized =
+    parsed.type === 'json'
+      ? JSON.stringify(parsed.value)
+      : parsed.type === 'empty'
+        ? ''
+        : String(parsed.value);
+  if (utf8ByteLength(serialized) > MAXIMUM_WORKFLOW_SIMULATION_FIXTURE_BYTES) {
+    throw new TypeError('Synthetic output cannot exceed 16 KiB.');
+  }
+  if (
+    parsed.type === 'json' &&
+    jsonDepth(parsed.value) > MAXIMUM_WORKFLOW_SIMULATION_JSON_DEPTH
+  ) {
+    throw new TypeError(
+      `Synthetic JSON output cannot be deeper than ${MAXIMUM_WORKFLOW_SIMULATION_JSON_DEPTH} levels.`
+    );
+  }
+  return parsed;
+}
+
+function jsonDepth(value: unknown): number {
+  if (value === null || typeof value !== 'object') return 0;
+  const children = Array.isArray(value) ? value : Object.values(value);
+  return (
+    1 + children.reduce((depth, child) => Math.max(depth, jsonDepth(child)), 0)
+  );
+}
+
+function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    bytes +=
+      codePoint <= 0x7f
+        ? 1
+        : codePoint <= 0x7ff
+          ? 2
+          : codePoint <= 0xffff
+            ? 3
+            : 4;
+  }
+  return bytes;
 }
 
 function succeededWorkflowStepResult(
