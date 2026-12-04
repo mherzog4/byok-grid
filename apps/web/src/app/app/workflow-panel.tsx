@@ -12,6 +12,8 @@ import {
   type WorkflowEditorSubmission,
 } from './workflow-editor';
 import {
+  mergeWorkflowRunsAfterHistoryResponse,
+  selectWorkflowRunAfterHistoryResponse,
   workflowRunAccessibleLabel,
   type WorkflowRunOverlay,
 } from './workflow-editor-model';
@@ -56,26 +58,40 @@ export function WorkflowPanel({
   const selectedRun = runs.find((run) => run.id === selectedRunId);
   const activeIdRef = useRef(activeId);
   const runRequestTokenRef = useRef(0);
+  const runSelectionRevisionRef = useRef(0);
+  const selectedRunIdRef = useRef<string | undefined>(undefined);
   const collectionUrl = `/api/workspaces/${workspaceId}/workflows`;
 
   useEffect(() => {
     if (!activeId) return;
     const controller = new AbortController();
     const requestToken = ++runRequestTokenRef.current;
+    const requestSelectionRevision = runSelectionRevisionRef.current;
     void requestWorkflowRuns(
       `${collectionUrl}/${activeId}/runs?limit=5`,
       controller.signal
     )
       .then((page) => {
         if (requestToken !== runRequestTokenRef.current) return;
-        setRuns(page.runs);
-        setNextRunCursor(page.nextCursor);
-        setSelectedRunId((current) =>
-          page.runs.some((run) => run.id === current)
-            ? current
-            : page.runs[0]?.id
+        const currentSelectionRevision = runSelectionRevisionRef.current;
+        setRuns((current) =>
+          mergeWorkflowRunsAfterHistoryResponse({
+            currentRunId: selectedRunIdRef.current,
+            currentRuns: current,
+            currentSelectionRevision,
+            pageRuns: page.runs,
+            requestSelectionRevision,
+          })
         );
-        setRunSelectionRevision((current) => current + 1);
+        setNextRunCursor(page.nextCursor);
+        const nextSelectedRunId = selectWorkflowRunAfterHistoryResponse({
+          currentRunId: selectedRunIdRef.current,
+          currentSelectionRevision,
+          pageRunIds: page.runs.map((run) => run.id),
+          requestSelectionRevision,
+        });
+        selectedRunIdRef.current = nextSelectedRunId;
+        setSelectedRunId(nextSelectedRunId);
       })
       .catch((cause) => {
         if (
@@ -93,8 +109,10 @@ export function WorkflowPanel({
   }, [activeId, collectionUrl]);
 
   function selectRun(runId: string | undefined) {
+    selectedRunIdRef.current = runId;
     setSelectedRunId(runId);
-    setRunSelectionRevision((current) => current + 1);
+    runSelectionRevisionRef.current += 1;
+    setRunSelectionRevision(runSelectionRevisionRef.current);
   }
 
   function replaceWorkflow(workflow: SqliteWorkflowSummary) {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   canConnectWorkflowNodes,
   decorateWorkflowCanvas,
+  mergeWorkflowRunsAfterHistoryResponse,
   selectWorkflowCanvasOverlay,
+  selectWorkflowRunAfterHistoryResponse,
   updateWorkflowSampleSelection,
   updateWorkflowSyntheticFixtureDrafts,
   validateWorkflowSyntheticFixtureDrafts,
@@ -50,6 +52,13 @@ function durableRun(sourceStatus: string) {
           {
             gridContext: null,
             handle: 'matched',
+            rowCount: 0,
+            sampleRows: [],
+            truncated: false,
+          },
+          {
+            gridContext: null,
+            handle: 'rejected',
             rowCount: 0,
             sampleRows: [],
             truncated: false,
@@ -508,6 +517,50 @@ describe('workflow editor model', () => {
     ).toBe(durableOverlay);
   });
 
+  it('keeps a simulation selected when the initial run-history response arrives late', () => {
+    const simulationOverlay = { routes: {}, steps: {} };
+    const selectionRevision = 4;
+
+    expect(
+      selectWorkflowRunAfterHistoryResponse({
+        currentRunId: undefined,
+        currentSelectionRevision: selectionRevision,
+        pageRunIds: ['run-1'],
+        requestSelectionRevision: selectionRevision,
+      })
+    ).toBe('run-1');
+    expect(
+      selectWorkflowCanvasOverlay({
+        durableOverlay: { routes: {}, steps: {} },
+        selectionRevision,
+        simulation: {
+          overlay: simulationOverlay,
+          selectionRevision,
+        },
+      })
+    ).toBe(simulationOverlay);
+  });
+
+  it('keeps an explicit run selected after a run-history request starts', () => {
+    expect(
+      selectWorkflowRunAfterHistoryResponse({
+        currentRunId: 'run-2',
+        currentSelectionRevision: 5,
+        pageRunIds: ['run-1'],
+        requestSelectionRevision: 4,
+      })
+    ).toBe('run-2');
+    expect(
+      mergeWorkflowRunsAfterHistoryResponse({
+        currentRunId: 'run-2',
+        currentRuns: [{ id: 'run-2' }],
+        currentSelectionRevision: 5,
+        pageRuns: [{ id: 'run-1' }],
+        requestSelectionRevision: 4,
+      })
+    ).toEqual([{ id: 'run-1' }, { id: 'run-2' }]);
+  });
+
   it('does not decorate a run from another graph digest', () => {
     expect(
       workflowRunToCanvasOverlay(
@@ -530,6 +583,54 @@ describe('workflow editor model', () => {
         }
       )
     ).toEqual({ kind: 'mismatch' });
+  });
+
+  it('shows a legacy succeeded step with an unprojectable output summary as unknown', () => {
+    const canvas = workflowDraftToCanvas(draft());
+    const run = durableRun('succeeded');
+    const [legacyStep] = run.steps;
+    if (!legacyStep) throw new Error('Expected a durable step fixture.');
+    legacyStep.outputSummary = [];
+    const adapted = workflowRunToCanvasOverlay(canvas, run, durableBinding);
+
+    expect(adapted.kind).toBe('overlay');
+    if (adapted.kind !== 'overlay') throw new Error('Expected an overlay.');
+    expect(
+      adapted.routes['00000000-0000-4000-8000-000000000102']
+    ).toMatchObject({
+      active: false,
+      reason: 'indeterminate',
+      rowCount: null,
+      status: 'unknown',
+    });
+    expect(adapted.steps[filterId]).toMatchObject({
+      rowCount: null,
+      status: 'unknown',
+    });
+    expect(adapted.steps[destinationId]).toMatchObject({ rowCount: null });
+  });
+
+  it('keeps a real empty durable summary as zero and no-match', () => {
+    const adapted = workflowRunToCanvasOverlay(
+      workflowDraftToCanvas(draft()),
+      durableRun('succeeded'),
+      durableBinding
+    );
+
+    expect(adapted.kind).toBe('overlay');
+    if (adapted.kind !== 'overlay') throw new Error('Expected an overlay.');
+    expect(
+      adapted.routes['00000000-0000-4000-8000-000000000102']
+    ).toMatchObject({
+      active: false,
+      reason: 'no_match',
+      rowCount: 0,
+      status: 'inactive',
+    });
+    expect(adapted.steps[filterId]).toMatchObject({
+      rowCount: 0,
+      status: 'succeeded',
+    });
   });
 
   it.each(['blocked', 'ready', 'running'])(

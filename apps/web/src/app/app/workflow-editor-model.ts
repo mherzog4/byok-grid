@@ -327,6 +327,51 @@ export function selectWorkflowCanvasOverlay({
     : durableOverlay;
 }
 
+/** Keeps a selected run available when a response started before that selection. */
+export function mergeWorkflowRunsAfterHistoryResponse<
+  Run extends { readonly id: string },
+>({
+  currentRunId,
+  currentRuns,
+  currentSelectionRevision,
+  pageRuns,
+  requestSelectionRevision,
+}: {
+  currentRunId: string | undefined;
+  currentRuns: readonly Run[];
+  currentSelectionRevision: number;
+  pageRuns: readonly Run[];
+  requestSelectionRevision: number;
+}): Run[] {
+  if (currentSelectionRevision === requestSelectionRevision || !currentRunId) {
+    return [...pageRuns];
+  }
+  const selectedRun = currentRuns.find((run) => run.id === currentRunId);
+  return selectedRun && !pageRuns.some((run) => run.id === selectedRun.id)
+    ? [...pageRuns, selectedRun]
+    : [...pageRuns];
+}
+
+/** Applies run history without overriding a user selection made after request start. */
+export function selectWorkflowRunAfterHistoryResponse({
+  currentRunId,
+  currentSelectionRevision,
+  pageRunIds,
+  requestSelectionRevision,
+}: {
+  currentRunId: string | undefined;
+  currentSelectionRevision: number;
+  pageRunIds: readonly string[];
+  requestSelectionRevision: number;
+}): string | undefined {
+  if (currentSelectionRevision !== requestSelectionRevision) {
+    return currentRunId;
+  }
+  return currentRunId && pageRunIds.includes(currentRunId)
+    ? currentRunId
+    : pageRunIds[0];
+}
+
 /** Applies diagnostics and transient execution data without changing portable graph data. */
 export function decorateWorkflowCanvas(
   model: WorkflowCanvasModel,
@@ -462,7 +507,8 @@ export function workflowRunToCanvasOverlay(
       const handle = sourceStep?.outputSummary.find(
         (summary) => summary.handle === edge.sourceHandle
       );
-      const rowCount = handle?.rowCount ?? 0;
+      const outputUnknown = sourceStep?.status === 'succeeded' && !handle;
+      const rowCount = outputUnknown ? null : (handle?.rowCount ?? 0);
       const reason = durableRouteReason(sourceStep?.status, rowCount);
       return [
         edge.id,
@@ -480,6 +526,9 @@ export function workflowRunToCanvasOverlay(
           ...(sourceStep?.errorMessage
             ? { errorMessage: shortCanvasError(sourceStep.errorMessage) }
             : {}),
+          ...(outputUnknown
+            ? { note: 'Durable output summary is unavailable.' }
+            : {}),
           reason,
           rowCount,
           rowLinks: (handle?.sampleRows ?? []).map((row, index) => ({
@@ -495,17 +544,40 @@ export function workflowRunToCanvasOverlay(
       ];
     })
   );
-  const inboundCount = new Map<string, number>();
+  const inboundCount = new Map<string, number | null>();
   for (const edge of model.edges) {
-    inboundCount.set(edge.target, routes[edge.id]?.rowCount ?? 0);
+    const route = routes[edge.id];
+    inboundCount.set(edge.target, route ? route.rowCount : 0);
   }
   const steps = Object.fromEntries(
     model.nodes.map((node) => {
       const step = runSteps.get(node.id);
-      const handleCount = step?.outputSummary.reduce(
-        (total, handle) => total + handle.rowCount,
-        0
-      );
+      const expectedOutputHandles = workflowNodePorts(
+        node.data.node.kind
+      ).outputs.map((port) => port.id);
+      const outputUnknown =
+        step?.status === 'succeeded' &&
+        expectedOutputHandles.some(
+          (handle) =>
+            !step.outputSummary.some((summary) => summary.handle === handle)
+        );
+      const handleCount = outputUnknown
+        ? null
+        : (step?.outputSummary.reduce(
+            (total, handle) => total + handle.rowCount,
+            0
+          ) ??
+          step?.destinationRowCount ??
+          0);
+      const inboundRowCount = inboundCount.get(node.id);
+      let rowCount = handleCount;
+      if (node.data.node.kind.startsWith('destination.')) {
+        rowCount = inboundRowCount === undefined ? 0 : inboundRowCount;
+      }
+      const status =
+        rowCount === null && step?.status === 'succeeded'
+          ? 'unknown'
+          : (step?.status ?? 'blocked');
       return [
         node.id,
         {
@@ -513,10 +585,11 @@ export function workflowRunToCanvasOverlay(
           ...(step?.errorMessage
             ? { errorMessage: shortCanvasError(step.errorMessage) }
             : {}),
-          rowCount: node.data.node.kind.startsWith('destination.')
-            ? (inboundCount.get(node.id) ?? 0)
-            : (handleCount ?? step?.destinationRowCount ?? 0),
-          status: step?.status ?? 'blocked',
+          ...(status === 'unknown'
+            ? { note: 'Durable output summary is unavailable.' }
+            : {}),
+          rowCount,
+          status,
         },
       ];
     })
@@ -713,8 +786,9 @@ function workflowSimulationRouteStatus(
 
 function durableRouteReason(
   sourceStatus: string | undefined,
-  rowCount: number
+  rowCount: number | null
 ): WorkflowCanvasRouteReason {
+  if (rowCount === null) return 'indeterminate';
   if (rowCount > 0) return 'selected';
   if (sourceStatus === 'succeeded') return 'no_match';
   if (
@@ -735,6 +809,7 @@ function durableRouteStatus(
   if (reason === 'selected') return sourceStatus ?? 'blocked';
   if (reason === 'no_match') return 'inactive';
   if (reason === 'pending') return 'pending';
+  if (reason === 'indeterminate') return 'unknown';
   return sourceStatus === 'failed' ? 'failed' : 'skipped';
 }
 

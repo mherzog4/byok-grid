@@ -2,17 +2,18 @@ import type { GridSnapshot } from '@byok-grid/db';
 
 /** One direct-link request to focus a row in a specific table. */
 export interface GridRowFocusRequest {
-  allowDirectLookup: boolean;
   rowId: string;
   tableId: string;
   target: string;
 }
 
+export type FocusedGridRowLocation =
+  'current_page' | 'outside_current_results' | 'outside_loaded_page';
+
 /** Converts a link or accepted selection change into the active focus request. */
 export function gridRowFocusRequest(
   change:
     | {
-        allowDirectLookup: boolean;
         kind: 'link_target';
         rowId: string | undefined;
         tableId: string;
@@ -21,33 +22,54 @@ export function gridRowFocusRequest(
 ): GridRowFocusRequest | undefined {
   if (change.kind === 'selection_changed' || !change.rowId) return undefined;
   return {
-    allowDirectLookup: change.allowDirectLookup,
     rowId: change.rowId,
     tableId: change.tableId,
     target: `${change.tableId}:${change.rowId}`,
   };
 }
 
-/** Finds a newly available focus target without repeating a consumed request. */
+/** Identifies whether the linked row is in the ordered page or only in its detail anchor. */
+export function focusedGridRowLocation(
+  request: GridRowFocusRequest | undefined,
+  snapshot: Pick<GridSnapshot, 'activeView' | 'rows' | 'searchQuery'>
+): FocusedGridRowLocation | undefined {
+  if (!request) return undefined;
+  if (snapshot.rows.some((row) => row.id === request.rowId)) {
+    return 'current_page';
+  }
+  return snapshot.activeView || snapshot.searchQuery
+    ? 'outside_current_results'
+    : 'outside_loaded_page';
+}
+
+/** Finds a newly available page row or separate detail without repeating focus. */
 export function findUnconsumedGridRowFocus(
   request: GridRowFocusRequest | undefined,
   consumedTarget: string | undefined,
-  rows: GridSnapshot['rows']
-): { index: number; target: string } | undefined {
+  rows: GridSnapshot['rows'],
+  focusedRow: GridSnapshot['rows'][number] | undefined
+):
+  | { index: number; kind: 'page'; target: string }
+  | { kind: 'detail'; target: string }
+  | undefined {
   if (!request || request.target === consumedTarget) return undefined;
   const index = rows.findIndex((row) => row.id === request.rowId);
-  return index === -1 ? undefined : { index, target: request.target };
+  if (index !== -1) return { index, kind: 'page', target: request.target };
+  return focusedRow?.id === request.rowId
+    ? { kind: 'detail', target: request.target }
+    : undefined;
 }
 
-/** Adds or replaces a linked row only while its direct focus request is active. */
-export function mergeFocusedGridRow(
+/** Appends a result page without reordering rows or changing its cursor. */
+export function appendGridPage(
   rows: GridSnapshot['rows'],
-  focusedRow: GridSnapshot['rows'][number],
-  request: GridRowFocusRequest | undefined
-): GridSnapshot['rows'] {
-  return request?.allowDirectLookup && request.rowId === focusedRow.id
-    ? upsertGridRow(rows, focusedRow)
-    : rows;
+  nextPage: Pick<GridSnapshot, 'pageInfo' | 'rows'>
+): Pick<GridSnapshot, 'pageInfo' | 'rows'> {
+  const existingIds = new Set(rows.map((row) => row.id));
+  return {
+    pageInfo: nextPage.pageInfo,
+    rows: [...rows, ...nextPage.rows.filter((row) => !existingIds.has(row.id))],
+  };
 }
 
 /** Adds or replaces a row without duplicating an existing page row. */
@@ -55,7 +77,8 @@ export function upsertGridRow(
   rows: GridSnapshot['rows'],
   updatedRow: GridSnapshot['rows'][number]
 ): GridSnapshot['rows'] {
-  return rows.some((row) => row.id === updatedRow.id)
-    ? rows.map((row) => (row.id === updatedRow.id ? updatedRow : row))
-    : [...rows, updatedRow];
+  if (!rows.some((row) => row.id === updatedRow.id)) {
+    return [...rows, updatedRow];
+  }
+  return rows.map((row) => (row.id === updatedRow.id ? updatedRow : row));
 }

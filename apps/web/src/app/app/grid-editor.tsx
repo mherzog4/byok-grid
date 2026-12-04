@@ -22,9 +22,10 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
+  appendGridPage,
   findUnconsumedGridRowFocus,
+  focusedGridRowLocation,
   gridRowFocusRequest,
-  mergeFocusedGridRow,
   upsertGridRow,
   type GridRowFocusRequest,
 } from './grid-focused-row';
@@ -56,12 +57,14 @@ export function GridEditor({
     GridRowFocusRequest | undefined
   >(() =>
     gridRowFocusRequest({
-      allowDirectLookup: !initial.activeView && !initial.searchQuery,
       kind: 'link_target',
       rowId: focusedRowId,
       tableId: initial.table.id,
     })
   );
+  const [focusedRow, setFocusedRow] = useState<
+    GridSnapshot['rows'][number] | undefined
+  >(() => initial.rows.find((row) => row.id === focusedRowId));
   const [runningCell, setRunningCell] = useState<string>();
   const [savingCell, setSavingCell] = useState<string>();
   const [historyCell, setHistoryCell] = useState<string>();
@@ -98,6 +101,7 @@ export function GridEditor({
   const [cancellingBulk, setCancellingBulk] = useState(false);
   const gridScrollRef = useRef<HTMLElement>(null);
   const focusedRowRef = useRef<HTMLDivElement>(null);
+  const focusedRowDetailRef = useRef<HTMLElement>(null);
   const focusRequestRef = useRef(focusRequest);
   const consumedFocusTargetRef = useRef<string | undefined>(undefined);
   const bulkColumn = snapshot.columns.find(
@@ -113,51 +117,50 @@ export function GridEditor({
 
   useEffect(() => {
     const nextRequest = gridRowFocusRequest({
-      allowDirectLookup: !initial.activeView && !initial.searchQuery,
       kind: 'link_target',
       rowId: focusedRowId,
       tableId: initial.table.id,
     });
     focusRequestRef.current = nextRequest;
     setFocusRequest(nextRequest);
-  }, [focusedRowId, initial.activeView, initial.searchQuery, initial.table.id]);
+    setFocusedRow(initial.rows.find((row) => row.id === focusedRowId));
+  }, [focusedRowId, initial.rows, initial.table.id]);
 
   const baseUrl = `/api/workspaces/${snapshot.workspaceId}/tables/${snapshot.table.id}`;
-  const activeFocusedRowId =
-    focusRequest?.tableId === snapshot.table.id
-      ? focusRequest.rowId
-      : undefined;
+  const activeFocusRequest =
+    focusRequest?.tableId === snapshot.table.id ? focusRequest : undefined;
+  const activeFocusedRowId = activeFocusRequest?.rowId;
+  const focusedRowLocation = focusedGridRowLocation(
+    activeFocusRequest,
+    snapshot
+  );
 
   useEffect(() => {
-    if (
-      !activeFocusedRowId ||
-      !focusRequest?.allowDirectLookup ||
-      snapshot.rows.some((row) => row.id === activeFocusedRowId)
-    ) {
+    if (!activeFocusedRowId || !focusRequest) return;
+    const pageRow = snapshot.rows.find((row) => row.id === activeFocusedRowId);
+    if (pageRow) {
+      setFocusedRow(pageRow);
       return;
     }
+    if (focusedRow?.id === activeFocusedRowId) return;
+    const controller = new AbortController();
     const target = focusRequest.target;
-    let cancelled = false;
-    void fetch(`${baseUrl}/rows/${activeFocusedRowId}`)
+    void fetch(`${baseUrl}/rows/${activeFocusedRowId}`, {
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok)
           throw new Error('The linked row could not be loaded.');
         return (await response.json()) as GridSnapshot['rows'][number];
       })
       .then((row) => {
-        if (!cancelled && focusRequestRef.current?.target === target) {
-          setSnapshot((current) => ({
-            ...current,
-            rows: mergeFocusedGridRow(
-              current.rows,
-              row,
-              focusRequestRef.current
-            ),
-          }));
-        }
+        if (focusRequestRef.current?.target === target) setFocusedRow(row);
       })
       .catch((cause) => {
-        if (!cancelled && focusRequestRef.current?.target === target) {
+        if (
+          focusRequestRef.current?.target === target &&
+          !(cause instanceof DOMException && cause.name === 'AbortError')
+        ) {
           setError(
             cause instanceof Error
               ? cause.message
@@ -165,10 +168,8 @@ export function GridEditor({
           );
         }
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeFocusedRowId, baseUrl, focusRequest, snapshot.rows]);
+    return () => controller.abort();
+  }, [activeFocusedRowId, baseUrl, focusRequest, focusedRow, snapshot.rows]);
   const hasOutboundActions =
     activeWebhookDestinations.length > 0 ||
     activeWritebackDestinations.length > 0;
@@ -195,16 +196,22 @@ export function GridEditor({
     const pendingFocus = findUnconsumedGridRowFocus(
       focusRequest,
       consumedFocusTargetRef.current,
-      snapshot.rows
+      snapshot.rows,
+      focusedRow
     );
     if (!pendingFocus) return;
-    consumedFocusTargetRef.current = pendingFocus.target;
+    if (pendingFocus.kind === 'detail') {
+      focusedRowDetailRef.current?.focus();
+      consumedFocusTargetRef.current = pendingFocus.target;
+      return;
+    }
     rowVirtualizer.scrollToIndex(pendingFocus.index, { align: 'center' });
     let frame = 0;
     let remainingFrames = 5;
     const focusWhenMounted = () => {
       if (focusedRowRef.current) {
         focusedRowRef.current.focus();
+        consumedFocusTargetRef.current = pendingFocus.target;
         return;
       }
       remainingFrames -= 1;
@@ -214,7 +221,7 @@ export function GridEditor({
     };
     frame = requestAnimationFrame(focusWhenMounted);
     return () => cancelAnimationFrame(frame);
-  }, [focusRequest, rowVirtualizer, snapshot.rows]);
+  }, [focusRequest, focusedRow, rowVirtualizer, snapshot.rows]);
 
   async function addRow() {
     setAddingRow(true);
@@ -573,18 +580,11 @@ export function GridEditor({
       const response = await fetch(`${baseUrl}?${query.toString()}`);
       if (!response.ok) throw new Error('More rows could not be loaded.');
       const nextPage = (await response.json()) as GridSnapshot;
-      setSnapshot((current) => {
-        const existingIds = new Set(current.rows.map((row) => row.id));
-        return {
-          ...current,
-          columns: nextPage.columns,
-          pageInfo: nextPage.pageInfo,
-          rows: [
-            ...current.rows,
-            ...nextPage.rows.filter((row) => !existingIds.has(row.id)),
-          ],
-        };
-      });
+      setSnapshot((current) => ({
+        ...current,
+        columns: nextPage.columns,
+        ...appendGridPage(current.rows, nextPage),
+      }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The request failed.');
     } finally {
@@ -626,7 +626,9 @@ export function GridEditor({
         kind: 'selection_changed',
       });
       focusRequestRef.current = nextFocusRequest;
+      consumedFocusTargetRef.current = undefined;
       setFocusRequest(nextFocusRequest);
+      setFocusedRow(undefined);
       setSnapshot(body);
       setSearchDraft(body.searchQuery ?? '');
       const pageUrl = new URL(window.location.href);
@@ -640,6 +642,36 @@ export function GridEditor({
     } finally {
       setSearching(false);
     }
+  }
+
+  function clearFocusedRow() {
+    focusRequestRef.current = undefined;
+    consumedFocusTargetRef.current = undefined;
+    setFocusRequest(undefined);
+    setFocusedRow(undefined);
+    const pageUrl = new URL(window.location.href);
+    pageUrl.searchParams.delete('row');
+    window.history.replaceState(null, '', pageUrl);
+  }
+
+  function focusCurrentPageRow() {
+    if (!activeFocusedRowId) return;
+    const index = snapshot.rows.findIndex(
+      (row) => row.id === activeFocusedRowId
+    );
+    if (index === -1) return;
+    rowVirtualizer.scrollToIndex(index, { align: 'center' });
+    requestAnimationFrame(() => focusedRowRef.current?.focus());
+  }
+
+  function focusedRowAllRowsHref(): string | undefined {
+    if (!activeFocusedRowId) return undefined;
+    const query = new URLSearchParams({
+      row: activeFocusedRowId,
+      table: snapshot.table.id,
+      workspace: snapshot.workspaceId,
+    });
+    return `/app?${query}`;
   }
 
   function exportUrl(): string {
@@ -886,6 +918,55 @@ export function GridEditor({
         <p className="grid-notice" role="status">
           {deliveryNotice}
         </p>
+      ) : null}
+
+      {activeFocusedRowId ? (
+        <section
+          aria-label={`Focused row ${activeFocusedRowId}`}
+          className="focused-row-detail"
+          ref={focusedRowDetailRef}
+          tabIndex={-1}
+        >
+          <div>
+            <p className="eyebrow">FOCUSED ROW</p>
+            <strong>{activeFocusedRowId}</strong>
+            <p role="status">
+              {focusedRowLocation === 'current_page'
+                ? 'This row is in the current results.'
+                : focusedRowLocation === 'outside_current_results'
+                  ? 'This row is outside the current search or saved-view results.'
+                  : 'This row is outside the current loaded page. The ordered page remains unchanged.'}
+            </p>
+          </div>
+          {focusedRow?.id === activeFocusedRowId ? (
+            <dl>
+              {snapshot.columns.map((column) => (
+                <div key={column.id}>
+                  <dt>{column.name}</dt>
+                  <dd>
+                    {formatCellValue(focusedRow.cells[column.id]?.value) ||
+                      'Empty'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p>Loading linked row…</p>
+          )}
+          <div className="focused-row-actions">
+            {focusedRowLocation === 'current_page' ? (
+              <button onClick={focusCurrentPageRow} type="button">
+                Go to row in results
+              </button>
+            ) : null}
+            {focusedRowLocation === 'outside_current_results' ? (
+              <a href={focusedRowAllRowsHref()}>Show row in all rows</a>
+            ) : null}
+            <button onClick={clearFocusedRow} type="button">
+              Clear row focus
+            </button>
+          </div>
+        </section>
       ) : null}
 
       {bulkPreview ? (

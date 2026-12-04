@@ -64,6 +64,33 @@ describe('workflow overlay accessibility', () => {
     expect(html).not.toContain('No rows matched this route.');
   });
 
+  it('renders an unavailable durable summary as unknown instead of zero or no-match', () => {
+    const html = renderToStaticMarkup(
+      createElement(WorkflowOverlayPanel, {
+        data: {
+          accessibleDescription: 'Rows rows branch to Qualified?.',
+          branchLabel: 'Rows',
+          branchTone: 'neutral',
+          diagnostics: [],
+          overlay: {
+            active: false,
+            attempt: 1,
+            note: 'Durable output summary is unavailable.',
+            reason: 'indeterminate',
+            rowCount: null,
+            rowLinks: [],
+            status: 'unknown',
+          },
+        },
+      })
+    );
+
+    expect(html).toContain('data-status="unknown"');
+    expect(html).toContain('unknown · row count unknown · attempt 1');
+    expect(html).toContain('Durable output summary is unavailable.');
+    expect(html).not.toContain('No rows matched this route.');
+  });
+
   it('renders pending durable routes with explicit status and reason text', () => {
     const html = renderToStaticMarkup(
       createElement(WorkflowOverlayPanel, {
