@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     images: [
       {
         alt: 'BYOK Grid open-source enrichment workspace',
-        url: '/opengraph-image',
+        url: '/opengraph-image.png',
       },
     ],
     siteName: 'BYOK Grid',
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     description,
-    images: ['/opengraph-image'],
+    images: ['/opengraph-image.png'],
     title: 'BYOK Grid — Own the data. Bring the keys.',
   },
   other: {

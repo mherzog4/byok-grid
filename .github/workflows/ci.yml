@@ -92,6 +92,9 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      - name: Type-check optional Alchemy profile
+        run: npm run alchemy:typecheck
+
       - name: Run unit tests
         env:
           BYOK_GRID_RELEASE_INTEGRATION: '1'
@@ -109,6 +112,9 @@ jobs:
 
       - name: Build production artifacts
         run: npm run build
+
+      - name: Verify static marketing export
+        run: npm run marketing:verify-static
 
       - name: Verify standalone web signal drain
         run: npm run drill:web-drain

@@ -354,8 +354,10 @@ from which their workspace command runs.
 
 The public marketing website is an independent, static-first Next.js workspace
 with no database or product secrets. Run `npm run dev:marketing` and open
-<http://localhost:3001>. Its Vercel setup and isolation boundary are documented
-in [`docs/MARKETING_SITE.md`](docs/MARKETING_SITE.md).
+<http://localhost:3001>. Its hosting and isolation boundary are documented in
+[`docs/MARKETING_SITE.md`](docs/MARKETING_SITE.md). The optional, manual Alchemy
+Cloudflare static profile is documented in
+[`docs/ALCHEMY_CLOUDFLARE.md`](docs/ALCHEMY_CLOUDFLARE.md).
 
 To evaluate the built web and workflow-worker images, run
 `npm run self-host:up`. No scheduler service or token is required by the
