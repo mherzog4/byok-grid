@@ -40,7 +40,13 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ table?: string; workspace?: string }>;
+  searchParams: Promise<{
+    row?: string;
+    search?: string;
+    table?: string;
+    view?: string;
+    workspace?: string;
+  }>;
 }) {
   const user = await getLocalOwner();
 
@@ -77,11 +83,18 @@ export default async function AppPage({
       userId: user.id,
       workspaceId: workspace.id,
     }),
-    getSqliteGridSnapshot(sqliteDb, {
-      tableId: table.id,
-      userId: user.id,
-      workspaceId: workspace.id,
-    }),
+    getSqliteGridSnapshot(
+      sqliteDb,
+      {
+        tableId: table.id,
+        userId: user.id,
+        workspaceId: workspace.id,
+      },
+      {
+        ...(requested.search ? { searchQuery: requested.search } : {}),
+        ...(requested.view ? { viewId: requested.view } : {}),
+      }
+    ),
     listSqliteConnectorColumnIdentities(sqliteDb, {
       tableId: table.id,
       userId: user.id,
@@ -196,6 +209,7 @@ export default async function AppPage({
       />
 
       <GridEditor
+        focusedRowId={requested.row}
         initial={gridWithReadiness}
         webhookDestinations={webhookDestinations}
         writebackDestinations={writebackDestinations}
@@ -265,6 +279,7 @@ export default async function AppPage({
             kind: column.kind,
             name: column.name,
             tableId: table.id,
+            valueType: column.valueType,
           })),
           tables,
           webhookDestinations,

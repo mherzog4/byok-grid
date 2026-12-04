@@ -30,6 +30,8 @@ export * from './workspace-purge-policy';
 export * from './workflow-policy';
 export * from './workflow-compiler';
 export * from './workflow-rows';
+export * from './workflow-simulation';
+export * from './workflow-step-transition';
 
 export const connectorColumnBindingSchema = z.strictObject({
   columnId: entityIdSchema,

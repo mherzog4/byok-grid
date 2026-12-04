@@ -1013,37 +1013,61 @@ async function waitForWorkflowRuns(input: {
   const deadline = Date.now() + 120_000;
   const completionSamples = new Map<string, number>();
   while (Date.now() < deadline) {
-    const response = await safeFetch(input.fetchImpl, input.runCollectionUrl);
-    requireStatus(response, 200, 'Workflow capacity polling failed.');
-    const body = await safeJson(
-      response,
-      'The workflow capacity history response was malformed.'
-    );
-    if (!Array.isArray(body)) {
-      throw new ProductionCapacityDrillError(
-        'The workflow capacity history response was malformed.'
+    let nextCursor: string | null = null;
+    for (let page = 0; page < 100; page += 1) {
+      const url = new URL(input.runCollectionUrl);
+      url.searchParams.set('limit', '100');
+      if (nextCursor) url.searchParams.set('cursor', nextCursor);
+      const response = await safeFetch(input.fetchImpl, url.toString());
+      requireStatus(response, 200, 'Workflow capacity polling failed.');
+      const body = object(
+        await safeJson(
+          response,
+          'The workflow capacity history response was malformed.'
+        ),
+        'workflow capacity history'
       );
-    }
-    for (const run of body) {
-      if (!run || typeof run !== 'object') continue;
-      const id = (run as Record<string, unknown>).id;
-      if (typeof id !== 'string' || !input.runStartedAt.has(id)) continue;
-      const status = (run as Record<string, unknown>).status;
-      if (status === 'failed' || status === 'cancelled') {
+      if (!Array.isArray(body.runs)) {
         throw new ProductionCapacityDrillError(
-          'A measured workflow run ended unsuccessfully.'
+          'The workflow capacity history response was malformed.'
         );
       }
-      if (status === 'succeeded' && !completionSamples.has(id)) {
-        completionSamples.set(
-          id,
-          performance.now() - input.runStartedAt.get(id)!
+      if (
+        body.nextCursor !== null &&
+        (typeof body.nextCursor !== 'string' || !body.nextCursor)
+      ) {
+        throw new ProductionCapacityDrillError(
+          'The workflow capacity history response was malformed.'
         );
       }
+      for (const run of body.runs) {
+        if (!run || typeof run !== 'object') continue;
+        const id = (run as Record<string, unknown>).id;
+        if (typeof id !== 'string' || !input.runStartedAt.has(id)) continue;
+        const status = (run as Record<string, unknown>).status;
+        if (status === 'failed' || status === 'cancelled') {
+          throw new ProductionCapacityDrillError(
+            'A measured workflow run ended unsuccessfully.'
+          );
+        }
+        if (status === 'succeeded' && !completionSamples.has(id)) {
+          completionSamples.set(
+            id,
+            performance.now() - input.runStartedAt.get(id)!
+          );
+        }
+      }
+      if (completionSamples.size === input.runStartedAt.size) {
+        const values = [...completionSamples.values()];
+        return summarizeCapacitySamples(values, Math.max(...values));
+      }
+      nextCursor = body.nextCursor;
+      if (nextCursor === null) break;
     }
-    if (completionSamples.size === input.runStartedAt.size) {
-      const values = [...completionSamples.values()];
-      return summarizeCapacitySamples(values, Math.max(...values));
+    if (nextCursor !== null) {
+      throw new ProductionCapacityDrillError(
+        'Workflow capacity history exceeded 100 pages.'
+      );
     }
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 250));
   }

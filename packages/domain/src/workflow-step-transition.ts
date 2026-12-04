@@ -1,5 +1,6 @@
-import { createMachine } from 'xstate';
+import { createMachine, transition } from 'xstate';
 
+/** Durable workflow step states shared by real runs and local simulation. */
 export type WorkflowStepState =
   | 'blocked'
   | 'ready'
@@ -9,6 +10,7 @@ export type WorkflowStepState =
   | 'skipped'
   | 'cancelled';
 
+/** Events that can change a durable workflow step state. */
 export type WorkflowStepEvent =
   | 'ACTIVATE'
   | 'CLAIM'
@@ -54,11 +56,41 @@ const workflowStepTransitionMachine = createMachine({
   },
 });
 
+/** Returns the next workflow step state, or `null` for an invalid event. */
+export function transitionWorkflowStepState(
+  state: WorkflowStepState,
+  event: WorkflowStepEvent
+): WorkflowStepState | null {
+  const snapshot = workflowStepTransitionMachine.resolveState({ value: state });
+  const transitionEvent = { type: event };
+  if (!snapshot.can(transitionEvent)) return null;
+  const [nextSnapshot] = transition(
+    workflowStepTransitionMachine,
+    snapshot,
+    transitionEvent
+  );
+  return workflowStepState(nextSnapshot.value);
+}
+
+/** Reports whether a workflow step event is valid from the supplied state. */
 export function canWorkflowStepTransition(
   state: WorkflowStepState,
   event: WorkflowStepEvent
 ): boolean {
-  return workflowStepTransitionMachine
-    .resolveState({ value: state })
-    .can({ type: event });
+  return transitionWorkflowStepState(state, event) !== null;
+}
+
+function workflowStepState(value: unknown): WorkflowStepState {
+  if (
+    value === 'blocked' ||
+    value === 'ready' ||
+    value === 'running' ||
+    value === 'succeeded' ||
+    value === 'failed' ||
+    value === 'skipped' ||
+    value === 'cancelled'
+  ) {
+    return value;
+  }
+  throw new Error('The workflow step machine returned an unknown state.');
 }
