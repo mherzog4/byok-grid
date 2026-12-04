@@ -1,3 +1,4 @@
+import { shouldSelectCellForBulkRun } from './bulk-run-policy';
 import {
   cellValueSchema,
   parseEditableCellDraft,
@@ -294,12 +295,18 @@ function simulateWorkflowStep(
 
   if (step.kind === 'action.enrich_column') {
     const configuration = step.configuration;
-    if (!('columnId' in configuration)) {
+    if (!('columnId' in configuration) || !('mode' in configuration)) {
       throw new Error('A compiled enrichment step has invalid configuration.');
     }
-    const { columnId } = configuration;
+    const { columnId, mode } = configuration;
+    let executedRowCount = 0;
     let missingOutput = false;
     const rows = input.rows.map((simulatedRow) => {
+      const cell = simulatedRow.row.cells[columnId];
+      if (!shouldSelectCellForBulkRun(cell?.status ?? null, mode)) {
+        return simulatedRow;
+      }
+      executedRowCount += 1;
       const value = syntheticOutputs?.[simulatedRow.row.rowId];
       const unknownColumnIds = new Set(simulatedRow.unknownColumnIds);
       if (value === undefined) {
@@ -331,7 +338,9 @@ function simulateWorkflowStep(
           }
         : succeededWorkflowStepResult(
             input.rows.length,
-            'Used synthetic enrichment output; provider was not called.'
+            executedRowCount === 0
+              ? 'No cells required enrichment; existing values were preserved.'
+              : 'Used synthetic enrichment output; provider was not called.'
           ),
       rows,
     };

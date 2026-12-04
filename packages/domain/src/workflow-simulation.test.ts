@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { BulkRunMode } from './bulk-run-policy';
 import type { WorkflowDraftGraph } from './workflow-policy';
 import {
   parseWorkflowSimulationFixtureDraft,
@@ -123,10 +124,21 @@ function simulate(
   rows: readonly WorkflowSimulationRow[],
   syntheticNodeOutputs: Parameters<
     typeof simulateWorkflowGraph
-  >[0]['syntheticNodeOutputs'] = {}
+  >[0]['syntheticNodeOutputs'] = {},
+  mode: BulkRunMode = 'pending'
 ) {
   return simulateWorkflowGraph({
-    graph,
+    graph: {
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.kind === 'action.enrich_column'
+          ? {
+              ...node,
+              configuration: { ...node.configuration, mode },
+            }
+          : node
+      ),
+    },
     rowsByTriggerId: { [ids.trigger]: rows },
     syntheticNodeOutputs,
   });
@@ -134,12 +146,16 @@ function simulate(
 
 describe('workflow simulation', () => {
   it('uses synthetic enrichment output to resolve matched and rejected branches', () => {
-    const result = simulate([matchedRow, rejectedRow], {
-      [ids.enrich]: {
-        [matchedRow.rowId]: { type: 'number', value: 20 },
-        [rejectedRow.rowId]: { type: 'number', value: 5 },
+    const result = simulate(
+      [matchedRow, rejectedRow],
+      {
+        [ids.enrich]: {
+          [matchedRow.rowId]: { type: 'number', value: 20 },
+          [rejectedRow.rowId]: { type: 'number', value: 5 },
+        },
       },
-    });
+      'all'
+    );
 
     expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
       active: true,
@@ -162,7 +178,7 @@ describe('workflow simulation', () => {
   });
 
   it('marks branches that depend on missing synthetic enrichment output indeterminate', () => {
-    const result = simulate([matchedRow, rejectedRow]);
+    const result = simulate([matchedRow, rejectedRow], {}, 'all');
 
     expect(result.routes[ids.edgeFilterMatched]).toEqual({
       active: false,
@@ -175,6 +191,130 @@ describe('workflow simulation', () => {
       reason: 'indeterminate',
       rowCount: null,
       rows: [],
+    });
+  });
+
+  it.each(
+    [
+      {
+        cell: {
+          status: 'queued' as const,
+          value: { type: 'number' as const, value: 20 },
+        },
+        executes: { all: false, pending: false },
+        status: 'pending (queued)',
+      },
+      {
+        cell: {
+          status: 'succeeded' as const,
+          value: { type: 'number' as const, value: 20 },
+        },
+        executes: { all: true, pending: false },
+        status: 'succeeded',
+      },
+      {
+        cell: {
+          status: 'failed' as const,
+          value: { type: 'number' as const, value: 20 },
+        },
+        executes: { all: true, pending: true },
+        status: 'failed',
+      },
+      {
+        cell: undefined,
+        executes: { all: true, pending: true },
+        status: 'empty',
+      },
+    ].flatMap(({ cell, executes, status }) =>
+      (['pending', 'all'] as const).map((mode) => ({
+        cell,
+        executes: executes[mode],
+        mode,
+        status,
+      }))
+    )
+  )(
+    '$mode mode mirrors real execution for a $status cell',
+    ({ cell, executes, mode }) => {
+      const row: WorkflowSimulationRow = {
+        ...matchedRow,
+        cells: cell === undefined ? {} : { [ids.column]: cell },
+      };
+      const fixture = { type: 'number' as const, value: 5 };
+      const withFixture = simulate(
+        [row],
+        { [ids.enrich]: { [row.rowId]: fixture } },
+        mode
+      );
+
+      expect(withFixture.routes[ids.edgeFilterMatched]).toMatchObject({
+        active: !executes,
+        reason: executes ? 'no_match' : 'selected',
+        rowCount: executes ? 0 : 1,
+      });
+      expect(withFixture.routes[ids.edgeFilterRejected]).toMatchObject({
+        active: executes,
+        reason: executes ? 'selected' : 'no_match',
+        rowCount: executes ? 1 : 0,
+      });
+      expect(
+        withFixture.routes[ids.edgeActionFilter]?.rows[0]?.cells[ids.column]
+      ).toEqual(executes ? { status: 'succeeded', value: fixture } : cell);
+
+      const withoutFixture = simulate([row], {}, mode);
+      if (executes) {
+        expect(withoutFixture.steps[ids.enrich]).toMatchObject({
+          status: 'indeterminate',
+        });
+        expect(withoutFixture.routes[ids.edgeFilterMatched]).toMatchObject({
+          reason: 'indeterminate',
+          rowCount: null,
+        });
+      } else {
+        expect(withoutFixture.steps[ids.enrich]).toMatchObject({
+          status: 'succeeded',
+        });
+        expect(withoutFixture.routes[ids.edgeFilterMatched]).toMatchObject({
+          active: true,
+          reason: 'selected',
+          rowCount: 1,
+        });
+        expect(
+          withoutFixture.routes[ids.edgeActionFilter]?.rows[0]?.cells[
+            ids.column
+          ]
+        ).toEqual(cell);
+      }
+    }
+  );
+
+  it('applies fixtures only to rows selected for enrichment', () => {
+    const succeeded = matchedRow;
+    const failed: WorkflowSimulationRow = {
+      ...rejectedRow,
+      cells: {
+        [ids.column]: {
+          status: 'failed',
+          value: { type: 'number', value: 20 },
+        },
+      },
+    };
+    const result = simulate([succeeded, failed], {
+      [ids.enrich]: {
+        [succeeded.rowId]: { type: 'number', value: 5 },
+        [failed.rowId]: { type: 'number', value: 5 },
+      },
+    });
+
+    expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
+      active: true,
+      rowCount: 1,
+      rows: [expect.objectContaining({ rowId: succeeded.rowId })],
+    });
+    expect(result.routes[ids.edgeFilterRejected]).toMatchObject({
+      active: true,
+      rowCount: 1,
+      rows: [expect.objectContaining({ rowId: failed.rowId })],
     });
   });
 
@@ -204,6 +344,10 @@ describe('workflow simulation', () => {
       ...matchedRow,
       cells: {
         ...matchedRow.cells,
+        [ids.column]: {
+          status: 'failed' as const,
+          value: { type: 'number' as const, value: 20 },
+        },
         [ids.otherColumn]: {
           status: 'succeeded' as const,
           value: { type: 'number' as const, value: 20 },
@@ -262,7 +406,7 @@ describe('workflow simulation', () => {
   });
 
   it('marks enrichment output and downstream branches indeterminate', () => {
-    const result = simulate([matchedRow]);
+    const result = simulate([matchedRow], {}, 'all');
 
     expect(result.routes[ids.edgeActionFilter]).toMatchObject({
       active: true,
