@@ -545,6 +545,7 @@ export const templateInstallations = sqliteTable(
     templateId: text('template_id').notNull(),
     bundleDigest: text('bundle_digest').notNull(),
     requestDigest: text('request_digest').notNull(),
+    requestFingerprint: text('request_fingerprint').notNull(),
     result: text('result', { mode: 'json' }).$type<unknown>().notNull(),
     createdAt: timestamp('created_at')
       .notNull()
@@ -560,12 +561,20 @@ export const templateInstallations = sqliteTable(
       sql`length(${table.requestDigest}) = 64 and ${table.requestDigest} not glob '*[^0-9a-f]*'`
     ),
     check(
+      'template_installations_request_fingerprint',
+      sql`length(${table.requestFingerprint}) = 64 and ${table.requestFingerprint} not glob '*[^0-9a-f]*'`
+    ),
+    check(
       'template_installations_result_json',
       sql`json_valid(${table.result}) and json_type(${table.result}) = 'object'`
     ),
     uniqueIndex('template_installations_workspace_template_unique').on(
       table.workspaceId,
       table.templateId
+    ),
+    uniqueIndex('template_installations_workspace_request_unique').on(
+      table.workspaceId,
+      table.requestDigest
     ),
     index('template_installations_workspace_created_idx').on(
       table.workspaceId,

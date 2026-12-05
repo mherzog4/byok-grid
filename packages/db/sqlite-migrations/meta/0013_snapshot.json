@@ -4618,6 +4618,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "request_fingerprint": {
+          "name": "request_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "result": {
           "name": "result",
           "type": "text",
@@ -4640,6 +4647,14 @@
           "columns": [
             "workspace_id",
             "template_id"
+          ],
+          "isUnique": true
+        },
+        "template_installations_workspace_request_unique": {
+          "name": "template_installations_workspace_request_unique",
+          "columns": [
+            "workspace_id",
+            "request_digest"
           ],
           "isUnique": true
         },
@@ -4677,6 +4692,10 @@
         "template_installations_request_digest": {
           "name": "template_installations_request_digest",
           "value": "length(\"template_installations\".\"request_digest\") = 64 and \"template_installations\".\"request_digest\" not glob '*[^0-9a-f]*'"
+        },
+        "template_installations_request_fingerprint": {
+          "name": "template_installations_request_fingerprint",
+          "value": "length(\"template_installations\".\"request_fingerprint\") = 64 and \"template_installations\".\"request_fingerprint\" not glob '*[^0-9a-f]*'"
         },
         "template_installations_result_json": {
           "name": "template_installations_result_json",

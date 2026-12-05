@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +55,10 @@ const neighborId = '84000000-0000-4000-8000-000000009002';
 const workspaceId = '84000000-0000-4000-8000-000000009011';
 const neighborWorkspaceId = '84000000-0000-4000-8000-000000009012';
 const secretSentinel = 'TEMPLATE_SECRET_SENTINEL_84';
+const originalConnectorRegistryPath =
+  process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH;
+const originalAllowUnsignedConnectorRegistry =
+  process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
 
 const fixture = JSON.parse(
   readFileSync(
@@ -149,8 +153,20 @@ describe('SQLite template import and export', () => {
   afterEach(() => {
     masterKey.value.fill(0);
     handle.close();
-    for (const suffix of ['', '-shm', '-wal']) {
+    for (const suffix of ['', '-shm', '-wal', '-registry.json']) {
       rmSync(`${databasePath}${suffix}`, { force: true });
+    }
+    if (originalConnectorRegistryPath === undefined) {
+      delete process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH;
+    } else {
+      process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH =
+        originalConnectorRegistryPath;
+    }
+    if (originalAllowUnsignedConnectorRegistry === undefined) {
+      delete process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
+    } else {
+      process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY =
+        originalAllowUnsignedConnectorRegistry;
     }
   });
 
@@ -583,8 +599,10 @@ describe('SQLite template import and export', () => {
       workspaceId,
     });
     expect(replayed).toEqual(result);
-    expect(await handle.db.select().from(templateInstallations)).toHaveLength(
-      1
+    const [installation] = await handle.db.select().from(templateInstallations);
+    expect(installation?.requestFingerprint).toMatch(/^[0-9a-f]{64}$/u);
+    expect(installation?.requestFingerprint).not.toBe(
+      installation?.requestDigest
     );
     await handle.client.execute('pragma query_only = off');
 
@@ -621,21 +639,17 @@ describe('SQLite template import and export', () => {
 
     const changedBundle = structuredClone(templateBundleSchema.parse(fixture));
     changedBundle.description = 'A different request for the same template ID.';
-    const changedPreview = await previewSqliteTemplateImport(handle.db, {
-      bundle: changedBundle,
-      credentialSelections: selections(),
-      userId: ownerId,
-      workspaceId,
-    });
+    await handle.client.execute('pragma query_only = on');
     await expect(
       applySqliteTemplateImport(handle.db, {
         bundle: changedBundle,
         credentialSelections: selections(),
-        digest: changedPreview.digest,
+        digest: preview.digest,
         userId: ownerId,
         workspaceId,
       })
     ).rejects.toBeInstanceOf(SqliteTemplateConflictError);
+    await handle.client.execute('pragma query_only = off');
     expect(
       await handle.db
         .select()
@@ -669,6 +683,114 @@ describe('SQLite template import and export', () => {
     ]) {
       expect(stored).not.toContain(id);
     }
+  });
+
+  it('replays after connector removal, version drift, and credential revocation without writing', async () => {
+    const registryPath = fileURLToPath(
+      new URL(
+        '../../../../examples/connectors/reference/registry.json',
+        import.meta.url
+      )
+    );
+    process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH = registryPath;
+    process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY = 'true';
+    const sandboxConnector = loadSandboxConnectorRegistry()[0];
+    if (!sandboxConnector) throw new Error('Sandbox connector unavailable.');
+
+    const bundle = structuredClone(templateBundleSchema.parse(fixture));
+    const requirementId = randomUUID();
+    const capability = projectConnectorCapability(sandboxConnector.manifest);
+    bundle.requirements.connectors.push({
+      actionId: sandboxConnector.manifest.actions[0]!.id,
+      connectorId: sandboxConnector.manifest.id,
+      connectorVersion: sandboxConnector.manifest.version,
+      credentialRequired: sandboxConnector.manifest.credentialRequired,
+      id: requirementId,
+      manifestSha256: capability.manifestSha256,
+      protocolVersion: sandboxConnector.manifest.protocolVersion,
+    });
+    const sourceTable = bundle.tables[0];
+    const domainColumn = sourceTable?.columns.find(
+      (column) => column.kind === 'input' && column.name === 'Domain'
+    );
+    if (!sourceTable || !domainColumn) {
+      throw new Error('Template source domain column unavailable.');
+    }
+    sourceTable.columns.push({
+      id: randomUUID(),
+      inputBindings: {
+        value: { columnId: domainColumn.id, kind: 'column' },
+      },
+      kind: 'connector',
+      name: 'Registry drift check',
+      outputValueType: 'text',
+      requirementId,
+      runMode: 'manual',
+    });
+
+    const preview = await previewSqliteTemplateImport(handle.db, {
+      bundle,
+      credentialSelections: selections(),
+      userId: ownerId,
+      workspaceId,
+    });
+    const result = await applySqliteTemplateImport(handle.db, {
+      bundle,
+      credentialSelections: selections(),
+      digest: preview.digest,
+      userId: ownerId,
+      workspaceId,
+    });
+
+    const driftRegistry = JSON.parse(readFileSync(registryPath, 'utf8')) as {
+      connectors: Array<{
+        artifact: { path: string };
+        manifest: { version: string };
+      }>;
+    };
+    driftRegistry.connectors[0]!.artifact.path = fileURLToPath(
+      new URL(
+        '../../../../examples/connectors/reference/reference.wat',
+        import.meta.url
+      )
+    );
+    driftRegistry.connectors[0]!.manifest.version = '1.0.1';
+    const driftRegistryPath = `${databasePath}-registry.json`;
+    writeFileSync(driftRegistryPath, JSON.stringify(driftRegistry));
+    await revokeSqliteCredential(handle.db, {
+      credentialId: hunterCredentialId,
+      userId: ownerId,
+      workspaceId,
+    });
+    await handle.db
+      .delete(credentials)
+      .where(eq(credentials.id, openAICredentialId));
+
+    await handle.client.execute('pragma query_only = on');
+    delete process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH;
+    await expect(
+      applySqliteTemplateImport(handle.db, {
+        bundle,
+        credentialSelections: selections(),
+        digest: preview.digest,
+        userId: ownerId,
+        workspaceId,
+      })
+    ).resolves.toEqual(result);
+    process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH = driftRegistryPath;
+    await expect(
+      applySqliteTemplateImport(handle.db, {
+        bundle,
+        credentialSelections: selections(),
+        digest: preview.digest,
+        userId: ownerId,
+        workspaceId,
+      })
+    ).resolves.toEqual(result);
+    expect(await handle.db.select().from(templateInstallations)).toHaveLength(
+      1
+    );
+    await handle.client.execute('pragma query_only = off');
   });
 
   it('returns unresolved connector identity mismatches without writing', async () => {

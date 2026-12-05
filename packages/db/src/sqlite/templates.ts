@@ -253,41 +253,27 @@ export async function applySqliteTemplateImport(
     input.credentialSelections
   );
   const bundleDigest = sha256(canonicalJson(bundle));
-  const installed = installedRequirements(bundle);
-  if (
-    input.digest !==
-    importDigest(bundle, input.workspaceId, credentialSelections, {
-      installed,
-      unresolved: [],
-    })
-  ) {
-    throw new SqliteTemplateConflictError(
-      'The template preview no longer matches this apply request.'
-    );
-  }
+  const requestFingerprint = importRequestFingerprint(
+    bundle,
+    input.workspaceId,
+    credentialSelections
+  );
 
   await requireWorkspacePermission(db, input, 'schema.manage');
-  const [existingInstallation] = await db
-    .select({
-      bundleDigest: templateInstallations.bundleDigest,
-      requestDigest: templateInstallations.requestDigest,
-      result: templateInstallations.result,
-    })
-    .from(templateInstallations)
-    .where(
-      and(
-        eq(templateInstallations.workspaceId, input.workspaceId),
-        eq(templateInstallations.templateId, bundle.id)
-      )
-    )
-    .limit(1);
-  if (existingInstallation) {
-    if (
-      existingInstallation.bundleDigest === bundleDigest &&
-      existingInstallation.requestDigest === input.digest
-    ) {
-      return parseStoredTemplateImportResult(existingInstallation.result);
+  const replay = await findTemplateInstallationByRequestDigest(
+    db,
+    input.workspaceId,
+    input.digest
+  );
+  if (replay) {
+    if (replay.requestFingerprint === requestFingerprint) {
+      return parseStoredTemplateImportResult(replay.result);
     }
+    throw new SqliteTemplateConflictError(
+      'This template preview digest was already used with a different request.'
+    );
+  }
+  if (await templateInstallationExists(db, input.workspaceId, bundle.id)) {
     throw new SqliteTemplateConflictError(
       'A different installation already exists for this template.'
     );
@@ -295,32 +281,37 @@ export async function applySqliteTemplateImport(
 
   return withSqliteWriteTransaction(db, async (tx) => {
     await requireWorkspacePermission(tx, input, 'schema.manage');
-    const [existingInstallation] = await tx
-      .select({
-        bundleDigest: templateInstallations.bundleDigest,
-        requestDigest: templateInstallations.requestDigest,
-        result: templateInstallations.result,
-      })
-      .from(templateInstallations)
-      .where(
-        and(
-          eq(templateInstallations.workspaceId, input.workspaceId),
-          eq(templateInstallations.templateId, bundle.id)
-        )
-      )
-      .limit(1);
-    if (existingInstallation) {
-      if (
-        existingInstallation.bundleDigest === bundleDigest &&
-        existingInstallation.requestDigest === input.digest
-      ) {
-        return parseStoredTemplateImportResult(existingInstallation.result);
+    const concurrentReplay = await findTemplateInstallationByRequestDigest(
+      tx,
+      input.workspaceId,
+      input.digest
+    );
+    if (concurrentReplay) {
+      if (concurrentReplay.requestFingerprint === requestFingerprint) {
+        return parseStoredTemplateImportResult(concurrentReplay.result);
       }
+      throw new SqliteTemplateConflictError(
+        'This template preview digest was already used with a different request.'
+      );
+    }
+    if (await templateInstallationExists(tx, input.workspaceId, bundle.id)) {
       throw new SqliteTemplateConflictError(
         'A different installation already exists for this template.'
       );
     }
 
+    const installed = installedRequirements(bundle);
+    if (
+      input.digest !==
+      importDigest(bundle, input.workspaceId, credentialSelections, {
+        installed,
+        unresolved: [],
+      })
+    ) {
+      throw new SqliteTemplateConflictError(
+        'The template preview no longer matches this apply request.'
+      );
+    }
     const selectedCredentials = await resolveSelectedCredentials(
       tx,
       input.workspaceId,
@@ -640,6 +631,7 @@ export async function applySqliteTemplateImport(
       bundleDigest,
       id: randomUUID(),
       requestDigest: input.digest,
+      requestFingerprint,
       result,
       templateId: bundle.id,
       workspaceId: input.workspaceId,
@@ -1358,6 +1350,45 @@ function parseStoredTemplateImportResult(
   } as unknown as SqliteTemplateImportResult;
 }
 
+async function findTemplateInstallationByRequestDigest(
+  db: Pick<SqliteDatabase, 'select'> | SqliteTransaction,
+  workspaceId: string,
+  requestDigest: string
+) {
+  const [installation] = await db
+    .select({
+      requestFingerprint: templateInstallations.requestFingerprint,
+      result: templateInstallations.result,
+    })
+    .from(templateInstallations)
+    .where(
+      and(
+        eq(templateInstallations.workspaceId, workspaceId),
+        eq(templateInstallations.requestDigest, requestDigest)
+      )
+    )
+    .limit(1);
+  return installation;
+}
+
+async function templateInstallationExists(
+  db: Pick<SqliteDatabase, 'select'> | SqliteTransaction,
+  workspaceId: string,
+  templateId: string
+): Promise<boolean> {
+  const [installation] = await db
+    .select({ id: templateInstallations.id })
+    .from(templateInstallations)
+    .where(
+      and(
+        eq(templateInstallations.workspaceId, workspaceId),
+        eq(templateInstallations.templateId, templateId)
+      )
+    )
+    .limit(1);
+  return Boolean(installation);
+}
+
 function normalizeCredentialSelections(
   bundle: TemplateBundle,
   selections: SqliteTemplateCredentialSelections
@@ -1379,6 +1410,25 @@ function normalizeCredentialSelections(
       parsedSelections[requirement.id] ?? null,
     ])
   );
+}
+
+function importRequestFingerprint(
+  bundle: TemplateBundle,
+  workspaceId: string,
+  normalizedSelections: NormalizedTemplateCredentialSelections
+): string {
+  return createHash('sha256')
+    .update('byok-grid:template-import-request:v1\0')
+    .update(canonicalJson(bundle))
+    .update('\0')
+    .update(
+      canonicalJson({
+        credentialSelections: normalizedSelections,
+        templateId: bundle.id,
+        workspaceId,
+      })
+    )
+    .digest('hex');
 }
 
 function importDigest(
