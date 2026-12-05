@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   IMAGE_SMOKE_READY_MARKER,
@@ -225,6 +234,68 @@ describe('multi-architecture release image smoke', () => {
         marker: IMAGE_SMOKE_READY_MARKER,
         target,
       });
+    }
+  });
+
+  it('resolves the pruned Effect dependency from the workflow-worker module context', () => {
+    const fixtureRoot = mkdtempSync(join(tmpdir(), 'byok-grid-worker-smoke-'));
+    const effectDirectory = join(
+      fixtureRoot,
+      'apps/workflow-worker/node_modules/effect'
+    );
+    const sentinel = join(fixtureRoot, 'effect-imported');
+    try {
+      mkdirSync(effectDirectory, { recursive: true });
+      writeFileSync(
+        join(effectDirectory, 'package.json'),
+        JSON.stringify({
+          exports: './index.js',
+          name: 'effect',
+          type: 'module',
+        })
+      );
+      writeFileSync(
+        join(effectDirectory, 'index.js'),
+        "import { writeFileSync } from 'node:fs'; writeFileSync(process.env.EFFECT_IMPORT_SENTINEL, 'imported');\n"
+      );
+
+      assert.equal(existsSync(join(fixtureRoot, 'node_modules/effect')), false);
+      assert.equal(existsSync(effectDirectory), true);
+
+      const result = spawnSync(
+        'sh',
+        [
+          resolve('scripts/container/workflow-worker-entrypoint.sh'),
+          '--image-smoke',
+        ],
+        {
+          cwd: fixtureRoot,
+          encoding: 'utf8',
+          env: {
+            EFFECT_IMPORT_SENTINEL: sentinel,
+            PATH: process.env.PATH,
+          },
+        }
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stderr, '');
+      assert.deepEqual(JSON.parse(result.stdout), {
+        marker: IMAGE_SMOKE_READY_MARKER,
+        target: 'workflow-worker',
+      });
+      assert.equal(readFileSync(sentinel, 'utf8'), 'imported');
+
+      const dockerfile = readFileSync('Dockerfile', 'utf8');
+      assert.match(
+        dockerfile,
+        /COPY --from=worker-dependencies --chown=node:node \/app\/apps\/workflow-worker\/node_modules \.\/apps\/workflow-worker\/node_modules/u
+      );
+      assert.match(
+        dockerfile,
+        /COPY --from=worker-dependencies --chown=node:node \/app\/packages\/connectors\/node_modules \.\/packages\/connectors\/node_modules/u
+      );
+    } finally {
+      rmSync(fixtureRoot, { force: true, recursive: true });
     }
   });
 

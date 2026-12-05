@@ -141,6 +141,7 @@ ENV NODE_ENV=production
 ENV TSX_DISABLE_CACHE=1
 
 COPY --from=worker-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=worker-dependencies --chown=node:node /app/apps/workflow-worker/node_modules ./apps/workflow-worker/node_modules
 # npm nests Ajv 8 under the connectors workspace because the root development
 # graph also contains Ajv 6. Preserve that pruned production subtree explicitly.
 COPY --from=worker-dependencies --chown=node:node /app/packages/connectors/node_modules ./packages/connectors/node_modules
