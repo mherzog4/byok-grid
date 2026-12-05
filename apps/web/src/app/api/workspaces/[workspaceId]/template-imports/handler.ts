@@ -6,13 +6,16 @@ import {
   type SqliteTemplateImportPreview,
   type SqliteTemplateImportResult,
 } from '@byok-grid/db';
-import type { TemplateBundle } from '@byok-grid/domain';
+import {
+  templateCredentialSelectionSchema,
+  type TemplateBundle,
+} from '@byok-grid/domain';
 import { z } from 'zod';
 import { readApiJsonBody } from '../../../../../lib/request-body';
 
 const credentialSelectionSchema = z.strictObject({
-  hunter: z.uuid().nullable(),
-  openai: z.uuid().nullable(),
+  hunter: templateCredentialSelectionSchema,
+  openai: templateCredentialSelectionSchema,
 });
 const previewRequestSchema = z.strictObject({
   credentials: credentialSelectionSchema,

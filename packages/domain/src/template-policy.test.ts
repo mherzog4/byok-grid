@@ -8,6 +8,7 @@ import {
   MAXIMUM_TEMPLATE_ROWS_PER_TABLE,
   MAXIMUM_TEMPLATE_TABLES,
   templateBundleSchema,
+  templateCredentialSelectionSchema,
 } from './template-policy';
 
 const fixture: unknown = fixtureJson;
@@ -24,6 +25,24 @@ function cloneFixture(): unknown {
 function parsedFixture() {
   return templateBundleSchema.parse(cloneFixture());
 }
+
+describe('template credential selection policy', () => {
+  it.each([
+    ['empty', ''],
+    ['whitespace', '   '],
+  ])('rejects %s credential IDs', (_name, value) => {
+    expect(templateCredentialSelectionSchema.safeParse(value).success).toBe(
+      false
+    );
+  });
+
+  it.each([null, '99000000-0000-4000-8000-000000000001'])(
+    'accepts an explicit null or valid entity ID: %s',
+    (value) => {
+      expect(templateCredentialSelectionSchema.parse(value)).toBe(value);
+    }
+  );
+});
 
 describe('template bundle policy', () => {
   it('accepts the committed provider-neutral BYOK GTM template', () => {

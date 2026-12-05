@@ -194,6 +194,37 @@ describe('BYOK GTM template import routes', () => {
     );
   });
 
+  it.each([
+    ['empty', ''],
+    ['whitespace', '   '],
+  ])(
+    'rejects %s credential IDs consistently in preview and apply',
+    async (_name, invalidCredentialId) => {
+      const dependencies = routeDependencies(async () => ({ id: userId }));
+      const credentials = {
+        hunter: invalidCredentialId,
+        openai: openAICredentialId,
+      };
+      const previewResponse = await createTemplateImportPreviewHandler(
+        dependencies
+      )(jsonRequest('http://localhost/preview', { credentials }), {
+        params: Promise.resolve({ workspaceId }),
+      });
+      const applyResponse = await createTemplateImportApplyHandler(
+        dependencies
+      )(
+        jsonRequest('http://localhost/apply', {
+          credentials,
+          digest: 'a'.repeat(64),
+        }),
+        { params: Promise.resolve({ workspaceId }) }
+      );
+
+      expect(previewResponse.status).toBe(422);
+      expect(applyResponse.status).toBe(422);
+    }
+  );
+
   it('rejects unauthenticated and non-strict requests safely', async () => {
     const unauthenticated = createTemplateImportPreviewHandler(
       routeDependencies(async () => null)

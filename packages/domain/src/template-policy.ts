@@ -228,6 +228,9 @@ const templateWorkflowSchema = z.strictObject({
   name: displayNameSchema,
 });
 
+/** An optional template credential selection at an API or persistence boundary. */
+export const templateCredentialSelectionSchema = entityIdSchema.nullable();
+
 const templateConnectorRequirementSchema = z.strictObject({
   actionId: connectorIdentifierSchema,
   connectorId: connectorIdentifierSchema,

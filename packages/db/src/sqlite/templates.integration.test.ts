@@ -43,6 +43,7 @@ import {
   previewSqliteTemplateImport,
   SqliteTemplateAccessError,
   SqliteTemplateConflictError,
+  SqliteTemplateValidationError,
 } from './templates';
 import { createSqliteWebhookDestination } from './webhooks';
 import { publishSqliteWorkflow } from './workflows';
@@ -1275,6 +1276,105 @@ describe('SQLite template import and export', () => {
       ...unresolvedSelections,
       [unboundRequirement.id]: neighborHunter.id,
     };
+    for (const invalidCredentialId of ['', '   ']) {
+      const invalidSelections = {
+        ...validRequiredSelections,
+        [optionalRequirement.id]: invalidCredentialId,
+      };
+      await expect(
+        previewSqliteTemplateImport(handle.db, {
+          bundle: exported,
+          credentialSelections: invalidSelections,
+          userId: neighborId,
+          workspaceId: neighborWorkspaceId,
+        })
+      ).rejects.toBeInstanceOf(SqliteTemplateValidationError);
+      await expect(
+        applySqliteTemplateImport(handle.db, {
+          bundle: exported,
+          credentialSelections: invalidSelections,
+          digest: 'a'.repeat(64),
+          userId: neighborId,
+          workspaceId: neighborWorkspaceId,
+        })
+      ).rejects.toBeInstanceOf(SqliteTemplateValidationError);
+    }
+
+    const nullWorkspaceId = randomUUID();
+    await handle.db.insert(workspaces).values({
+      id: nullWorkspaceId,
+      name: 'Null optional selection',
+      slug: 'null-optional-selection',
+    });
+    await handle.db.insert(workspaceMembers).values({
+      role: 'owner',
+      userId: ownerId,
+      workspaceId: nullWorkspaceId,
+    });
+    const nullWorkspaceHunter = await createSqliteEncryptedCredential(
+      handle.db,
+      {
+        connectorId: 'hunter',
+        masterKey,
+        name: 'Null workspace Hunter',
+        secret: { apiKey: 'null-workspace-hunter' },
+        userId: ownerId,
+        workspaceId: nullWorkspaceId,
+      }
+    );
+    const nullWorkspaceOpenAi = await createSqliteEncryptedCredential(
+      handle.db,
+      {
+        connectorId: 'openai',
+        masterKey,
+        name: 'Null workspace OpenAI',
+        secret: { apiKey: 'null-workspace-openai' },
+        userId: ownerId,
+        workspaceId: nullWorkspaceId,
+      }
+    );
+    const nullSelections = Object.fromEntries(
+      exported.requirements.connectors.map((requirement) => [
+        requirement.id,
+        requirement.credentialRequired
+          ? requirement.connectorId === 'hunter'
+            ? nullWorkspaceHunter.id
+            : nullWorkspaceOpenAi.id
+          : null,
+      ])
+    );
+    const omittedOptionalSelections = Object.fromEntries(
+      Object.entries(nullSelections).filter(
+        ([requirementId]) => requirementId !== optionalRequirement.id
+      )
+    );
+    const nullPreview = await previewSqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: nullSelections,
+      userId: ownerId,
+      workspaceId: nullWorkspaceId,
+    });
+    const omittedOptionalPreview = await previewSqliteTemplateImport(
+      handle.db,
+      {
+        bundle: exported,
+        credentialSelections: omittedOptionalSelections,
+        userId: ownerId,
+        workspaceId: nullWorkspaceId,
+      }
+    );
+    expect(nullPreview.ready).toBe(true);
+    expect(omittedOptionalPreview.digest).toBe(nullPreview.digest);
+    await expect(
+      applySqliteTemplateImport(handle.db, {
+        bundle: exported,
+        credentialSelections: nullSelections,
+        digest: nullPreview.digest,
+        userId: ownerId,
+        workspaceId: nullWorkspaceId,
+      })
+    ).resolves.toMatchObject({ workflow: { state: 'draft' } });
+
     for (const selectedCredentialId of [
       randomUUID(),
       neighborHunter.id,

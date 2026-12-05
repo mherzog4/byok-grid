@@ -19,6 +19,7 @@ import {
   projectReviewedTemplateView,
   projectReviewedTemplateWorkflow,
   templateBundleSchema,
+  templateCredentialSelectionSchema,
   workflowDefinitionRequestSchema,
   type ConnectorActionInputBinding,
   type TemplateBundle,
@@ -144,6 +145,10 @@ export type SqliteTemplateCredentialSelections = Readonly<
   Record<string, string | null | undefined>
 >;
 
+type NormalizedTemplateCredentialSelections = Readonly<
+  Record<string, string | null>
+>;
+
 interface TemplateImportScope {
   readonly bundle: unknown;
   readonly credentialSelections: SqliteTemplateCredentialSelections;
@@ -157,12 +162,15 @@ export async function previewSqliteTemplateImport(
   input: TemplateImportScope
 ): Promise<SqliteTemplateImportPreview> {
   const bundle = parseBundle(input.bundle);
+  const credentialSelections = normalizeCredentialSelections(
+    bundle,
+    input.credentialSelections
+  );
   await requireWorkspacePermission(db, input, 'schema.manage');
   const inspection = inspectInstalledRequirements(bundle);
   const choices = await activeCredentialChoices(db, input.workspaceId);
   const requirements = bundle.requirements.connectors.map((requirement) => {
-    const selectedCredentialId =
-      input.credentialSelections[requirement.id] ?? null;
+    const selectedCredentialId = credentialSelections[requirement.id] ?? null;
     return {
       actionId: requirement.actionId,
       choices: (choices.get(requirement.connectorId) ?? []).map(
@@ -221,7 +229,7 @@ export async function previewSqliteTemplateImport(
     digest: importDigest(
       bundle,
       input.workspaceId,
-      input.credentialSelections,
+      credentialSelections,
       inspection
     ),
     name: bundle.name,
@@ -240,6 +248,10 @@ export async function applySqliteTemplateImport(
   input: TemplateImportScope & { readonly digest: string }
 ): Promise<SqliteTemplateImportResult> {
   const bundle = parseBundle(input.bundle);
+  const credentialSelections = normalizeCredentialSelections(
+    bundle,
+    input.credentialSelections
+  );
   const bundleDigest = sha256(canonicalJson(bundle));
 
   return withSqliteWriteTransaction(db, async (tx) => {
@@ -273,7 +285,7 @@ export async function applySqliteTemplateImport(
     const installed = installedRequirements(bundle);
     if (
       input.digest !==
-      importDigest(bundle, input.workspaceId, input.credentialSelections, {
+      importDigest(bundle, input.workspaceId, credentialSelections, {
         installed,
         unresolved: [],
       })
@@ -287,7 +299,7 @@ export async function applySqliteTemplateImport(
       tx,
       input.workspaceId,
       bundle,
-      input.credentialSelections
+      credentialSelections
     );
     for (const requirement of bundle.requirements.connectors) {
       const identity = installed.get(requirement.id);
@@ -1176,12 +1188,12 @@ async function resolveSelectedCredentials(
   tx: SqliteTransaction,
   workspaceId: string,
   bundle: TemplateBundle,
-  selections: SqliteTemplateCredentialSelections
+  selections: NormalizedTemplateCredentialSelections
 ): Promise<Map<string, string | null>> {
   const result = new Map<string, string | null>();
   for (const requirement of bundle.requirements.connectors) {
     const credentialId = selections[requirement.id] ?? null;
-    if (!credentialId) {
+    if (credentialId === null) {
       if (requirement.credentialRequired) {
         throw new SqliteTemplateValidationError(
           `Select an active credential for ${requirement.connectorId}.`
@@ -1319,20 +1331,35 @@ function parseStoredTemplateImportResult(
   } as unknown as SqliteTemplateImportResult;
 }
 
+function normalizeCredentialSelections(
+  bundle: TemplateBundle,
+  selections: SqliteTemplateCredentialSelections
+): NormalizedTemplateCredentialSelections {
+  const parsedSelections = Object.fromEntries(
+    Object.entries(selections).map(([requirementId, selection]) => {
+      const parsed = templateCredentialSelectionSchema.safeParse(selection);
+      if (!parsed.success) {
+        throw new SqliteTemplateValidationError(
+          `The credential selection for ${requirementId} must be null or a valid entity ID.`
+        );
+      }
+      return [requirementId, parsed.data];
+    })
+  );
+  return Object.fromEntries(
+    bundle.requirements.connectors.map((requirement) => [
+      requirement.id,
+      parsedSelections[requirement.id] ?? null,
+    ])
+  );
+}
+
 function importDigest(
   bundle: TemplateBundle,
   workspaceId: string,
-  selections: SqliteTemplateCredentialSelections,
+  normalizedSelections: NormalizedTemplateCredentialSelections,
   inspection: InstalledRequirementInspection
 ): string {
-  const normalizedSelections = Object.fromEntries(
-    [...bundle.requirements.connectors]
-      .sort((left, right) => left.id.localeCompare(right.id))
-      .map((requirement) => [
-        requirement.id,
-        selections[requirement.id] ?? null,
-      ])
-  );
   const connectorIdentities = Object.fromEntries(
     [...inspection.installed.entries()]
       .sort(([left], [right]) => left.localeCompare(right))
