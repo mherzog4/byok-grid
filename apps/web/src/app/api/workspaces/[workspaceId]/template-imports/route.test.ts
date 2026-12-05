@@ -3,6 +3,7 @@ import {
   createSqliteEncryptedCredential,
   migrateSqliteDatabase,
   openSqliteDatabase,
+  templateInstallations,
   users,
   workerHeartbeats,
   workspaceMembers,
@@ -169,6 +170,78 @@ describe('BYOK GTM template import routes', () => {
     );
     expect(replayResponse.status).toBe(201);
     expect(await replayResponse.json()).toEqual(result);
+  });
+
+  it('replays safely after a lost response and rejects credentials B with digest A', async () => {
+    const dependencies = routeDependencies(async () => ({ id: userId }));
+    const previewPOST = createTemplateImportPreviewHandler(dependencies);
+    const applyPOST = createTemplateImportApplyHandler(dependencies);
+    const credentialsA = {
+      hunter: hunterCredentialId,
+      openai: openAICredentialId,
+    };
+    const previewResponse = await previewPOST(
+      jsonRequest('http://localhost/preview', { credentials: credentialsA }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    const previewA = await previewResponse.json();
+
+    const lostResponse = await applyPOST(
+      jsonRequest('http://localhost/apply', {
+        credentials: credentialsA,
+        digest: previewA.digest,
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    expect(lostResponse.status).toBe(201);
+
+    const alternateHunter = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'hunter',
+      masterKey,
+      name: 'Hunter alternate',
+      secret: { apiKey: 'hunter-alternate' },
+      userId,
+      workspaceId,
+    });
+    const alternateOpenAi = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'openai',
+      masterKey,
+      name: 'OpenAI alternate',
+      secret: { apiKey: 'openai-alternate' },
+      userId,
+      workspaceId,
+    });
+    const credentialsB = {
+      hunter: alternateHunter.id,
+      openai: alternateOpenAi.id,
+    };
+    const changedPreviewResponse = await previewPOST(
+      jsonRequest('http://localhost/preview', { credentials: credentialsB }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    expect(changedPreviewResponse.status).toBe(200);
+    expect(await changedPreviewResponse.json()).toMatchObject({ ready: false });
+
+    const changedApplyResponse = await applyPOST(
+      jsonRequest('http://localhost/apply', {
+        credentials: credentialsB,
+        digest: previewA.digest,
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    expect(changedApplyResponse.status).toBe(409);
+
+    const replayResponse = await applyPOST(
+      jsonRequest('http://localhost/apply', {
+        credentials: credentialsA,
+        digest: previewA.digest,
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    expect(replayResponse.status).toBe(201);
+    expect(await handle.db.select().from(templateInstallations)).toHaveLength(
+      1
+    );
   });
 
   it('returns a non-throwing unready preview when no workflow worker is active', async () => {

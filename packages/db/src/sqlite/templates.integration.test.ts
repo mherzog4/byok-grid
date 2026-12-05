@@ -572,6 +572,36 @@ describe('SQLite template import and export', () => {
       workspaceId,
     });
     expect(replayed).toEqual(result);
+
+    const alternateHunter = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'hunter',
+      masterKey,
+      name: 'Alternate Hunter',
+      secret: { apiKey: 'alternate-hunter' },
+      userId: ownerId,
+      workspaceId,
+    });
+    const alternateOpenAi = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'openai',
+      masterKey,
+      name: 'Alternate OpenAI',
+      secret: { apiKey: 'alternate-openai' },
+      userId: ownerId,
+      workspaceId,
+    });
+    await expect(
+      applySqliteTemplateImport(handle.db, {
+        bundle: fixture,
+        credentialSelections: {
+          [requirementId('hunter')]: alternateHunter.id,
+          [requirementId('openai')]: alternateOpenAi.id,
+        },
+        digest: preview.digest,
+        userId: ownerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteTemplateConflictError);
+
     const changedBundle = structuredClone(templateBundleSchema.parse(fixture));
     changedBundle.description = 'A different request for the same template ID.';
     const changedPreview = await previewSqliteTemplateImport(handle.db, {
@@ -1365,15 +1395,22 @@ describe('SQLite template import and export', () => {
     );
     expect(nullPreview.ready).toBe(true);
     expect(omittedOptionalPreview.digest).toBe(nullPreview.digest);
+    const nullSelectionResult = await applySqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: nullSelections,
+      digest: nullPreview.digest,
+      userId: ownerId,
+      workspaceId: nullWorkspaceId,
+    });
     await expect(
       applySqliteTemplateImport(handle.db, {
         bundle: exported,
-        credentialSelections: nullSelections,
-        digest: nullPreview.digest,
+        credentialSelections: omittedOptionalSelections,
+        digest: omittedOptionalPreview.digest,
         userId: ownerId,
         workspaceId: nullWorkspaceId,
       })
-    ).resolves.toMatchObject({ workflow: { state: 'draft' } });
+    ).resolves.toEqual(nullSelectionResult);
 
     for (const selectedCredentialId of [
       randomUUID(),

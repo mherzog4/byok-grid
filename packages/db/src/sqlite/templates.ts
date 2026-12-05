@@ -256,6 +256,24 @@ export async function applySqliteTemplateImport(
 
   return withSqliteWriteTransaction(db, async (tx) => {
     await requireWorkspacePermission(tx, input, 'schema.manage');
+    const installed = installedRequirements(bundle);
+    if (
+      input.digest !==
+      importDigest(bundle, input.workspaceId, credentialSelections, {
+        installed,
+        unresolved: [],
+      })
+    ) {
+      throw new SqliteTemplateConflictError(
+        'The template preview no longer matches this apply request.'
+      );
+    }
+    const selectedCredentials = await resolveSelectedCredentials(
+      tx,
+      input.workspaceId,
+      bundle,
+      credentialSelections
+    );
     const [existingInstallation] = await tx
       .select({
         bundleDigest: templateInstallations.bundleDigest,
@@ -282,25 +300,7 @@ export async function applySqliteTemplateImport(
       );
     }
 
-    const installed = installedRequirements(bundle);
-    if (
-      input.digest !==
-      importDigest(bundle, input.workspaceId, credentialSelections, {
-        installed,
-        unresolved: [],
-      })
-    ) {
-      throw new SqliteTemplateConflictError(
-        'The template preview no longer matches this apply request.'
-      );
-    }
     await assertWorkspaceCapacityAndNames(tx, input.workspaceId, bundle);
-    const selectedCredentials = await resolveSelectedCredentials(
-      tx,
-      input.workspaceId,
-      bundle,
-      credentialSelections
-    );
     for (const requirement of bundle.requirements.connectors) {
       const identity = installed.get(requirement.id);
       if (!identity) throw new Error('Installed template requirement missing.');
