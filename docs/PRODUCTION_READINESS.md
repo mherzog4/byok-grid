@@ -4,7 +4,7 @@ This ledger separates repository evidence from environment-specific evidence.
 Passing the local and CI gates makes a release candidate reproducible; it does
 not by itself prove that a particular deployment is production-ready.
 
-Last retained repository evidence review: 2026-08-26. Target candidate:
+RC.6 repository evidence review is pending final verification. Target candidate:
 `0.1.0-rc.6`. It supersedes immutable RC.5 after the open-source Clay-parity
 roadmap added the Effect execution seam, XState transition validation,
 connector capability/readiness/evidence contracts, branch simulation and run

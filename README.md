@@ -310,8 +310,9 @@ See [the production capacity drill](docs/PRODUCTION_CAPACITY_DRILL.md) for a
 declared HTTPS, remote-libSQL, and workflow concurrency envelope with
 operator-owned latency and contention thresholds.
 See [the stable production evidence contract](docs/PRODUCTION_EVIDENCE.md) for
-the versioned external-gate manifest, candidate-source binding, observation
-window, rollback proof, and named operator acceptance required by stable tags.
+the schema-v2 stable gate: candidate-source binding, evidence for the current
+default topology, named operator acceptance after all evidence, no fixed
+observation wait, and deployment-specific runbooks only for claimed topologies.
 See [the multi-architecture image smoke guide](docs/MULTI_ARCH_IMAGE_SMOKE.md)
 for digest-bound `amd64`/`arm64` entrypoint execution and retained release
 evidence.
