@@ -2,7 +2,7 @@
 set -eu
 
 if [ "${1:-}" = "--image-smoke" ]; then
-  node --version >/dev/null
+  node --input-type=module --eval "import { createRequire } from 'node:module'; await import(createRequire(new URL('./apps/workflow-worker/package.json', import.meta.url)).resolve('effect'))"
   printf '%s\n' '{"marker":"BYOK_GRID_IMAGE_SMOKE_READY","target":"workflow-worker"}'
   exit 0
 fi

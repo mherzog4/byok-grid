@@ -169,6 +169,7 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 
 FROM worker-runtime AS workflow-worker
+COPY --from=worker-dependencies --chown=node:node /app/apps/workflow-worker/node_modules ./apps/workflow-worker/node_modules
 ENTRYPOINT ["./scripts/container/workflow-worker-entrypoint.sh"]
 CMD ["node", "--import", "tsx", "apps/workflow-worker/src/index.ts"]
 
