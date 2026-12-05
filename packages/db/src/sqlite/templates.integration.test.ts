@@ -12,6 +12,8 @@ import {
   connectorActionColumnConfigurationSchema,
   formulaColumnConfigurationSchema,
   templateBundleSchema,
+  workflowDefinitionRequestSchema,
+  workflowGraphSchema,
 } from '@byok-grid/domain';
 import { parseMasterKey } from '@byok-grid/security';
 import { and, eq } from 'drizzle-orm';
@@ -153,6 +155,90 @@ describe('SQLite template import and export', () => {
       [requirementId('openai')]: openAICredentialId,
     };
   }
+
+  it.each([
+    ['empty', () => ({ edges: [], nodes: [], schemaVersion: 1 as const })],
+    [
+      'incomplete',
+      () => ({
+        edges: [],
+        nodes: [
+          {
+            configuration: {
+              filterTree: { children: [], combinator: 'and' as const },
+            },
+            id: randomUUID(),
+            kind: 'logic.filter' as const,
+            name: 'Filter Qualification normalized = MATCH',
+            position: { x: 0, y: 0 },
+          },
+        ],
+        schemaVersion: 1 as const,
+      }),
+    ],
+  ])('round-trips an %s workflow draft', async (_label, createGraph) => {
+    const tableId = randomUUID();
+    const columnId = randomUUID();
+    const workflowId = randomUUID();
+    const graph =
+      workflowDefinitionRequestSchema.shape.graph.parse(createGraph());
+    await handle.db.insert(dataTables).values({
+      id: tableId,
+      name: 'Draft table',
+      workspaceId,
+    });
+    await handle.db.insert(columns).values({
+      id: columnId,
+      kind: 'input',
+      name: 'Name',
+      position: 'a0',
+      tableId,
+      valueType: 'text',
+      workspaceId,
+    });
+    await handle.db.insert(workflows).values({
+      createdByUserId: ownerId,
+      draftDigest: '0'.repeat(64),
+      draftGraph: graph,
+      id: workflowId,
+      name: 'BYOK GTM company qualification',
+      workspaceId,
+    });
+
+    const exported = await exportSqliteTemplateBundle(handle.db, {
+      description: 'Portable incomplete draft',
+      name: 'Portable incomplete draft',
+      tableIds: [tableId],
+      userId: ownerId,
+      workflowIds: [workflowId],
+      workspaceId,
+    });
+    expect(
+      workflowGraphSchema.safeParse(exported.workflows[0]!.graph).success
+    ).toBe(false);
+    const preview = await previewSqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: {},
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const imported = await applySqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: {},
+      digest: preview.digest,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+
+    expect(imported.flow).toEqual({
+      matched: null,
+      rejected: null,
+      source: imported.tables[0],
+    });
+    expect(imported.workflow.draftGraph.nodes.map((node) => node.kind)).toEqual(
+      graph.nodes.map((node) => node.kind)
+    );
+  });
 
   it('previews without writes and binds the digest to workspace and credential selections', async () => {
     const before = await handle.db.select().from(dataTables);

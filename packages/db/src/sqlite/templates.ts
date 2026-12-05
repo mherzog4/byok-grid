@@ -1404,12 +1404,12 @@ function importedFlowSummary(
   ids: ReadonlyMap<string, string>,
   tables: readonly SqliteTemplateCreatedTableSummary[]
 ): SqliteTemplateFlowResourceSummary {
-  const graph = bundle.workflows[0]?.graph;
+  const graph = bundle.workflows.find((workflow) =>
+    workflow.graph.nodes.some((node) => node.kind === 'trigger.table_rows')
+  )?.graph;
   const trigger = graph?.nodes.find(
     (node) => node.kind === 'trigger.table_rows'
   );
-  if (!graph || !trigger)
-    throw new Error('Template workflow has no source trigger.');
   const tableById = new Map(
     bundle.tables.map((table) => [
       table.id,
@@ -1417,11 +1417,12 @@ function importedFlowSummary(
     ])
   );
   const filterIds = new Set(
-    graph.nodes
+    graph?.nodes
       .filter((node) => node.kind === 'logic.filter')
-      .map((node) => node.id)
+      .map((node) => node.id) ?? []
   );
   const destinationFor = (handle: 'matched' | 'rejected') => {
+    if (!graph) return null;
     const edge = graph.edges.find(
       (candidate) =>
         filterIds.has(candidate.sourceNodeId) &&
@@ -1436,7 +1437,8 @@ function importedFlowSummary(
       ? (tableById.get(node.configuration.tableId) ?? null)
       : null;
   };
-  const source = tableById.get(trigger.configuration.tableId);
+  const sourceTableId = trigger?.configuration.tableId ?? bundle.tables[0]?.id;
+  const source = sourceTableId ? tableById.get(sourceTableId) : undefined;
   if (!source) throw new Error('Template source table was not created.');
   return {
     matched: destinationFor('matched'),
