@@ -152,6 +152,7 @@ COPY --chown=node:node packages/connector-sdk/src packages/connector-sdk/src
 COPY --from=sdk-builder --chown=node:node /app/packages/connector-sdk/dist packages/connector-sdk/dist
 COPY --chown=node:node packages/connectors/package.json packages/connectors/package.json
 COPY --chown=node:node packages/connectors/src packages/connectors/src
+COPY --chown=node:node packages/connectors/catalog packages/connectors/catalog
 COPY --chown=node:node packages/db/package.json packages/db/package.json
 COPY --chown=node:node packages/db/src packages/db/src
 COPY --chown=node:node packages/db/sqlite-migrations packages/db/sqlite-migrations
