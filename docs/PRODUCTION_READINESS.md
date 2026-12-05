@@ -4,11 +4,14 @@ This ledger separates repository evidence from environment-specific evidence.
 Passing the local and CI gates makes a release candidate reproducible; it does
 not by itself prove that a particular deployment is production-ready.
 
-Last repository evidence review: 2026-08-26. Target candidate:
-`0.1.0-rc.5`, containing the SQLite-native default topology, schema-v2 stable
-evidence contract, full-history CI checkout required to verify promotion
-ancestry, the patched `nanoid` transitive runtime dependency, and connector SDK
-package verification compatible with the declared npm 12 toolchain.
+Last retained repository evidence review: 2026-08-26. Target candidate:
+`0.1.0-rc.6`. It supersedes immutable RC.5 after the open-source Clay-parity
+roadmap added the Effect execution seam, XState transition validation,
+connector capability/readiness/evidence contracts, branch simulation and run
+overlays, the provider-neutral BYOK GTM template, the optional static Alchemy
+profile, and the evidence-backed Clay inventory. SQLite remains authoritative,
+and these repository changes do not replace the candidate-bound release,
+drain, backup/restore, security, or owner-acceptance evidence listed below.
 
 ## Repository and local-runtime evidence
 
@@ -234,8 +237,8 @@ remains blocked until all seven tags and digests are anonymously readable.
 
 ## Stable-release evidence still required
 
-Do not describe the current candidate as a stable production release until the
-next candidate has dated evidence for the shipped default product:
+Do not describe the current candidate as a stable production release until
+`0.1.0-rc.6` has dated evidence for the shipped default product:
 
 - a passing public tag workflow and independent verification of all seven
   digest-pinned images, chart, SDK package, checksums, SBOMs, provenance, and

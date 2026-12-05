@@ -6,8 +6,9 @@ workflows with credentials supplied by each workspace.
 
 ## Current status
 
-This is a release-candidate hardening build, not yet a stable production
-release. It currently includes:
+BYOK Grid publishes versioned releases. See each release note for its exact
+status; supported stable versions and security support are defined in
+[SECURITY.md](SECURITY.md). The project currently includes:
 
 - a fork-first, single-user local workspace that opens directly without signup,
   sign-in, sessions, email delivery, or an account service;
