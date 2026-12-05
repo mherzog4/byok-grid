@@ -81,7 +81,9 @@ working tree:
 - a packaged workflow-worker probe that selects DB-backed local health on port
   `8002` or authenticated Hatchet health on port `8001`, with bounded startup,
   strict readiness, dependency-tolerant liveness, default/full Helm render
-  checks, and production-image evidence as the unprivileged runtime user;
+  checks, and production-image evidence as the unprivileged runtime user; the
+  production target preserves its nested Effect runtime dependency, and its
+  image-smoke entrypoint imports Effect before emitting the readiness marker;
 - deterministic lifecycle tests plus real child-process `SIGTERM` evidence
   proving poller abort, execution-driver drain completion, and database-close
   ordering;
