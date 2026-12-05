@@ -4,19 +4,24 @@ This ledger separates repository evidence from environment-specific evidence.
 Passing the local and CI gates makes a release candidate reproducible; it does
 not by itself prove that a particular deployment is production-ready.
 
-RC.6 repository evidence review is pending final verification. Target candidate:
-`0.1.0-rc.6`. It supersedes immutable RC.5 after the open-source Clay-parity
-roadmap added the Effect execution seam, XState transition validation,
-connector capability/readiness/evidence contracts, branch simulation and run
-overlays, the provider-neutral BYOK GTM template, the optional static Alchemy
-profile, and the evidence-backed Clay inventory. SQLite remains authoritative,
+RC.7 repository evidence review is pending final verification. Target candidate:
+`0.1.0-rc.7`. It follows immutable RC.6, whose Release workflow failed before
+publication because the analytics-projector image omitted the required
+`packages/connectors/catalog` runtime files. No RC.6 GitHub Release or release
+asset set was published; its signed tag and failed workflow history remain
+immutable. RC.7 includes the merged workflow-worker nested Effect closure and
+smoke fix from [#101](https://github.com/mherzog4/byok-grid/pull/101) and the
+shared connector catalog closure and smoke fix from
+[#103](https://github.com/mherzog4/byok-grid/pull/103). Fresh RC.7 tag-workflow,
+publication, and production evidence is pending. SQLite remains authoritative,
 and these repository changes do not replace the candidate-bound release,
 drain, backup/restore, security, or owner-acceptance evidence listed below.
 
 ## Repository and local-runtime evidence
 
-The following gates have current passing evidence on the release-candidate
-working tree:
+The following gates have repository or local-runtime evidence on the
+release-candidate working tree. They are not fresh RC.7 publication or
+production evidence:
 
 - locked npm installation with the reviewed lifecycle-script allowlist;
 - dependency-free GitHub Actions policy verification before package install,
@@ -240,7 +245,7 @@ remains blocked until all seven tags and digests are anonymously readable.
 ## Stable-release evidence still required
 
 Do not describe the current candidate as a stable production release until
-`0.1.0-rc.6` has dated evidence for the shipped default product:
+`0.1.0-rc.7` has dated evidence for the shipped default product:
 
 - a passing public tag workflow and independent verification of all seven
   digest-pinned images, chart, SDK package, checksums, SBOMs, provenance, and
