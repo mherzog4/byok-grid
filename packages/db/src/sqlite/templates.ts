@@ -253,27 +253,48 @@ export async function applySqliteTemplateImport(
     input.credentialSelections
   );
   const bundleDigest = sha256(canonicalJson(bundle));
+  const installed = installedRequirements(bundle);
+  if (
+    input.digest !==
+    importDigest(bundle, input.workspaceId, credentialSelections, {
+      installed,
+      unresolved: [],
+    })
+  ) {
+    throw new SqliteTemplateConflictError(
+      'The template preview no longer matches this apply request.'
+    );
+  }
+
+  await requireWorkspacePermission(db, input, 'schema.manage');
+  const [existingInstallation] = await db
+    .select({
+      bundleDigest: templateInstallations.bundleDigest,
+      requestDigest: templateInstallations.requestDigest,
+      result: templateInstallations.result,
+    })
+    .from(templateInstallations)
+    .where(
+      and(
+        eq(templateInstallations.workspaceId, input.workspaceId),
+        eq(templateInstallations.templateId, bundle.id)
+      )
+    )
+    .limit(1);
+  if (existingInstallation) {
+    if (
+      existingInstallation.bundleDigest === bundleDigest &&
+      existingInstallation.requestDigest === input.digest
+    ) {
+      return parseStoredTemplateImportResult(existingInstallation.result);
+    }
+    throw new SqliteTemplateConflictError(
+      'A different installation already exists for this template.'
+    );
+  }
 
   return withSqliteWriteTransaction(db, async (tx) => {
     await requireWorkspacePermission(tx, input, 'schema.manage');
-    const installed = installedRequirements(bundle);
-    if (
-      input.digest !==
-      importDigest(bundle, input.workspaceId, credentialSelections, {
-        installed,
-        unresolved: [],
-      })
-    ) {
-      throw new SqliteTemplateConflictError(
-        'The template preview no longer matches this apply request.'
-      );
-    }
-    const selectedCredentials = await resolveSelectedCredentials(
-      tx,
-      input.workspaceId,
-      bundle,
-      credentialSelections
-    );
     const [existingInstallation] = await tx
       .select({
         bundleDigest: templateInstallations.bundleDigest,
@@ -300,6 +321,12 @@ export async function applySqliteTemplateImport(
       );
     }
 
+    const selectedCredentials = await resolveSelectedCredentials(
+      tx,
+      input.workspaceId,
+      bundle,
+      credentialSelections
+    );
     await assertWorkspaceCapacityAndNames(tx, input.workspaceId, bundle);
     for (const requirement of bundle.requirements.connectors) {
       const identity = installed.get(requirement.id);

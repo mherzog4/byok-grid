@@ -28,9 +28,11 @@ import { migrateSqliteDatabase } from './migrate';
 import {
   cells,
   columns,
+  credentials,
   dataTables,
   rows,
   savedGridViews,
+  templateInstallations,
   workflowVersions,
   workflows,
   workspaceMembers,
@@ -564,6 +566,15 @@ describe('SQLite template import and export', () => {
         (column) => column.id === '84000000-0000-4000-8000-000000009098'
       )
     ).toBe(false);
+    await revokeSqliteCredential(handle.db, {
+      credentialId: hunterCredentialId,
+      userId: ownerId,
+      workspaceId,
+    });
+    await handle.db
+      .delete(credentials)
+      .where(eq(credentials.id, openAICredentialId));
+    await handle.client.execute('pragma query_only = on');
     const replayed = await applySqliteTemplateImport(handle.db, {
       bundle: fixture,
       credentialSelections: selections(),
@@ -572,6 +583,10 @@ describe('SQLite template import and export', () => {
       workspaceId,
     });
     expect(replayed).toEqual(result);
+    expect(await handle.db.select().from(templateInstallations)).toHaveLength(
+      1
+    );
+    await handle.client.execute('pragma query_only = off');
 
     const alternateHunter = await createSqliteEncryptedCredential(handle.db, {
       connectorId: 'hunter',
@@ -589,6 +604,7 @@ describe('SQLite template import and export', () => {
       userId: ownerId,
       workspaceId,
     });
+    await handle.client.execute('pragma query_only = on');
     await expect(
       applySqliteTemplateImport(handle.db, {
         bundle: fixture,
@@ -601,6 +617,7 @@ describe('SQLite template import and export', () => {
         workspaceId,
       })
     ).rejects.toBeInstanceOf(SqliteTemplateConflictError);
+    await handle.client.execute('pragma query_only = off');
 
     const changedBundle = structuredClone(templateBundleSchema.parse(fixture));
     changedBundle.description = 'A different request for the same template ID.';

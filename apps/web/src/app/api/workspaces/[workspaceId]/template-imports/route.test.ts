@@ -1,8 +1,10 @@
 import {
   applySqliteTemplateImport,
   createSqliteEncryptedCredential,
+  credentials,
   migrateSqliteDatabase,
   openSqliteDatabase,
+  revokeSqliteCredential,
   templateInstallations,
   users,
   workerHeartbeats,
@@ -11,6 +13,7 @@ import {
   type SqliteDatabaseHandle,
 } from '@byok-grid/db';
 import { parseMasterKey } from '@byok-grid/security';
+import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -215,6 +218,15 @@ describe('BYOK GTM template import routes', () => {
       hunter: alternateHunter.id,
       openai: alternateOpenAi.id,
     };
+    await revokeSqliteCredential(handle.db, {
+      credentialId: hunterCredentialId,
+      userId,
+      workspaceId,
+    });
+    await handle.db
+      .delete(credentials)
+      .where(eq(credentials.id, openAICredentialId));
+    await handle.client.execute('pragma query_only = on');
     const changedPreviewResponse = await previewPOST(
       jsonRequest('http://localhost/preview', { credentials: credentialsB }),
       { params: Promise.resolve({ workspaceId }) }
@@ -242,6 +254,7 @@ describe('BYOK GTM template import routes', () => {
     expect(await handle.db.select().from(templateInstallations)).toHaveLength(
       1
     );
+    await handle.client.execute('pragma query_only = off');
   });
 
   it('returns a non-throwing unready preview when no workflow worker is active', async () => {
