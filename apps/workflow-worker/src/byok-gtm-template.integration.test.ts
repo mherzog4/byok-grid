@@ -159,26 +159,31 @@ describe('BYOK GTM template smoke', () => {
       throw new Error('The imported template graph is incomplete.');
     }
 
-    const simulationRows: WorkflowSimulationRow[] = source.rows.map(
-      (row, index) => ({
-        cells: {
-          ...row.cells,
-          [normalized.id]: {
-            status: 'succeeded',
-            value: {
-              type: 'text',
-              value: index < 2 ? 'MATCH' : 'REJECT',
+    const simulationRows: WorkflowSimulationRow[] = source.rows.map((row) => ({
+      cells: row.cells,
+      rowId: row.id,
+      searchQuery: null,
+      tableId: source.table.id,
+      triggerNodeId: trigger.id,
+      viewId: trigger.configuration.viewId,
+    }));
+    const formulaColumns = source.columns.flatMap((column) =>
+      column.kind === 'formula' &&
+      column.formulaConfiguration &&
+      column.valueType !== 'empty'
+        ? [
+            {
+              columnId: column.id,
+              configuration: column.formulaConfiguration,
+              tableId: source.table.id,
+              valueType: column.valueType,
             },
-          },
-        },
-        rowId: row.id,
-        searchQuery: null,
-        tableId: source.table.id,
-        triggerNodeId: trigger.id,
-        viewId: trigger.configuration.viewId,
-      })
+          ]
+        : []
     );
+    expect(simulationRows[0]?.cells[normalized.id]).toBeUndefined();
     const simulation = simulateWorkflowGraph({
+      formulaColumns,
       graph: imported.workflow.draftGraph,
       rowsByTriggerId: { [trigger.id]: simulationRows },
       syntheticNodeOutputs: {

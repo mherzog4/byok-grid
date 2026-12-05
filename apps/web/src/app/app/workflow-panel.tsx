@@ -15,6 +15,7 @@ import {
   type WorkflowEditorSubmission,
 } from './workflow-editor';
 import {
+  mergeWorkflowPickerResources,
   mergeWorkflowRunsAfterHistoryResponse,
   selectWorkflowRunAfterHistoryResponse,
   workflowRunAccessibleLabel,
@@ -54,11 +55,12 @@ export function WorkflowPanel({
   workspaceId: string;
 }) {
   const [workflows, setWorkflows] = useState(initialWorkflows);
-  const [availableColumns, setAvailableColumns] = useState<
+  const [installedColumns, setInstalledColumns] = useState<
     WorkflowEditorResources['columns']
-  >(resources.columns);
-  const [availableTables, setAvailableTables] =
-    useState<WorkflowEditorResources['tables']>(tables);
+  >([]);
+  const [installedTables, setInstalledTables] = useState<
+    WorkflowEditorResources['tables']
+  >([]);
   const [activeId, setActiveId] = useState(initialWorkflows[0]?.id);
   const [error, setError] = useState<string>();
   const [running, setRunning] = useState(false);
@@ -68,6 +70,11 @@ export function WorkflowPanel({
   const [selectedRunId, setSelectedRunId] = useState<string>();
   const [runSelectionRevision, setRunSelectionRevision] = useState(0);
   const active = workflows.find((workflow) => workflow.id === activeId);
+  const availableColumns = mergeWorkflowPickerResources(
+    resources.columns,
+    installedColumns
+  );
+  const availableTables = mergeWorkflowPickerResources(tables, installedTables);
   const selectedRun = runs.find((run) => run.id === selectedRunId);
   const activeIdRef = useRef(activeId);
   const runRequestTokenRef = useRef(0);
@@ -151,18 +158,12 @@ export function WorkflowPanel({
   }
 
   function installTemplate(result: SqliteTemplateImportResult) {
-    setAvailableColumns((current) => [
-      ...current,
-      ...result.columns.filter(
-        (column) => !current.some((candidate) => candidate.id === column.id)
-      ),
-    ]);
-    setAvailableTables((current) => [
-      ...current,
-      ...result.tables.filter(
-        (table) => !current.some((candidate) => candidate.id === table.id)
-      ),
-    ]);
+    setInstalledColumns((current) =>
+      mergeWorkflowPickerResources(current, result.columns)
+    );
+    setInstalledTables((current) =>
+      mergeWorkflowPickerResources(current, result.tables)
+    );
     replaceWorkflow(result.workflow);
   }
 

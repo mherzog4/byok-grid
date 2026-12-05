@@ -3,10 +3,13 @@ import {
   createConnectorCapability,
   createConnectorManifest,
   executeAction,
+  connectorManifestSchema,
   type ConnectorCapability,
   type ConnectorExecutionContext,
   type ConnectorManifest,
 } from '@byok-grid/connector-sdk';
+import hunter100ManifestJson from '../catalog/hunter-1.0.0.json';
+import hunter110ManifestJson from '../catalog/hunter-1.1.0.json';
 import { createHash } from 'node:crypto';
 import { httpConnector } from './http';
 import { hubSpotConnector } from './hubspot';
@@ -93,30 +96,23 @@ export const builtInConnectorManifests: readonly ConnectorManifest[] =
 
 const previousBuiltInVersions = new Map([
   ['http', '1.0.0'],
-  ['hunter', '1.1.0'],
   ['openai', '1.0.0'],
 ]);
 
-const historicalBuiltInConnectorManifests = historicalBuiltIns();
+const historicalHunterManifests: readonly ConnectorManifest[] = [
+  parseHistoricalConnectorManifest(hunter110ManifestJson),
+  parseHistoricalConnectorManifest(hunter100ManifestJson),
+];
+const historicalBuiltInConnectorManifests: readonly ConnectorManifest[] = [
+  ...historicalHunterManifests,
+  ...historicalBuiltIns(),
+];
 
 function historicalBuiltIns(): ConnectorManifest[] {
   const result: ConnectorManifest[] = [];
   for (const manifest of builtInConnectorManifests) {
     const version = previousBuiltInVersions.get(manifest.id);
     if (!version) continue;
-    if (manifest.id === 'hunter') {
-      result.push({ ...manifest, version });
-      result.push({
-        ...manifest,
-        actions: manifest.actions.map((action) => ({
-          ...action,
-          resultSemantics: { kind: 'always_match' as const },
-        })),
-        protocolVersion: '1.1',
-        version: '1.0.0',
-      });
-      continue;
-    }
     result.push({
       ...manifest,
       actions: manifest.actions.map((action) => ({
@@ -130,7 +126,13 @@ function historicalBuiltIns(): ConnectorManifest[] {
   return result;
 }
 
-const allBuiltInConnectorManifests = [
+function parseHistoricalConnectorManifest(value: unknown): ConnectorManifest {
+  const parsed = connectorManifestSchema.parse(value);
+  // SAFETY: The runtime connector manifest schema validated every field. This cast only bridges duplicate package type identities in the workspace build.
+  return parsed as unknown as ConnectorManifest;
+}
+
+const allBuiltInConnectorManifests: readonly ConnectorManifest[] = [
   ...builtInConnectorManifests,
   ...historicalBuiltInConnectorManifests,
 ];

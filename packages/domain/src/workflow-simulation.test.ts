@@ -18,6 +18,8 @@ const ids = {
   edgeTriggerAction: '00000000-0000-4000-8000-000000000102',
   enrich: '00000000-0000-4000-8000-000000000002',
   filter: '00000000-0000-4000-8000-000000000003',
+  formula: '00000000-0000-4000-8000-000000000013',
+  formulaDependent: '00000000-0000-4000-8000-000000000014',
   table: '00000000-0000-4000-8000-000000000010',
   trigger: '00000000-0000-4000-8000-000000000001',
 };
@@ -208,6 +210,108 @@ describe('workflow simulation', () => {
       note: 'Used synthetic enrichment output; provider was not called.',
       rowCount: 2,
       status: 'succeeded',
+    });
+  });
+
+  it('recomputes transitive formula dependents after synthetic enrichment', () => {
+    const formulaGraph: WorkflowDraftGraph = {
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.kind === 'logic.filter'
+          ? {
+              ...node,
+              configuration: {
+                filterTree: {
+                  children: [
+                    {
+                      columnId: ids.formulaDependent,
+                      operator: 'text_equals' as const,
+                      value: 'MATCH',
+                    },
+                  ],
+                  combinator: 'and' as const,
+                },
+              },
+            }
+          : node
+      ),
+    };
+    const row: WorkflowSimulationRow = {
+      ...matchedRow,
+      cells: {
+        [ids.column]: {
+          status: 'failed',
+          value: { type: 'text', value: 'stale' },
+        },
+        [ids.formula]: {
+          status: 'succeeded',
+          value: { type: 'text', value: 'REJECT' },
+        },
+        [ids.formulaDependent]: {
+          status: 'succeeded',
+          value: { type: 'text', value: 'REJECT' },
+        },
+      },
+    };
+    const formulaColumns = [
+      {
+        columnId: ids.formula,
+        configuration: {
+          expression: {
+            args: [{ columnId: ids.column, type: 'column' as const }],
+            function: 'trim' as const,
+            type: 'call' as const,
+          },
+          version: 1 as const,
+        },
+        tableId: ids.table,
+        valueType: 'text' as const,
+      },
+      {
+        columnId: ids.formulaDependent,
+        configuration: {
+          expression: {
+            args: [{ columnId: ids.formula, type: 'column' as const }],
+            function: 'upper' as const,
+            type: 'call' as const,
+          },
+          version: 1 as const,
+        },
+        tableId: ids.table,
+        valueType: 'text' as const,
+      },
+    ];
+    const result = simulateWorkflowGraph({
+      formulaColumns,
+      graph: formulaGraph,
+      rowsByTriggerId: { [ids.trigger]: [row] },
+      syntheticNodeOutputs: {
+        [ids.enrich]: {
+          [row.rowId]: { type: 'text', value: ' match ' },
+        },
+      },
+    });
+
+    expect(result.routes[ids.edgeFilterMatched]).toMatchObject({
+      active: true,
+      reason: 'selected',
+      rowCount: 1,
+    });
+    expect(
+      result.routes[ids.edgeActionFilter]?.rows[0]?.cells[ids.formulaDependent]
+    ).toEqual({
+      status: 'succeeded',
+      value: { type: 'text', value: 'MATCH' },
+    });
+
+    const unresolved = simulateWorkflowGraph({
+      formulaColumns,
+      graph: formulaGraph,
+      rowsByTriggerId: { [ids.trigger]: [row] },
+    });
+    expect(unresolved.routes[ids.edgeFilterMatched]).toMatchObject({
+      reason: 'indeterminate',
+      rowCount: null,
     });
   });
 

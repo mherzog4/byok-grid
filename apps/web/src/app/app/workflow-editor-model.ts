@@ -607,6 +607,18 @@ export function workflowPortAriaLabel(
 }
 
 /** Builds an execution-semantic graph identity that ignores canvas layout. */
+/** Merges current picker props with installed resources, keeping current props authoritative. */
+export function mergeWorkflowPickerResources<
+  T extends Readonly<{ id: string }>,
+>(current: readonly T[], installed: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return [...current, ...installed].filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 export function workflowGraphIdentity(graph: WorkflowDraftGraph): string {
   return JSON.stringify({
     edges: graph.edges,

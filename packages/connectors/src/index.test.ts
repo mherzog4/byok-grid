@@ -79,7 +79,7 @@ describe('built-in connector registry', () => {
     );
   });
 
-  it('keeps historical protocol 1.1 runs on their original result semantics', () => {
+  it('keeps historical Hunter manifests digest-resolvable without new inputs', () => {
     expect(
       [
         ['http', '1.0.0'],
@@ -91,20 +91,35 @@ describe('built-in connector registry', () => {
         expect.objectContaining({ protocolVersion: '1.1' }),
       ])
     );
-    expect(
-      getConnectorManifest('hunter', '1.0.0')?.actions[0]?.resultSemantics
-    ).toEqual({ kind: 'always_match' });
     expect(getConnectorManifest('hubspot', '1.1.0')).toBeUndefined();
-    const previousHunter = getConnectorManifest('hunter', '1.1.0');
-    expect(previousHunter?.actions[0]?.resultSemantics).toEqual({
+
+    const hunter100 = getConnectorManifest('hunter', '1.0.0');
+    const hunter110 = getConnectorManifest('hunter', '1.1.0');
+    const hunter120 = getConnectorManifest('hunter');
+    expect(hunter100?.actions[0]?.resultSemantics).toEqual({
+      kind: 'always_match',
+    });
+    expect(hunter110?.actions[0]?.resultSemantics).toEqual({
       itemsPath: ['data', 'emails'],
       kind: 'collection',
       totalCountPath: ['meta', 'results'],
     });
+    expect(hunter100?.actions[0]?.inputFields).not.toContainEqual(
+      expect.objectContaining({ key: 'limit' })
+    );
+    expect(hunter110?.actions[0]?.inputFields).not.toContainEqual(
+      expect.objectContaining({ key: 'limit' })
+    );
+    expect(hunter120).toMatchObject({ version: '1.2.0' });
+    expect(hunter120?.actions[0]?.inputFields).toContainEqual(
+      expect.objectContaining({ key: 'limit' })
+    );
     expect(
-      previousHunter &&
-        projectConnectorCapability(previousHunter).manifestSha256
-    ).toBe('2b4a636998224e8cc00c1feebaa5f7644c4c9c00a10bb17ae619b8ded5b84e59');
+      hunter100 && projectConnectorCapability(hunter100).manifestSha256
+    ).toBe('58b448789b8e9969049fb9c50411ea0f32dc4bcabd82f0b87fbf15e4419d3818');
+    expect(
+      hunter110 && projectConnectorCapability(hunter110).manifestSha256
+    ).toBe('8157f1262e75d3986573fe4af625deb43198696dbfca12c051b145460eece1bd');
   });
 
   it('blocks rollback-safe creation without a previous executable built-in', () => {
@@ -112,7 +127,7 @@ describe('built-in connector registry', () => {
       getRollbackCompatibleConnectorIdentity({
         id: 'hunter',
         protocolVersion: '1.2',
-        version: '1.1.0',
+        version: '1.2.0',
       })
     ).toEqual({ protocolVersion: '1.1', version: '1.0.0' });
     expect(
