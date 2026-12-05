@@ -164,6 +164,41 @@ describe('template bundle policy', () => {
         /forbidden template content/i
       );
     }
+
+    for (const key of [
+      'private.person@example.com',
+      'Bearer secret-token',
+      'authorization',
+      'https://127.0.0.1/private',
+    ]) {
+      const nestedKeyLiteral = cloneFixture() as {
+        tables: Array<{
+          columns: Array<{
+            inputBindings?: Record<string, { kind: string; value?: unknown }>;
+          }>;
+        }>;
+      };
+      nestedKeyLiteral.tables[0]!.columns[4]!.inputBindings!.limit = {
+        kind: 'literal',
+        value: { metadata: { [key]: true } },
+      };
+      expect(() => templateBundleSchema.parse(nestedKeyLiteral)).toThrow(
+        /reviewed template allowlist/i
+      );
+    }
+
+    const reviewedKeys = cloneFixture() as {
+      tables: Array<{
+        columns: Array<{
+          inputBindings?: Record<string, { kind: string; value?: unknown }>;
+        }>;
+      }>;
+    };
+    reviewedKeys.tables[0]!.columns[4]!.inputBindings!.limit = {
+      kind: 'literal',
+      value: { metadata: { rank: 3 } },
+    };
+    expect(() => templateBundleSchema.parse(reviewedKeys)).not.toThrow();
   });
 
   it('requires every included row section to be synthetic', () => {

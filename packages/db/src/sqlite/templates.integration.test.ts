@@ -246,6 +246,33 @@ describe('SQLite template import and export', () => {
         workspaceId,
       })
     ).rejects.toThrow(/reviewed template allowlist/i);
+
+    for (const key of [
+      'private.person@example.com',
+      'Bearer secret-token',
+      'authorization',
+      'https://127.0.0.1/private',
+    ]) {
+      const nestedKeyBundle = structuredClone(fixture) as typeof literalBundle;
+      const nestedKeyColumn = nestedKeyBundle.tables
+        .flatMap((table) => table.columns)
+        .find((column) => column.kind === 'connector');
+      if (nestedKeyColumn?.kind !== 'connector') {
+        throw new Error('The connector fixture column is missing.');
+      }
+      nestedKeyColumn.inputBindings.limit = {
+        kind: 'literal',
+        value: { metadata: { [key]: true } },
+      };
+      await expect(
+        previewSqliteTemplateImport(handle.db, {
+          bundle: nestedKeyBundle,
+          credentialSelections: selections(),
+          userId: ownerId,
+          workspaceId,
+        })
+      ).rejects.toThrow(/reviewed template allowlist/i);
+    }
   });
 
   it('rejects case-insensitive duplicate saved-view names during preview', async () => {
@@ -561,26 +588,36 @@ describe('SQLite template import and export', () => {
     if (!connector) throw new Error('The connector column is missing.');
     const connectorConfiguration =
       connectorActionColumnConfigurationSchema.parse(connector.configuration);
-    await handle.db
-      .update(columns)
-      .set({
-        configuration: {
-          ...connectorConfiguration,
-          inputBindings: {
-            ...connectorConfiguration.inputBindings,
-            instructions: {
-              kind: 'literal',
-              value: 'private.person@example.com',
+    for (const key of [
+      'private.person@example.com',
+      'Bearer secret-token',
+      'authorization',
+      'https://127.0.0.1/private',
+    ]) {
+      await handle.db
+        .update(columns)
+        .set({
+          configuration: {
+            ...connectorConfiguration,
+            inputBindings: {
+              ...connectorConfiguration.inputBindings,
+              instructions: {
+                kind: 'literal',
+                value: { metadata: { [key]: true } },
+              },
             },
           },
-        },
-      })
-      .where(
-        and(eq(columns.id, connector.id), eq(columns.workspaceId, workspaceId))
-      );
-    await expect(
-      exportSqliteTemplateBundle(handle.db, exportInput)
-    ).rejects.toThrow(/reviewed template allowlist/i);
+        })
+        .where(
+          and(
+            eq(columns.id, connector.id),
+            eq(columns.workspaceId, workspaceId)
+          )
+        );
+      await expect(
+        exportSqliteTemplateBundle(handle.db, exportInput)
+      ).rejects.toThrow(/reviewed template allowlist/i);
+    }
 
     await handle.db
       .update(columns)

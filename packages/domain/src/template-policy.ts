@@ -80,6 +80,7 @@ const reviewedTemplateWorkflowNodeNames = new Set([
 ]);
 const reviewedTemplateFilterTextLiterals = new Set(['MATCH']);
 const reviewedTemplateSearchQueries = new Set<string>();
+const reviewedTemplateJsonLiteralKeys = new Set(['metadata', 'rank']);
 
 function hasControlCharacter(value: string): boolean {
   return [...value].some((character) => {
@@ -1042,13 +1043,8 @@ function assertReviewedFormulaLiterals(expression: FormulaExpression): void {
         'Formula text literals must match the reviewed template allowlist.'
       );
     }
-    if (
-      current.value.type === 'json' &&
-      jsonContainsString(current.value.value)
-    ) {
-      throw new TemplateLiteralPolicyError(
-        'Formula JSON literals cannot contain unreviewed strings.'
-      );
+    if (current.value.type === 'json') {
+      assertReviewedJsonLiteral(current.value.value, 'Formula JSON literals');
     }
   }
 }
@@ -1059,11 +1055,7 @@ function assertReviewedConnectorLiteral(
   value: unknown
 ): void {
   if (typeof value !== 'string') {
-    if (jsonContainsString(value)) {
-      throw new TemplateLiteralPolicyError(
-        'Connector literals cannot contain unreviewed strings.'
-      );
-    }
+    assertReviewedJsonLiteral(value, 'Connector literals');
     return;
   }
   const field = `${requirement.connectorId}.${requirement.actionId}.${key}`;
@@ -1073,18 +1065,52 @@ function assertReviewedConnectorLiteral(
   );
 }
 
-function jsonContainsString(value: unknown): boolean {
-  const pending = [value];
+function assertReviewedJsonLiteral(value: unknown, subject: string): void {
+  const pending: Array<{ depth: number; value: unknown }> = [
+    { depth: 1, value },
+  ];
   while (pending.length > 0) {
     const current = pending.pop();
-    if (typeof current === 'string') return true;
-    if (Array.isArray(current)) {
-      pending.push(...current);
-    } else if (current !== null && typeof current === 'object') {
-      pending.push(...Object.values(current));
+    if (!current) continue;
+    if (current.depth > MAXIMUM_TEMPLATE_JSON_DEPTH) {
+      throw new TemplateLiteralPolicyError(
+        `${subject} cannot be deeper than ${MAXIMUM_TEMPLATE_JSON_DEPTH} levels.`
+      );
+    }
+    if (typeof current.value === 'string') {
+      throw new TemplateLiteralPolicyError(
+        `${subject} cannot contain unreviewed strings.`
+      );
+    }
+    if (Array.isArray(current.value)) {
+      pending.push(
+        ...current.value.map((child) => ({
+          depth: current.depth + 1,
+          value: child,
+        }))
+      );
+    } else if (current.value !== null && typeof current.value === 'object') {
+      pending.push(
+        ...Object.entries(current.value).map(([key, child]) => {
+          assertReviewedTemplateTextLiteral(
+            key,
+            reviewedTemplateJsonLiteralKeys,
+            `${subject} object keys`
+          );
+          return { depth: current.depth + 1, value: child };
+        })
+      );
     }
   }
-  return false;
+  const serialized = JSON.stringify(value);
+  if (
+    serialized === undefined ||
+    utf8ByteLength(serialized) > MAXIMUM_TEMPLATE_LITERAL_BYTES
+  ) {
+    throw new TemplateLiteralPolicyError(
+      `${subject} cannot exceed ${MAXIMUM_TEMPLATE_LITERAL_BYTES} bytes.`
+    );
+  }
 }
 
 function jsonDepth(value: unknown): number {
