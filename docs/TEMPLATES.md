@@ -93,13 +93,13 @@ Use workflow simulation to inspect route behavior before publication. Confirm th
 
 ## Run
 
-Run the published version. The trigger view initially selects four rows. Before retries, one full run makes at most:
+Run the published version. The trigger view initially selects four rows. One base run makes:
 
 - four Hunter Domain Search requests;
 - four OpenAI Responses API requests;
 - 128 configured maximum output tokens across OpenAI requests.
 
-Input token usage depends on each enrichment payload. A provider can charge for an ambiguous request that fails before BYOK Grid receives a clear result.
+The workflow runner permits two retries after the first step attempt. Hunter rate-limit and upstream failures are retryable, so the current worst case is 12 Hunter request attempts. OpenAI request failures are terminal under the current connector policy, so its current worst case remains four attempts. Input token usage depends on each enrichment payload. A provider can charge for an ambiguous request that fails before BYOK Grid receives a clear result.
 
 ## Inspect
 
@@ -150,10 +150,10 @@ This explicit confirmation prevents a sample template from sending data outside 
 
 ### Hunter
 
-- Connector: `hunter` version `1.1.0`.
+- Connector: `hunter` version `1.2.0`.
 - Action: `domain_search`.
 - Boundary: one Domain Search request per selected row, with `limit: 1`.
-- Evidence: inspect the cell-run outcome, limitations, usage units, and connector manifest identity.
+- Evidence: inspect the cell-run outcome, connector manifest identity, and the labeled request-attempt count. Hunter does not expose billable credit units in this response, so BYOK Grid does not invent them.
 - References: [Hunter API documentation](https://hunter.io/api-documentation/v2), [Hunter API credit guide](https://help.hunter.io/en/articles/1970956-hunter-api), and [Hunter pricing](https://hunter.io/pricing/).
 
 Hunter credit rules depend on the account plan and can change. Check the current guide before a run.

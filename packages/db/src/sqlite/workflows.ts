@@ -1,15 +1,28 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   compileWorkflowGraph,
+  gridViewFilterLeaves,
   workflowDefinitionRequestSchema,
   workflowDraftUpdateRequestSchema,
   workflowGraphSchema,
   type WorkflowDraftGraph,
   type WorkflowGraph,
 } from '@byok-grid/domain';
-import { and, desc, eq, sql } from 'drizzle-orm';
-import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
-import { workflowVersions, workflows, workspaceMembers } from './schema';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  type SqliteDatabase,
+  type SqliteTransaction,
+  withSqliteWriteTransaction,
+} from './client';
+import {
+  columns,
+  dataTables,
+  savedGridViews,
+  webhookDestinations,
+  workflowVersions,
+  workflows,
+  workspaceMembers,
+} from './schema';
 
 export class SqliteWorkflowAccessError extends Error {}
 export class SqliteWorkflowConflictError extends Error {}
@@ -146,6 +159,7 @@ export async function publishSqliteWorkflow(
     }
 
     const graph = workflowGraphSchema.parse(current.draftGraph);
+    await validateWorkflowResourceScopes(tx, input.workspaceId, graph);
     const compiledPlan = compileWorkflowGraph(graph);
     const nextVersion = (current.publishedVersion ?? 0) + 1;
     const publishedAt = new Date();
@@ -183,6 +197,200 @@ export async function publishSqliteWorkflow(
     }
     return mapWorkflow(published);
   });
+}
+
+async function validateWorkflowResourceScopes(
+  db: SqliteTransaction,
+  workspaceId: string,
+  graph: WorkflowGraph
+): Promise<void> {
+  const tableIds = new Set<string>();
+  const columnIds = new Set<string>();
+  const destinationIds = new Set<string>();
+  const viewIds = new Set<string>();
+  for (const node of graph.nodes) {
+    if (node.kind === 'trigger.table_rows') {
+      tableIds.add(node.configuration.tableId);
+      if (node.configuration.viewId) viewIds.add(node.configuration.viewId);
+    } else if (node.kind === 'action.enrich_column') {
+      columnIds.add(node.configuration.columnId);
+    } else if (node.kind === 'logic.filter') {
+      for (const filter of gridViewFilterLeaves(
+        node.configuration.filterTree
+      )) {
+        columnIds.add(filter.columnId);
+      }
+    } else if (node.kind === 'destination.write_table') {
+      tableIds.add(node.configuration.tableId);
+      for (const mapping of node.configuration.columnMappings) {
+        columnIds.add(mapping.sourceColumnId);
+        columnIds.add(mapping.targetColumnId);
+      }
+    } else if (node.kind === 'destination.send_webhook') {
+      destinationIds.add(node.configuration.destinationId);
+    }
+  }
+
+  const tableRecords = await db
+    .select({ id: dataTables.id })
+    .from(dataTables)
+    .where(
+      and(
+        eq(dataTables.workspaceId, workspaceId),
+        inArray(dataTables.id, [...tableIds]),
+        isNull(dataTables.archivedAt)
+      )
+    );
+  if (tableRecords.length !== tableIds.size) {
+    throw new SqliteWorkflowConflictError(
+      'Every workflow table must be active in this workspace.'
+    );
+  }
+
+  const columnRecords =
+    columnIds.size === 0
+      ? []
+      : await db
+          .select({
+            id: columns.id,
+            kind: columns.kind,
+            tableId: columns.tableId,
+          })
+          .from(columns)
+          .where(
+            and(
+              eq(columns.workspaceId, workspaceId),
+              inArray(columns.id, [...columnIds]),
+              isNull(columns.archivedAt)
+            )
+          );
+  if (columnRecords.length !== columnIds.size) {
+    throw new SqliteWorkflowConflictError(
+      'Every workflow column must be active in this workspace.'
+    );
+  }
+  const columnById = new Map(
+    columnRecords.map((column) => [column.id, column])
+  );
+
+  const viewRecords =
+    viewIds.size === 0
+      ? []
+      : await db
+          .select({ id: savedGridViews.id, tableId: savedGridViews.tableId })
+          .from(savedGridViews)
+          .where(
+            and(
+              eq(savedGridViews.workspaceId, workspaceId),
+              inArray(savedGridViews.id, [...viewIds])
+            )
+          );
+  if (viewRecords.length !== viewIds.size) {
+    throw new SqliteWorkflowConflictError(
+      'Every workflow view must be active in this workspace.'
+    );
+  }
+  const viewById = new Map(viewRecords.map((view) => [view.id, view]));
+  const destinationRecords =
+    destinationIds.size === 0
+      ? []
+      : await db
+          .select({
+            id: webhookDestinations.id,
+            tableId: webhookDestinations.tableId,
+          })
+          .from(webhookDestinations)
+          .where(
+            and(
+              eq(webhookDestinations.workspaceId, workspaceId),
+              inArray(webhookDestinations.id, [...destinationIds]),
+              eq(webhookDestinations.status, 'active')
+            )
+          );
+  if (destinationRecords.length !== destinationIds.size) {
+    throw new SqliteWorkflowConflictError(
+      'Every webhook destination must be active in this workspace.'
+    );
+  }
+  const destinationById = new Map(
+    destinationRecords.map((destination) => [destination.id, destination])
+  );
+  const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const incoming = new Map(
+    graph.edges.map((edge) => [edge.targetNodeId, edge.sourceNodeId])
+  );
+  const sourceTableByNode = new Map<string, string | undefined>();
+  const sourceTableFor = (nodeId: string): string | undefined => {
+    if (sourceTableByNode.has(nodeId)) return sourceTableByNode.get(nodeId);
+    const node = nodeById.get(nodeId);
+    const tableId =
+      node?.kind === 'trigger.table_rows'
+        ? node.configuration.tableId
+        : incoming.has(nodeId)
+          ? sourceTableFor(incoming.get(nodeId)!)
+          : undefined;
+    sourceTableByNode.set(nodeId, tableId);
+    return tableId;
+  };
+
+  for (const node of graph.nodes) {
+    const sourceTableId = sourceTableFor(node.id);
+    if (!sourceTableId) {
+      throw new SqliteWorkflowConflictError(
+        'Every workflow route must originate from a table trigger.'
+      );
+    }
+    if (
+      node.kind === 'trigger.table_rows' &&
+      node.configuration.viewId &&
+      viewById.get(node.configuration.viewId)?.tableId !== sourceTableId
+    ) {
+      throw new SqliteWorkflowConflictError(
+        'A workflow trigger view must belong to its trigger table.'
+      );
+    }
+    if (node.kind === 'action.enrich_column') {
+      const column = columnById.get(node.configuration.columnId);
+      if (column?.kind !== 'connector' || column.tableId !== sourceTableId) {
+        throw new SqliteWorkflowConflictError(
+          'An enrichment step must use a connector column from its trigger table.'
+        );
+      }
+    }
+    if (node.kind === 'logic.filter') {
+      for (const filter of gridViewFilterLeaves(
+        node.configuration.filterTree
+      )) {
+        if (columnById.get(filter.columnId)?.tableId !== sourceTableId) {
+          throw new SqliteWorkflowConflictError(
+            'A filter step must use columns from its trigger table.'
+          );
+        }
+      }
+    }
+    if (node.kind === 'destination.write_table') {
+      for (const mapping of node.configuration.columnMappings) {
+        if (
+          columnById.get(mapping.sourceColumnId)?.tableId !== sourceTableId ||
+          columnById.get(mapping.targetColumnId)?.tableId !==
+            node.configuration.tableId
+        ) {
+          throw new SqliteWorkflowConflictError(
+            'A write-table mapping must connect its trigger table to its destination table.'
+          );
+        }
+      }
+    }
+    if (
+      node.kind === 'destination.send_webhook' &&
+      destinationById.get(node.configuration.destinationId)?.tableId !==
+        sourceTableId
+    ) {
+      throw new SqliteWorkflowConflictError(
+        'A webhook destination must belong to its trigger table.'
+      );
+    }
+  }
 }
 
 function digestWorkflowGraph(graph: WorkflowDraftGraph): string {

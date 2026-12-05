@@ -22,15 +22,15 @@ describe('SQLite migration readiness', () => {
 
     await migrateSqliteDatabase(handle.db);
     await expect(assertSqliteMigrationsReady(handle.client)).resolves.toEqual({
-      appliedCount: 13,
-      expectedCount: 13,
+      appliedCount: 14,
+      expectedCount: 14,
     });
 
     await handle.client.execute(
       'delete from __drizzle_migrations where created_at = (select max(created_at) from __drizzle_migrations)'
     );
     await expect(assertSqliteMigrationsReady(handle.client)).rejects.toThrow(
-      'SQLite migration 12 is missing or divergent.'
+      'SQLite migration 13 is missing or divergent.'
     );
   });
 
@@ -42,8 +42,8 @@ describe('SQLite migration readiness', () => {
     });
 
     await expect(assertSqliteMigrationsReady(handle.client)).resolves.toEqual({
-      appliedCount: 14,
-      expectedCount: 13,
+      appliedCount: 15,
+      expectedCount: 14,
     });
   });
 });

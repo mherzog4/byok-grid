@@ -174,6 +174,13 @@ export function WorkflowTemplateCard({
             tables, {preview.resources.rows} rows, {preview.resources.workflows}{' '}
             draft workflow.
           </p>
+          {preview.unresolvedRequirements.length > 0 ? (
+            <ul>
+              {preview.unresolvedRequirements.map((requirement) => (
+                <li key={requirement}>{requirement}</li>
+              ))}
+            </ul>
+          ) : null}
           <details>
             <summary>Resources to create</summary>
             <ul>

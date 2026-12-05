@@ -69,11 +69,14 @@ describe('SQLite N-1 upgrade compatibility', () => {
         {
           args: [
             'upgrade-column',
+            'upgrade-workspace',
+            'upgrade-table',
+            '1.0.0',
             '["api.hunter.io"]',
             'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
             '1.1',
           ],
-          sql: 'insert into connector_column_pins (column_id, allowed_hosts, manifest_sha256, protocol_version) values (?, ?, ?, ?)',
+          sql: 'insert into connector_column_pins (column_id, workspace_id, table_id, connector_version, allowed_hosts, manifest_sha256, protocol_version) values (?, ?, ?, ?, ?, ?, ?)',
         },
         {
           args: ['upgrade-row', 'upgrade-workspace', 'upgrade-table', 'a'],
@@ -157,7 +160,7 @@ describe('SQLite N-1 upgrade compatibility', () => {
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(13);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(14);
     expect(addedTable.rows).toHaveLength(1);
     expect(
       heartbeatColumns.rows.some((column) => column.name === 'registry_sha256')

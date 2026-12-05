@@ -38,7 +38,7 @@ describe('connector catalog API', () => {
           manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
           publisherKeyIds: [],
           registrySha256: null,
-          version: '1.1.0',
+          version: '1.2.0',
         }),
         expect.objectContaining({
           actions: expect.arrayContaining([

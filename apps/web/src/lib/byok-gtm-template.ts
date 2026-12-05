@@ -1,8 +1,13 @@
 import {
   latestSqliteWorkerHeartbeat,
   listSqliteCredentialMetadata,
+  previewSqliteTemplateImport,
   listSqliteWorkspaceConnectorRevocations,
+  SqliteConnectorRevocationAccessError,
+  SqliteCredentialAccessError,
+  SqliteTemplateAccessError,
   SqliteTemplateValidationError,
+  templateInstallations,
   type SqliteDatabase,
 } from '@byok-grid/db';
 import {
@@ -10,6 +15,7 @@ import {
   loadSandboxConnectorRegistry,
 } from '@byok-grid/connectors';
 import { templateBundleSchema, type TemplateBundle } from '@byok-grid/domain';
+import { and, eq } from 'drizzle-orm';
 import { projectConnectorReadiness } from './connector-readiness';
 import byokGtmTemplateJson from '../../../../examples/templates/byok-gtm/template.json';
 
@@ -25,19 +31,30 @@ export function loadByokGtmTemplate(): TemplateBundle {
   return byokGtmTemplate;
 }
 
-/** Rejects template preview or apply when issue #83 reports a blocked required action. */
-export async function requireByokGtmTemplateReadiness(
+/** Returns unresolved deployment requirements without failing template preview. */
+export async function inspectByokGtmTemplateReadiness(
   db: SqliteDatabase,
   scope: { readonly userId: string; readonly workspaceId: string }
-): Promise<void> {
+): Promise<string[]> {
   const sandboxConnectors = loadSandboxConnectorRegistry();
-  const [credentials, revocations, workerHeartbeat, communityWorkerHeartbeat] =
-    await Promise.all([
-      listSqliteCredentialMetadata(db, scope),
-      listSqliteWorkspaceConnectorRevocations(db, scope),
-      latestSqliteWorkerHeartbeat(db),
-      latestSqliteWorkerHeartbeat(db, 'community'),
-    ]);
+  let state: Awaited<ReturnType<typeof loadTemplateReadinessState>>;
+  try {
+    state = await loadTemplateReadinessState(db, scope);
+  } catch (error) {
+    if (
+      error instanceof SqliteCredentialAccessError ||
+      error instanceof SqliteConnectorRevocationAccessError
+    ) {
+      throw new SqliteTemplateAccessError('Workspace not found.');
+    }
+    throw error;
+  }
+  const {
+    credentials,
+    revocations,
+    workerHeartbeat,
+    communityWorkerHeartbeat,
+  } = state;
   const expectedCommunityRegistrySha256 =
     sandboxConnectors.find(({ registrySha256 }) => registrySha256 !== null)
       ?.registrySha256 ?? null;
@@ -66,11 +83,64 @@ export async function requireByokGtmTemplateReadiness(
           ];
     }
   );
+  return blocked;
+}
+
+/** Returns a preview with non-throwing deployment readiness details. */
+export async function previewByokGtmTemplateImport(
+  db: SqliteDatabase,
+  input: Parameters<typeof previewSqliteTemplateImport>[1]
+) {
+  const preview = await previewSqliteTemplateImport(db, input);
+  const unresolved = await inspectByokGtmTemplateReadiness(db, input);
+  return {
+    ...preview,
+    ready: preview.ready && unresolved.length === 0,
+    unresolvedRequirements: [...preview.unresolvedRequirements, ...unresolved],
+  };
+}
+
+/** Rejects apply when deployment requirements are unresolved. */
+export async function requireByokGtmTemplateReadiness(
+  db: SqliteDatabase,
+  scope: { readonly userId: string; readonly workspaceId: string }
+): Promise<void> {
+  const [installation] = await db
+    .select({ id: templateInstallations.id })
+    .from(templateInstallations)
+    .where(
+      and(
+        eq(templateInstallations.workspaceId, scope.workspaceId),
+        eq(templateInstallations.templateId, byokGtmTemplate.id)
+      )
+    )
+    .limit(1);
+  if (installation) return;
+  const blocked = await inspectByokGtmTemplateReadiness(db, scope);
   if (blocked.length > 0) {
     throw new SqliteTemplateValidationError(
       `Template readiness is blocked: ${blocked.join('; ')}.`
     );
   }
+}
+
+async function loadTemplateReadinessState(
+  db: SqliteDatabase,
+  scope: { readonly userId: string; readonly workspaceId: string }
+) {
+  const [credentials, revocations, workerHeartbeat, communityWorkerHeartbeat] =
+    await Promise.all([
+      listSqliteCredentialMetadata(db, scope),
+      listSqliteWorkspaceConnectorRevocations(db, scope),
+      latestSqliteWorkerHeartbeat(db),
+      latestSqliteWorkerHeartbeat(db, 'community'),
+    ]);
+  return {
+    credentials,
+    revocations,
+    workerHeartbeat,
+    communityWorkerHeartbeat,
+  };
 }
 
 /** Maps the small public request shape to bundle-local requirement IDs. */

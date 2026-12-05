@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   connectorActionColumnConfigurationSchema,
+  formulaColumnConfigurationSchema,
   templateBundleSchema,
 } from '@byok-grid/domain';
 import { parseMasterKey } from '@byok-grid/security';
@@ -15,6 +16,7 @@ import {
   revokeSqliteCredential,
 } from './credentials';
 import { migrateSqliteDatabase } from './migrate';
+import { createSqliteWorkflow } from './workflows';
 import {
   cells,
   columns,
@@ -31,6 +33,7 @@ import {
   exportSqliteTemplateBundle,
   previewSqliteTemplateImport,
   SqliteTemplateAccessError,
+  SqliteTemplateConflictError,
 } from './templates';
 
 const ownerId = '84000000-0000-4000-8000-000000009001';
@@ -196,7 +199,7 @@ describe('SQLite template import and export', () => {
     expect(await handle.db.select().from(dataTables)).toEqual(before);
   });
 
-  it('rejects invalid action bindings and preserves UUID-shaped literal data', async () => {
+  it('rejects invalid action bindings and unreviewed connector text literals', async () => {
     const invalid = structuredClone(templateBundleSchema.parse(fixture));
     const invalidOpenAi = invalid.tables
       .flatMap((table) => table.columns)
@@ -218,7 +221,7 @@ describe('SQLite template import and export', () => {
         userId: ownerId,
         workspaceId,
       })
-    ).rejects.toThrow(/must be number/i);
+    ).rejects.toThrow(/reviewed template allowlist/i);
 
     const literalBundle = structuredClone(templateBundleSchema.parse(fixture));
     const sourceTable = literalBundle.tables.find(
@@ -235,39 +238,32 @@ describe('SQLite template import and export', () => {
       kind: 'literal',
       value: sourceTable.id,
     };
-    const preview = await previewSqliteTemplateImport(handle.db, {
-      bundle: literalBundle,
-      credentialSelections: selections(),
-      userId: ownerId,
-      workspaceId,
-    });
-    const installed = await applySqliteTemplateImport(handle.db, {
-      bundle: literalBundle,
-      credentialSelections: selections(),
-      digest: preview.digest,
-      userId: ownerId,
-      workspaceId,
-    });
-    const storedOpenAi = await handle.db
-      .select({ configuration: columns.configuration })
-      .from(columns)
-      .where(
-        and(
-          eq(columns.tableId, installed.flow.source.id),
-          eq(columns.name, 'AI qualification')
-        )
-      )
-      .limit(1);
-    const configuration = connectorActionColumnConfigurationSchema.parse(
-      storedOpenAi[0]?.configuration
-    );
-    expect(configuration.inputBindings.instructions).toEqual({
-      kind: 'literal',
-      value: sourceTable.id,
-    });
+    await expect(
+      previewSqliteTemplateImport(handle.db, {
+        bundle: literalBundle,
+        credentialSelections: selections(),
+        userId: ownerId,
+        workspaceId,
+      })
+    ).rejects.toThrow(/reviewed template allowlist/i);
   });
 
   it('atomically rewrites every bundle ID and leaves the workflow as an unpublished draft', async () => {
+    const neighborTableId = '84000000-0000-4000-8000-000000009099';
+    await handle.client.execute({
+      args: [neighborTableId, neighborWorkspaceId, 'Neighbor source'],
+      sql: 'insert into data_tables (id, workspace_id, name) values (?, ?, ?)',
+    });
+    await handle.client.execute({
+      args: [
+        '84000000-0000-4000-8000-000000009098',
+        neighborWorkspaceId,
+        neighborTableId,
+        'Company name',
+        'a0',
+      ],
+      sql: "insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, 'input', 'text', ?, '{}')",
+    });
     const preview = await previewSqliteTemplateImport(handle.db, {
       bundle: fixture,
       credentialSelections: selections(),
@@ -289,6 +285,51 @@ describe('SQLite template import and export', () => {
     expect(result.flow.source.name).toBe('GTM Sample Companies');
     expect(result.flow.matched?.name).toBe('GTM Matched Companies');
     expect(result.flow.rejected?.name).toBe('GTM Rejected Companies');
+    const parsedFixture = templateBundleSchema.parse(fixture);
+    expect(result.tables.map((table) => table.name)).toEqual(
+      parsedFixture.tables.map((table) => table.name)
+    );
+    expect(result.columns.map((column) => column.name)).toEqual(
+      parsedFixture.tables.flatMap((table) =>
+        table.columns.map((column) => column.name)
+      )
+    );
+    expect(
+      result.columns.some(
+        (column) => column.id === '84000000-0000-4000-8000-000000009098'
+      )
+    ).toBe(false);
+    const replayed = await applySqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      digest: preview.digest,
+      userId: ownerId,
+      workspaceId,
+    });
+    expect(replayed).toEqual(result);
+    const changedBundle = structuredClone(templateBundleSchema.parse(fixture));
+    changedBundle.description = 'A different request for the same template ID.';
+    const changedPreview = await previewSqliteTemplateImport(handle.db, {
+      bundle: changedBundle,
+      credentialSelections: selections(),
+      userId: ownerId,
+      workspaceId,
+    });
+    await expect(
+      applySqliteTemplateImport(handle.db, {
+        bundle: changedBundle,
+        credentialSelections: selections(),
+        digest: changedPreview.digest,
+        userId: ownerId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteTemplateConflictError);
+    expect(
+      await handle.db
+        .select()
+        .from(dataTables)
+        .where(eq(dataTables.workspaceId, workspaceId))
+    ).toHaveLength(3);
     const storedRows = await handle.db
       .select()
       .from(rows)
@@ -316,6 +357,35 @@ describe('SQLite template import and export', () => {
     ]) {
       expect(stored).not.toContain(id);
     }
+  });
+
+  it('returns unresolved connector identity mismatches without writing', async () => {
+    const mismatched = structuredClone(templateBundleSchema.parse(fixture));
+    mismatched.requirements.connectors[0]!.manifestSha256 = '0'.repeat(64);
+    const preview = await previewSqliteTemplateImport(handle.db, {
+      bundle: mismatched,
+      credentialSelections: selections(),
+      userId: ownerId,
+      workspaceId,
+    });
+
+    expect(preview.ready).toBe(false);
+    expect(preview.unresolvedRequirements.join(' ')).toMatch(/identity/i);
+    await expect(
+      applySqliteTemplateImport(handle.db, {
+        bundle: mismatched,
+        credentialSelections: selections(),
+        digest: preview.digest,
+        userId: ownerId,
+        workspaceId,
+      })
+    ).rejects.toThrow(/identity/i);
+    expect(
+      await handle.db
+        .select()
+        .from(dataTables)
+        .where(eq(dataTables.workspaceId, workspaceId))
+    ).toHaveLength(0);
   });
 
   it('rolls back all resources when the final workflow insert fails', async () => {
@@ -435,6 +505,111 @@ describe('SQLite template import and export', () => {
     ).toHaveLength(0);
   });
 
+  it('rejects unreviewed connector and formula literals during export', async () => {
+    const preview = await previewSqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      userId: ownerId,
+      workspaceId,
+    });
+    const installed = await applySqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      digest: preview.digest,
+      userId: ownerId,
+      workspaceId,
+    });
+    const exportInput = {
+      description: 'Literal sentinel export',
+      name: 'Literal sentinel export',
+      tableIds: installed.tables.map((table) => table.id),
+      userId: ownerId,
+      workflowIds: [installed.workflow.id],
+      workspaceId,
+    };
+    const [connector] = await handle.db
+      .select({ configuration: columns.configuration, id: columns.id })
+      .from(columns)
+      .where(
+        and(
+          eq(columns.workspaceId, workspaceId),
+          eq(columns.name, 'AI qualification'),
+          eq(columns.kind, 'connector')
+        )
+      )
+      .limit(1);
+    if (!connector) throw new Error('The connector column is missing.');
+    const connectorConfiguration =
+      connectorActionColumnConfigurationSchema.parse(connector.configuration);
+    await handle.db
+      .update(columns)
+      .set({
+        configuration: {
+          ...connectorConfiguration,
+          inputBindings: {
+            ...connectorConfiguration.inputBindings,
+            instructions: {
+              kind: 'literal',
+              value: 'private.person@example.com',
+            },
+          },
+        },
+      })
+      .where(
+        and(eq(columns.id, connector.id), eq(columns.workspaceId, workspaceId))
+      );
+    await expect(
+      exportSqliteTemplateBundle(handle.db, exportInput)
+    ).rejects.toThrow(/reviewed template allowlist/i);
+
+    await handle.db
+      .update(columns)
+      .set({ configuration: connectorConfiguration })
+      .where(
+        and(eq(columns.id, connector.id), eq(columns.workspaceId, workspaceId))
+      );
+    const [formula] = await handle.db
+      .select({ configuration: columns.configuration, id: columns.id })
+      .from(columns)
+      .where(
+        and(
+          eq(columns.workspaceId, workspaceId),
+          eq(columns.name, 'Qualification prompt')
+        )
+      )
+      .limit(1);
+    if (!formula) throw new Error('The formula column is missing.');
+    const formulaConfiguration = formulaColumnConfigurationSchema.parse(
+      formula.configuration
+    );
+    if (formulaConfiguration.expression.type !== 'call') {
+      throw new Error('The prompt formula is not a call.');
+    }
+    await handle.db
+      .update(columns)
+      .set({
+        configuration: {
+          ...formulaConfiguration,
+          expression: {
+            ...formulaConfiguration.expression,
+            args: [
+              {
+                type: 'literal',
+                value: { type: 'text', value: 'Bearer secret-token' },
+              },
+              ...formulaConfiguration.expression.args.slice(1),
+            ],
+          },
+        },
+      })
+      .where(
+        and(eq(columns.id, formula.id), eq(columns.workspaceId, workspaceId))
+      );
+    await expect(
+      exportSqliteTemplateBundle(handle.db, exportInput)
+    ).rejects.toThrow(/reviewed template allowlist/i);
+  });
+
   it('exports schema without credentials, workspace rows, provider outputs, or secrets', async () => {
     const preview = await previewSqliteTemplateImport(handle.db, {
       bundle: fixture,
@@ -472,12 +647,19 @@ describe('SQLite template import and export', () => {
       workspaceId,
     });
 
+    const secondWorkflow = await createSqliteWorkflow(handle.db, {
+      graph: installed.workflow.draftGraph,
+      name: 'Second workflow',
+      userId: ownerId,
+      workspaceId,
+    });
+    const orderedTableIds = installed.tables.map((table) => table.id).reverse();
     const exported = await exportSqliteTemplateBundle(handle.db, {
       description: 'Explicit safe export',
       name: 'Safe export',
-      tableIds: installed.tables.map((table) => table.id),
+      tableIds: orderedTableIds,
       userId: ownerId,
-      workflowIds: [installed.workflow.id],
+      workflowIds: [secondWorkflow.id, installed.workflow.id],
       workspaceId,
     });
     const json = JSON.stringify(exported);
@@ -485,12 +667,79 @@ describe('SQLite template import and export', () => {
     expect(exported.tables.every((table) => table.rows === undefined)).toBe(
       true
     );
+    expect(exported.tables.map((table) => table.name)).toEqual(
+      [...installed.tables].reverse().map((table) => table.name)
+    );
+    const installedColumnNamesByTable = new Map(
+      installed.tables.map((table) => [
+        table.id,
+        installed.columns
+          .filter((column) => column.tableId === table.id)
+          .map((column) => column.name),
+      ])
+    );
+    expect(
+      exported.tables.map((table) => table.columns.map((column) => column.name))
+    ).toEqual(
+      orderedTableIds.map((tableId) => installedColumnNamesByTable.get(tableId))
+    );
     expect(json).not.toContain(secretSentinel);
     expect(json).not.toContain(hunterCredentialId);
     expect(json).not.toContain(openAICredentialId);
     expect(json).not.toContain(sourceRows[0]!.id);
+    expect(exported.workflows.map((workflow) => workflow.name)).toEqual([
+      'Second workflow',
+      installed.workflow.name,
+    ]);
     expect(exported.workflows[0]?.graph).not.toEqual(
       installed.workflow.draftGraph
     );
+
+    const neighborHunter = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'hunter',
+      masterKey,
+      name: 'Neighbor Hunter',
+      secret: { apiKey: 'neighbor-hunter' },
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const neighborOpenAi = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'openai',
+      masterKey,
+      name: 'Neighbor OpenAI',
+      secret: { apiKey: 'neighbor-openai' },
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const neighborSelections = Object.fromEntries(
+      exported.requirements.connectors.map((requirement) => [
+        requirement.id,
+        requirement.connectorId === 'hunter'
+          ? neighborHunter.id
+          : neighborOpenAi.id,
+      ])
+    );
+    const neighborPreview = await previewSqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: neighborSelections,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const roundTripped = await applySqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: neighborSelections,
+      digest: neighborPreview.digest,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    expect(roundTripped.tables.map((table) => table.name)).toEqual(
+      exported.tables.map((table) => table.name)
+    );
+    expect(roundTripped.columns.map((column) => column.name)).toEqual(
+      exported.tables.flatMap((table) =>
+        table.columns.map((column) => column.name)
+      )
+    );
+    expect(roundTripped.workflow.name).toBe(exported.workflows[0]!.name);
   });
 });

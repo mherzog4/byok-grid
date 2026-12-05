@@ -137,7 +137,7 @@ export const hunterConnector = defineConnector({
   documentationUrl: 'https://hunter.io/api-documentation/v2',
   id: 'hunter',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.1.0',
+  version: '1.2.0',
 });
 
 function classifyHunterResponse(response: Response): void {

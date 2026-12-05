@@ -703,19 +703,30 @@ export async function markSqliteCellRunSucceeded(
       .limit(1);
     if (!target)
       throw new SqliteEnrichmentAccessError('The target cell is missing.');
-    const providerUnits = providerUnitsForRun(input.connectorId, input.output);
-    const providerUnitCount = providerUnits
-      ? readProviderUnitCount(providerUnits)
-      : null;
+    const [run] = await tx
+      .select({ attempt: cellRuns.attempt })
+      .from(cellRuns)
+      .where(runScope(input))
+      .limit(1);
+    if (!run) throw new SqliteEnrichmentAccessError('The cell run is missing.');
+    const providerUsage = providerUsageForRun(
+      input.connectorId,
+      input.output,
+      run.attempt
+    );
     const [completed] = await tx
       .update(cellRuns)
       .set({
         errorCode: null,
         errorMessage: null,
         evidence: {
-          limitations:
-            providerUnitCount === null ? ['provider_usage_unavailable'] : [],
-          usage: { providerUnits: providerUnitCount },
+          limitations: providerUsage ? [] : ['provider_usage_unavailable'],
+          usage: providerUsage
+            ? {
+                kind: providerUsage.kind,
+                providerUnits: providerUsage.count,
+              }
+            : null,
           verifiedCommunityIdentity: input.verifiedCommunityIdentity
             ? {
                 ...input.verifiedCommunityIdentity,
@@ -759,12 +770,12 @@ export async function markSqliteCellRunSucceeded(
       tableId: target.tableId,
       workspaceId: input.workspaceId,
     });
-    if (providerUnits) {
+    if (providerUsage) {
       await tx
         .insert(usageLedger)
         .values({
           connectorId: input.connectorId,
-          providerUnits,
+          providerUnits: providerUsage.serialized,
           runId: input.runId,
           workspaceId: input.workspaceId,
         })
@@ -1449,26 +1460,47 @@ function runScope(input: CellRunInput) {
   )!;
 }
 
-function providerUnitsForRun(
+function providerUsageForRun(
   connectorId: string,
-  output: unknown
-): string | null {
-  if (connectorId !== 'openai' || !output || typeof output !== 'object')
+  output: unknown,
+  attempt: number
+): {
+  readonly count: number;
+  readonly kind: 'request_attempt_count' | 'token_count';
+  readonly serialized: string;
+} | null {
+  if (!output || typeof output !== 'object' || Array.isArray(output))
     return null;
-  const usage = (output as { usage?: unknown }).usage;
-  return usage && typeof usage === 'object' ? JSON.stringify(usage) : null;
-}
-
-function readProviderUnitCount(providerUnits: string): number | null {
-  const parsed: unknown = JSON.parse(providerUnits);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-    return null;
-  const totalTokens = (parsed as Record<string, unknown>).totalTokens;
-  return typeof totalTokens === 'number' &&
-    Number.isInteger(totalTokens) &&
-    totalTokens >= 0
-    ? totalTokens
-    : null;
+  const record = output as Readonly<Record<string, unknown>>;
+  if (connectorId === 'openai') {
+    const usage = record.usage;
+    if (!usage || typeof usage !== 'object' || Array.isArray(usage))
+      return null;
+    const totalTokens = (usage as Readonly<Record<string, unknown>>)
+      .totalTokens;
+    if (
+      typeof totalTokens !== 'number' ||
+      !Number.isInteger(totalTokens) ||
+      totalTokens < 0
+    ) {
+      return null;
+    }
+    return {
+      count: totalTokens,
+      kind: 'token_count',
+      serialized: JSON.stringify(usage),
+    };
+  }
+  if (connectorId === 'hunter') {
+    const meta = record.meta;
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+    return {
+      count: attempt,
+      kind: 'request_attempt_count',
+      serialized: JSON.stringify({ requestAttempts: attempt }),
+    };
+  }
+  return null;
 }
 
 function safeError(value: string, maximum: number): string {

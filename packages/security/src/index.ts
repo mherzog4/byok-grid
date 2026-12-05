@@ -38,7 +38,10 @@ const safeRunEvidenceInputSchema = z.object({
         .nullable()
         .default(null),
       usage: z
-        .object({ providerUnits: z.number().int().nonnegative().nullable() })
+        .object({
+          kind: z.enum(['request_attempt_count', 'token_count']).optional(),
+          providerUnits: z.number().int().nonnegative().nullable(),
+        })
         .nullable()
         .default(null),
       version: z.literal(1),
@@ -111,6 +114,11 @@ export function projectRedactedRunEvidence(input: unknown) {
   if (syntheticManifestUnavailable) {
     limitations.add('synthetic_manifest_unavailable');
   }
+  const pinning = legacyUnpinned
+    ? ('legacy_unpinned' as const)
+    : partiallyPinned
+      ? ('partially_pinned' as const)
+      : ('pinned' as const);
   return {
     actionId: run.actionId,
     attempt: run.attempt,
@@ -121,11 +129,7 @@ export function projectRedactedRunEvidence(input: unknown) {
     identity: {
       artifactSha256: verifiedCommunityIdentity?.artifactSha256 ?? null,
       manifestSha256: run.manifestSha256,
-      pinning: legacyUnpinned
-        ? ('legacy_unpinned' as const)
-        : partiallyPinned
-          ? ('partially_pinned' as const)
-          : ('pinned' as const),
+      pinning,
       protocolVersion: run.protocolVersion,
       publisherKeyIds: [
         ...(verifiedCommunityIdentity?.publisherKeyIds ?? []),

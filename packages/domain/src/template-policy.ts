@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { connectorRunModeSchema } from './automatic-enrichment-policy';
 import {
+  editableCellValueSchema,
   editableInputValueTypeSchema,
   type CellValue,
   type CellValueType,
@@ -17,8 +18,11 @@ import {
   gridViewSortSchema,
 } from './grid-view-policy';
 import {
+  collectFormulaColumnIds,
+  FormulaDefinitionError,
   type FormulaExpression,
   formulaFunctionSchema,
+  orderFormulaDependencyGraph,
   validateFormulaDefinition,
 } from './formulas';
 import { workflowDraftGraphSchema } from './workflow-policy';
@@ -33,11 +37,41 @@ export const MAXIMUM_TEMPLATE_ROWS_PER_TABLE = 100;
 export const MAXIMUM_TEMPLATE_VIEWS = 100;
 /** Maximum draft workflows in one template bundle. */
 export const MAXIMUM_TEMPLATE_WORKFLOWS = 20;
+/** Maximum synthetic rows across one template bundle. */
+export const MAXIMUM_TEMPLATE_ROWS = 200;
+/** Maximum serialized size of one template bundle. */
+export const MAXIMUM_TEMPLATE_BYTES = 1_024 * 1_024;
+/** Maximum JSON nesting depth anywhere in one template bundle. */
+export const MAXIMUM_TEMPLATE_JSON_DEPTH = 32;
 
 const MAXIMUM_TEMPLATE_REQUIREMENTS = 32;
 const MAXIMUM_TEMPLATE_LITERAL_BYTES = 16_384;
 const MAXIMUM_TEMPLATE_DESCRIPTION_CHARACTERS = 4_096;
 const MAXIMUM_TEMPLATE_ROW_VALUES = 256;
+
+const reviewedFormulaTextLiterals = new Set([
+  'Qualify this company for a B2B software ICP.',
+  '\nCompany: ',
+  '\nDomain: ',
+  '\nProfile: ',
+  '\nEnrichment: ',
+  '\nReturn exactly MATCH or REJECT.',
+]);
+
+const reviewedConnectorTextLiterals = new Map([
+  [
+    'openai.generate_text.instructions',
+    new Set(['Return exactly MATCH or REJECT.']),
+  ],
+  ['openai.generate_text.model', new Set(['gpt-5.6-luna'])],
+]);
+
+function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 31 || code === 127;
+  });
+}
 
 const displayNameSchema = z
   .string()
@@ -48,22 +82,12 @@ const displayNameSchema = z
       .min(1)
       .max(120)
       .refine(
-        (value) => !/[\u0000-\u001f\u007f]/u.test(value),
+        (value) => !hasControlCharacter(value),
         'Names cannot contain control characters.'
       )
   );
 
-const templateCellValueSchema: z.ZodType<CellValue> = z.discriminatedUnion(
-  'type',
-  [
-    z.strictObject({ type: z.literal('empty'), value: z.null() }),
-    z.strictObject({ type: z.literal('text'), value: z.string() }),
-    z.strictObject({ type: z.literal('number'), value: z.number().finite() }),
-    z.strictObject({ type: z.literal('boolean'), value: z.boolean() }),
-    z.strictObject({ type: z.literal('timestamp'), value: z.iso.datetime() }),
-    z.strictObject({ type: z.literal('json'), value: z.json() }),
-  ]
-);
+const templateCellValueSchema: z.ZodType<CellValue> = editableCellValueSchema;
 
 const templateFormulaExpressionSchema: z.ZodType<FormulaExpression> = z.lazy(
   () =>
@@ -136,7 +160,6 @@ const templateConnectorColumnSchema = z.strictObject({
   kind: z.literal('connector'),
   name: displayNameSchema,
   outputValueType: z.enum(['boolean', 'json', 'number', 'text']),
-  protocolVersion: z.enum(['1.0', '1.1', '1.2']),
   requirementId: entityIdSchema,
   runMode: connectorRunModeSchema,
 });
@@ -195,6 +218,8 @@ const templateConnectorRequirementSchema = z.strictObject({
   connectorVersion: connectorVersionSchema,
   credentialRequired: z.boolean(),
   id: entityIdSchema,
+  manifestSha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  protocolVersion: z.enum(['1.0', '1.1', '1.2']),
 });
 
 const templateOptionalDestinationSchema = z.strictObject({
@@ -244,15 +269,113 @@ export type TemplateView = TemplateBundle['views'][number];
 /** A portable workflow draft in a template bundle. */
 export type TemplateWorkflow = TemplateBundle['workflows'][number];
 
+/** Raised when a literal has not been reviewed for portable template export. */
+export class TemplateLiteralPolicyError extends Error {}
+
+/** Projects a formula expression only when every literal is reviewed as safe. */
+export function projectReviewedTemplateFormulaExpression(
+  expression: FormulaExpression
+): FormulaExpression {
+  assertReviewedFormulaLiterals(expression);
+  return expression;
+}
+
+/** Projects one connector literal only when its installed action field is reviewed as safe. */
+export function projectReviewedTemplateConnectorLiteral<T>(
+  requirement: TemplateBundle['requirements']['connectors'][number],
+  key: string,
+  value: T
+): T {
+  assertReviewedConnectorLiteral(requirement, key, value);
+  return value;
+}
+
 function validateTemplateBundle(
   bundle: z.infer<typeof templateBundleShapeSchema>,
   context: z.RefinementCtx
 ): void {
+  validateBundleBounds(bundle, context);
   validateUniqueIds(bundle, context);
+  validateUniqueNames(bundle, context);
   validateTables(bundle, context);
   validateViews(bundle, context);
   validateWorkflows(bundle, context);
   validateForbiddenContent(bundle, context);
+}
+
+function validateBundleBounds(
+  bundle: z.infer<typeof templateBundleShapeSchema>,
+  context: z.RefinementCtx
+): void {
+  const rowCount = bundle.tables.reduce(
+    (total, table) => total + (table.rows?.values.length ?? 0),
+    0
+  );
+  if (rowCount > MAXIMUM_TEMPLATE_ROWS) {
+    context.addIssue({
+      code: 'custom',
+      message: `A template bundle cannot contain more than ${MAXIMUM_TEMPLATE_ROWS} synthetic rows.`,
+      path: ['tables'],
+    });
+  }
+  if (utf8ByteLength(JSON.stringify(bundle)) > MAXIMUM_TEMPLATE_BYTES) {
+    context.addIssue({
+      code: 'custom',
+      message: `A template bundle cannot exceed ${MAXIMUM_TEMPLATE_BYTES} bytes.`,
+    });
+  }
+  if (jsonDepth(bundle) > MAXIMUM_TEMPLATE_JSON_DEPTH) {
+    context.addIssue({
+      code: 'custom',
+      message: `A template bundle cannot be deeper than ${MAXIMUM_TEMPLATE_JSON_DEPTH} levels.`,
+    });
+  }
+}
+
+function validateUniqueNames(
+  bundle: z.infer<typeof templateBundleShapeSchema>,
+  context: z.RefinementCtx
+): void {
+  addDuplicateNameIssues(
+    bundle.tables.map((table) => table.name),
+    ['tables'],
+    context,
+    'table'
+  );
+  addDuplicateNameIssues(
+    bundle.workflows.map((workflow) => workflow.name),
+    ['workflows'],
+    context,
+    'workflow'
+  );
+  bundle.tables.forEach((table, tableIndex) =>
+    addDuplicateNameIssues(
+      table.columns.map((column) => column.name),
+      ['tables', tableIndex, 'columns'],
+      context,
+      'column'
+    )
+  );
+}
+
+function addDuplicateNameIssues(
+  names: readonly string[],
+  path: Array<string | number>,
+  context: z.RefinementCtx,
+  kind: 'column' | 'table' | 'workflow'
+): void {
+  const seen = new Set<string>();
+  names.forEach((name, index) => {
+    const normalized = name.toLocaleLowerCase();
+    if (seen.has(normalized)) {
+      context.addIssue({
+        code: 'custom',
+        message: `Template ${kind} names must be unique ignoring case.`,
+        path: [...path, index, 'name'],
+      });
+    }
+    seen.add(normalized);
+  });
 }
 
 function validateUniqueIds(
@@ -305,8 +428,11 @@ function validateTables(
   bundle: z.infer<typeof templateBundleShapeSchema>,
   context: z.RefinementCtx
 ): void {
-  const requirements = new Set(
-    bundle.requirements.connectors.map((requirement) => requirement.id)
+  const requirements = new Map(
+    bundle.requirements.connectors.map((requirement) => [
+      requirement.id,
+      requirement,
+    ])
   );
 
   bundle.tables.forEach((table, tableIndex) => {
@@ -318,9 +444,24 @@ function validateTables(
       ])
     );
 
+    const formulaDependencies: Array<{
+      columnId: string;
+      dependsOnColumnId: string;
+    }> = [];
+    const formulaIds: string[] = [];
     table.columns.forEach((column, columnIndex) => {
       if (column.kind === 'formula') {
+        formulaIds.push(column.id);
+        formulaDependencies.push(
+          ...collectFormulaColumnIds(column.configuration.expression).map(
+            (dependsOnColumnId) => ({
+              columnId: column.id,
+              dependsOnColumnId,
+            })
+          )
+        );
         try {
+          assertReviewedFormulaLiterals(column.configuration.expression);
           const resultType = validateFormulaDefinition(
             column.configuration.expression,
             columnTypes
@@ -351,7 +492,8 @@ function validateTables(
         }
       }
       if (column.kind !== 'connector') return;
-      if (!requirements.has(column.requirementId)) {
+      const requirement = requirements.get(column.requirementId);
+      if (!requirement) {
         context.addIssue({
           code: 'custom',
           message:
@@ -359,7 +501,7 @@ function validateTables(
           path: ['tables', tableIndex, 'columns', columnIndex, 'requirementId'],
         });
       }
-      Object.values(column.inputBindings).forEach((binding) => {
+      Object.entries(column.inputBindings).forEach(([key, binding]) => {
         if (binding.kind === 'column' && !columns.has(binding.columnId)) {
           context.addIssue({
             code: 'custom',
@@ -371,11 +513,46 @@ function validateTables(
               'columns',
               columnIndex,
               'inputBindings',
+              key,
             ],
           });
         }
+        if (binding.kind === 'literal' && requirement) {
+          try {
+            assertReviewedConnectorLiteral(requirement, key, binding.value);
+          } catch (error) {
+            context.addIssue({
+              code: 'custom',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'The connector literal is not safe for a template.',
+              path: [
+                'tables',
+                tableIndex,
+                'columns',
+                columnIndex,
+                'inputBindings',
+                key,
+                'value',
+              ],
+            });
+          }
+        }
       });
     });
+    try {
+      orderFormulaDependencyGraph(formulaIds, formulaDependencies);
+    } catch (error) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          error instanceof FormulaDefinitionError
+            ? error.message
+            : 'The formula dependency graph is invalid.',
+        path: ['tables', tableIndex, 'columns'],
+      });
+    }
 
     table.rows?.values.forEach((row, rowIndex) => {
       Object.entries(row.values).forEach(([columnId, value]) => {
@@ -465,17 +642,37 @@ function validateWorkflows(
   const views = new Map(bundle.views.map((view) => [view.id, view]));
   const columns = new Map(
     bundle.tables.flatMap((table) =>
-      table.columns.map((column) => [column.id, column] as const)
+      table.columns.map(
+        (column) => [column.id, { column, tableId: table.id }] as const
+      )
     )
   );
 
   bundle.workflows.forEach((workflow, workflowIndex) => {
+    const nodes = new Map(workflow.graph.nodes.map((node) => [node.id, node]));
+    const incoming = new Map(
+      workflow.graph.edges.map((edge) => [edge.targetNodeId, edge.sourceNodeId])
+    );
+    const sourceTables = new Map<string, string | undefined>();
+    const sourceTableFor = (nodeId: string): string | undefined => {
+      if (sourceTables.has(nodeId)) return sourceTables.get(nodeId);
+      const node = nodes.get(nodeId);
+      const tableId =
+        node?.kind === 'trigger.table_rows'
+          ? node.configuration.tableId
+          : incoming.has(nodeId)
+            ? sourceTableFor(incoming.get(nodeId)!)
+            : undefined;
+      sourceTables.set(nodeId, tableId);
+      return tableId;
+    };
+
     workflow.graph.nodes.forEach((node, nodeIndex) => {
       const path = ['workflows', workflowIndex, 'graph', 'nodes', nodeIndex];
+      const sourceTableId = sourceTableFor(node.id);
       switch (node.kind) {
         case 'trigger.table_rows': {
-          const table = tables.get(node.configuration.tableId);
-          if (!table) {
+          if (!tables.has(node.configuration.tableId)) {
             context.addIssue({
               code: 'custom',
               message: 'Workflow triggers must reference a bundle-local table.',
@@ -496,25 +693,30 @@ function validateWorkflows(
           }
           break;
         }
-        case 'action.enrich_column':
-          if (columns.get(node.configuration.columnId)?.kind !== 'connector') {
+        case 'action.enrich_column': {
+          const selected = columns.get(node.configuration.columnId);
+          if (
+            selected?.column.kind !== 'connector' ||
+            selected.tableId !== sourceTableId
+          ) {
             context.addIssue({
               code: 'custom',
               message:
-                'Enrichment nodes must reference a bundle-local connector column.',
+                'Enrichment nodes must reference a connector column in their trigger table.',
               path: [...path, 'configuration', 'columnId'],
             });
           }
           break;
+        }
         case 'logic.filter':
           for (const filter of gridViewFilterLeaves(
             node.configuration.filterTree
           )) {
-            if (!columns.has(filter.columnId)) {
+            if (columns.get(filter.columnId)?.tableId !== sourceTableId) {
               context.addIssue({
                 code: 'custom',
                 message:
-                  'Workflow filters must reference a bundle-local column.',
+                  'Workflow filters must reference columns in their trigger table.',
                 path: [...path, 'configuration', 'filterTree'],
               });
             }
@@ -534,11 +736,13 @@ function validateWorkflows(
             table?.columns.map((column) => column.id) ?? []
           );
           node.configuration.columnMappings.forEach((mapping, mappingIndex) => {
-            if (!columns.has(mapping.sourceColumnId)) {
+            if (
+              columns.get(mapping.sourceColumnId)?.tableId !== sourceTableId
+            ) {
               context.addIssue({
                 code: 'custom',
                 message:
-                  'Write mappings must use a bundle-local source column.',
+                  'Write mappings must use a source column from their trigger table.',
                 path: [
                   ...path,
                   'configuration',
@@ -692,6 +896,98 @@ function hasUrlCredentials(value: string): boolean {
       return false;
     }
   });
+}
+
+function assertReviewedFormulaLiterals(expression: FormulaExpression): void {
+  const pending = [expression];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current) continue;
+    if (current.type === 'call') {
+      pending.push(...current.args);
+      continue;
+    }
+    if (current.type !== 'literal') continue;
+    if (
+      current.value.type === 'text' &&
+      !reviewedFormulaTextLiterals.has(current.value.value)
+    ) {
+      throw new TemplateLiteralPolicyError(
+        'Formula text literals must match the reviewed template allowlist.'
+      );
+    }
+    if (
+      current.value.type === 'json' &&
+      jsonContainsString(current.value.value)
+    ) {
+      throw new TemplateLiteralPolicyError(
+        'Formula JSON literals cannot contain unreviewed strings.'
+      );
+    }
+  }
+}
+
+function assertReviewedConnectorLiteral(
+  requirement: z.infer<typeof templateConnectorRequirementSchema>,
+  key: string,
+  value: unknown
+): void {
+  if (typeof value !== 'string') {
+    if (jsonContainsString(value)) {
+      throw new TemplateLiteralPolicyError(
+        'Connector literals cannot contain unreviewed strings.'
+      );
+    }
+    return;
+  }
+  const field = `${requirement.connectorId}.${requirement.actionId}.${key}`;
+  if (reviewedConnectorTextLiterals.get(field)?.has(value)) return;
+  throw new TemplateLiteralPolicyError(
+    `Connector literal ${field} is not on the reviewed template allowlist.`
+  );
+}
+
+function jsonContainsString(value: unknown): boolean {
+  const pending = [value];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (typeof current === 'string') return true;
+    if (Array.isArray(current)) {
+      pending.push(...current);
+    } else if (current !== null && typeof current === 'object') {
+      pending.push(...Object.values(current));
+    }
+  }
+  return false;
+}
+
+function jsonDepth(value: unknown): number {
+  let maximum = 0;
+  const pending: Array<{ depth: number; value: unknown }> = [
+    { depth: 1, value },
+  ];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current) continue;
+    maximum = Math.max(maximum, current.depth);
+    if (current.depth > MAXIMUM_TEMPLATE_JSON_DEPTH) return current.depth;
+    if (Array.isArray(current.value)) {
+      pending.push(
+        ...current.value.map((child) => ({
+          depth: current.depth + 1,
+          value: child,
+        }))
+      );
+    } else if (current.value !== null && typeof current.value === 'object') {
+      pending.push(
+        ...Object.values(current.value).map((child) => ({
+          depth: current.depth + 1,
+          value: child,
+        }))
+      );
+    }
+  }
+  return maximum;
 }
 
 function utf8ByteLength(value: string): number {

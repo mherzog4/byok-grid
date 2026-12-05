@@ -12,10 +12,13 @@ import {
   formulaColumnConfigurationSchema,
   hasWorkspacePermission,
   MAXIMUM_WORKSPACE_TABLES,
+  projectReviewedTemplateConnectorLiteral,
+  projectReviewedTemplateFormulaExpression,
   templateBundleSchema,
   workflowDefinitionRequestSchema,
   type ConnectorActionInputBinding,
   type TemplateBundle,
+  type WorkflowGraph,
 } from '@byok-grid/domain';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
@@ -36,6 +39,7 @@ import {
   dataTables,
   rows,
   savedGridViews,
+  templateInstallations,
   workflows,
   workspaceMembers,
 } from './schema';
@@ -94,6 +98,7 @@ export interface SqliteTemplateImportPreview {
   readonly requirements: readonly SqliteTemplateCredentialRequirement[];
   readonly resources: SqliteTemplateResourceSummary;
   readonly templateId: string;
+  readonly unresolvedRequirements: readonly string[];
   readonly version: string;
 }
 
@@ -148,7 +153,7 @@ export async function previewSqliteTemplateImport(
 ): Promise<SqliteTemplateImportPreview> {
   const bundle = parseBundle(input.bundle);
   await requireWorkspacePermission(db, input, 'schema.manage');
-  const installed = installedRequirements(bundle);
+  const inspection = inspectInstalledRequirements(bundle);
   const choices = await activeCredentialChoices(db, input.workspaceId);
   const requirements = bundle.requirements.connectors.map((requirement) => {
     const selectedCredentialId =
@@ -156,10 +161,7 @@ export async function previewSqliteTemplateImport(
     return {
       actionId: requirement.actionId,
       choices: (choices.get(requirement.connectorId) ?? []).map(
-        ({ id, name }) => ({
-          id,
-          name,
-        })
+        ({ id, name }) => ({ id, name })
       ),
       connectorId: requirement.connectorId,
       connectorVersion: requirement.connectorVersion,
@@ -168,7 +170,31 @@ export async function previewSqliteTemplateImport(
       selectedCredentialId,
     };
   });
-  await assertWorkspaceCapacityAndNames(db, input.workspaceId, bundle);
+  const unresolvedRequirements = [...inspection.unresolved];
+  for (const requirement of requirements) {
+    if (
+      requirement.credentialRequired &&
+      !requirement.choices.some(
+        (choice) => choice.id === requirement.selectedCredentialId
+      )
+    ) {
+      unresolvedRequirements.push(
+        `Select an active credential for ${requirement.connectorId}.`
+      );
+    }
+  }
+  try {
+    await assertWorkspaceCapacityAndNames(db, input.workspaceId, bundle);
+  } catch (error) {
+    if (
+      error instanceof SqliteTemplateConflictError ||
+      error instanceof SqliteTemplateValidationError
+    ) {
+      unresolvedRequirements.push(error.message);
+    } else {
+      throw error;
+    }
+  }
   return {
     creates: {
       tables: bundle.tables.map((table) => ({
@@ -183,19 +209,14 @@ export async function previewSqliteTemplateImport(
       bundle,
       input.workspaceId,
       input.credentialSelections,
-      installed
+      inspection
     ),
     name: bundle.name,
-    ready: requirements.every(
-      (requirement) =>
-        !requirement.credentialRequired ||
-        requirement.choices.some(
-          (choice) => choice.id === requirement.selectedCredentialId
-        )
-    ),
+    ready: unresolvedRequirements.length === 0,
     requirements,
     resources: summarizeBundle(bundle),
     templateId: bundle.id,
+    unresolvedRequirements,
     version: bundle.version,
   };
 }
@@ -206,23 +227,48 @@ export async function applySqliteTemplateImport(
   input: TemplateImportScope & { readonly digest: string }
 ): Promise<SqliteTemplateImportResult> {
   const bundle = parseBundle(input.bundle);
-  const installed = installedRequirements(bundle);
-  if (
-    input.digest !==
-    importDigest(
-      bundle,
-      input.workspaceId,
-      input.credentialSelections,
-      installed
-    )
-  ) {
-    throw new SqliteTemplateConflictError(
-      'The template preview no longer matches this apply request.'
-    );
-  }
+  const bundleDigest = sha256(canonicalJson(bundle));
 
   return withSqliteWriteTransaction(db, async (tx) => {
     await requireWorkspacePermission(tx, input, 'schema.manage');
+    const [existingInstallation] = await tx
+      .select({
+        bundleDigest: templateInstallations.bundleDigest,
+        requestDigest: templateInstallations.requestDigest,
+        result: templateInstallations.result,
+      })
+      .from(templateInstallations)
+      .where(
+        and(
+          eq(templateInstallations.workspaceId, input.workspaceId),
+          eq(templateInstallations.templateId, bundle.id)
+        )
+      )
+      .limit(1);
+    if (existingInstallation) {
+      if (
+        existingInstallation.bundleDigest === bundleDigest &&
+        existingInstallation.requestDigest === input.digest
+      ) {
+        return parseStoredTemplateImportResult(existingInstallation.result);
+      }
+      throw new SqliteTemplateConflictError(
+        'A different installation already exists for this template.'
+      );
+    }
+
+    const installed = installedRequirements(bundle);
+    if (
+      input.digest !==
+      importDigest(bundle, input.workspaceId, input.credentialSelections, {
+        installed,
+        unresolved: [],
+      })
+    ) {
+      throw new SqliteTemplateConflictError(
+        'The template preview no longer matches this apply request.'
+      );
+    }
     await assertWorkspaceCapacityAndNames(tx, input.workspaceId, bundle);
     const selectedCredentials = await resolveSelectedCredentials(
       tx,
@@ -235,8 +281,8 @@ export async function applySqliteTemplateImport(
       if (!identity) throw new Error('Installed template requirement missing.');
       await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
         artifactSha256: identity.artifactSha256,
-        connectorId: requirement.connectorId,
-        connectorVersion: requirement.connectorVersion,
+        connectorId: identity.connectorId,
+        connectorVersion: identity.connectorVersion,
         publisherKeyIds: identity.publisherKeyIds,
       });
     }
@@ -251,21 +297,23 @@ export async function applySqliteTemplateImport(
         workspaceId: input.workspaceId,
       });
       createdTables.push({ id: tableId, name: table.name });
-      const inputColumns = table.columns.filter(
-        (column) => column.kind === 'input'
+      const inputColumns = table.columns.flatMap((column, index) =>
+        column.kind === 'input'
+          ? [
+              {
+                id: requiredMappedId(ids, column.id),
+                kind: 'input' as const,
+                name: column.name,
+                position: position('c', index),
+                tableId,
+                valueType: column.valueType,
+                workspaceId: input.workspaceId,
+              },
+            ]
+          : []
       );
       if (inputColumns.length > 0) {
-        await tx.insert(columns).values(
-          inputColumns.map((column, index) => ({
-            id: requiredMappedId(ids, column.id),
-            kind: 'input' as const,
-            name: column.name,
-            position: position('a', index),
-            tableId,
-            valueType: column.valueType,
-            workspaceId: input.workspaceId,
-          }))
-        );
+        await tx.insert(columns).values(inputColumns);
       }
     }
 
@@ -277,10 +325,8 @@ export async function applySqliteTemplateImport(
     }> = [];
     for (const table of bundle.tables) {
       const tableId = requiredMappedId(ids, table.id);
-      const formulaColumns = table.columns.filter(
-        (column) => column.kind === 'formula'
-      );
-      for (const [index, column] of formulaColumns.entries()) {
+      for (const [index, column] of table.columns.entries()) {
+        if (column.kind !== 'formula') continue;
         const expression = rewriteIds(column.configuration.expression, ids);
         const configuration = formulaColumnConfigurationSchema.parse({
           expression,
@@ -292,7 +338,7 @@ export async function applySqliteTemplateImport(
           id: columnId,
           kind: 'formula',
           name: column.name,
-          position: position('b', index),
+          position: position('c', index),
           tableId,
           valueType: column.valueType,
           workspaceId: input.workspaceId,
@@ -312,10 +358,8 @@ export async function applySqliteTemplateImport(
 
     for (const table of bundle.tables) {
       const tableId = requiredMappedId(ids, table.id);
-      const connectorColumns = table.columns.filter(
-        (column) => column.kind === 'connector'
-      );
-      for (const [index, column] of connectorColumns.entries()) {
+      for (const [index, column] of table.columns.entries()) {
+        if (column.kind !== 'connector') continue;
         const requirement = bundle.requirements.connectors.find(
           (item) => item.id === column.requirementId
         );
@@ -329,17 +373,17 @@ export async function applySqliteTemplateImport(
           Record<string, ConnectorActionInputBinding>
         > = rewriteIds(column.inputBindings, ids);
         const configuration = connectorActionColumnConfigurationSchema.parse({
-          actionId: requirement.actionId,
+          actionId: identity.actionId,
           allowedHosts: identity.allowedHosts,
           artifactSha256: identity.artifactSha256,
-          connectorId: requirement.connectorId,
-          connectorVersion: requirement.connectorVersion,
+          connectorId: identity.connectorId,
+          connectorVersion: identity.connectorVersion,
           credentialId: selectedCredentials.get(requirement.id) ?? null,
           inputBindings,
           kind: 'connector_action',
           manifestSha256: identity.manifestSha256,
           outputValueType: column.outputValueType,
-          protocolVersion: column.protocolVersion,
+          protocolVersion: identity.protocolVersion,
           publisherKeyIds: identity.publisherKeyIds,
           registrySha256: identity.registrySha256,
           runMode: column.runMode,
@@ -505,7 +549,7 @@ export async function applySqliteTemplateImport(
     }
     const workflow = createdWorkflows[0];
     if (!workflow) throw new Error('A parsed template has no workflow.');
-    const createdColumns = await tx
+    const createdColumnRecords = await tx
       .select({
         id: columns.id,
         kind: columns.kind,
@@ -515,19 +559,40 @@ export async function applySqliteTemplateImport(
       })
       .from(columns)
       .where(
-        inArray(
-          columns.tableId,
-          createdTables.map((table) => table.id)
+        and(
+          eq(columns.workspaceId, input.workspaceId),
+          inArray(
+            columns.tableId,
+            createdTables.map((table) => table.id)
+          )
         )
-      )
-      .orderBy(asc(columns.position));
-    return {
+      );
+    const createdColumnById = new Map(
+      createdColumnRecords.map((column) => [column.id, column])
+    );
+    const createdColumns = bundle.tables.flatMap((table) =>
+      table.columns.map((column) => {
+        const created = createdColumnById.get(requiredMappedId(ids, column.id));
+        if (!created) throw new Error('A template column was not created.');
+        return created;
+      })
+    );
+    const result: SqliteTemplateImportResult = {
       columns: createdColumns,
       flow: importedFlowSummary(bundle, ids, createdTables),
       resources: summarizeBundle(bundle),
       tables: createdTables,
       workflow,
     };
+    await tx.insert(templateInstallations).values({
+      bundleDigest,
+      id: randomUUID(),
+      requestDigest: input.digest,
+      result,
+      templateId: bundle.id,
+      workspaceId: input.workspaceId,
+    });
+    return result;
   });
 }
 
@@ -557,7 +622,7 @@ export async function exportSqliteTemplateBundle(
     );
   }
   await requireWorkspacePermission(db, input, 'data.read');
-  const selectedTables = await db
+  const selectedTableRecords = await db
     .select()
     .from(dataTables)
     .where(
@@ -567,15 +632,30 @@ export async function exportSqliteTemplateBundle(
         isNull(dataTables.archivedAt)
       )
     );
-  if (selectedTables.length !== input.tableIds.length) {
+  if (selectedTableRecords.length !== input.tableIds.length) {
     throw new SqliteTemplateAccessError(
       'One or more selected tables are not accessible.'
     );
   }
+  const selectedTableById = new Map(
+    selectedTableRecords.map((table) => [table.id, table])
+  );
+  const selectedTables = input.tableIds.map((id) => {
+    const table = selectedTableById.get(id);
+    if (!table) throw new SqliteTemplateAccessError('Table not found.');
+    return table;
+  });
   const selectedColumns = await db
     .select({ column: columns, pin: connectorColumnPins })
     .from(columns)
-    .leftJoin(connectorColumnPins, eq(connectorColumnPins.columnId, columns.id))
+    .leftJoin(
+      connectorColumnPins,
+      and(
+        eq(connectorColumnPins.columnId, columns.id),
+        eq(connectorColumnPins.tableId, columns.tableId),
+        eq(connectorColumnPins.workspaceId, columns.workspaceId)
+      )
+    )
     .where(
       and(
         eq(columns.workspaceId, input.workspaceId),
@@ -584,7 +664,7 @@ export async function exportSqliteTemplateBundle(
       )
     )
     .orderBy(asc(columns.position), asc(columns.id));
-  const selectedWorkflows = await db
+  const selectedWorkflowRecords = await db
     .select()
     .from(workflows)
     .where(
@@ -593,11 +673,19 @@ export async function exportSqliteTemplateBundle(
         inArray(workflows.id, [...input.workflowIds])
       )
     );
-  if (selectedWorkflows.length !== input.workflowIds.length) {
+  if (selectedWorkflowRecords.length !== input.workflowIds.length) {
     throw new SqliteTemplateAccessError(
       'One or more selected workflows are not accessible.'
     );
   }
+  const selectedWorkflowById = new Map(
+    selectedWorkflowRecords.map((workflow) => [workflow.id, workflow])
+  );
+  const selectedWorkflows = input.workflowIds.map((id) => {
+    const workflow = selectedWorkflowById.get(id);
+    if (!workflow) throw new SqliteTemplateAccessError('Workflow not found.');
+    return workflow;
+  });
   const parsedGraphs = selectedWorkflows.map((workflow) => ({
     graph: workflowDefinitionRequestSchema.shape.graph.parse(
       workflow.draftGraph
@@ -638,10 +726,6 @@ export async function exportSqliteTemplateBundle(
     ...selectedColumns.map(({ column }) => column.id),
     ...selectedViews.map((view) => view.id),
     ...selectedWorkflows.map((workflow) => workflow.id),
-    ...parsedGraphs.flatMap(({ graph }) => [
-      ...graph.nodes.map((node) => node.id),
-      ...graph.edges.map((edge) => edge.id),
-    ]),
   ];
   const ids = new Map(oldIds.map((id) => [id, randomUUID()]));
   const connectorRequirements = selectedColumns.flatMap(({ column, pin }) => {
@@ -649,7 +733,7 @@ export async function exportSqliteTemplateBundle(
     const configuration = connectorActionColumnConfigurationSchema.safeParse(
       column.configuration
     );
-    if (!configuration.success || !pin) {
+    if (!configuration.success || !pin?.manifestSha256) {
       throw new SqliteTemplateValidationError(
         `Connector column ${column.name} cannot be exported safely.`
       );
@@ -664,6 +748,8 @@ export async function exportSqliteTemplateBundle(
           connectorVersion: pin.connectorVersion,
           credentialRequired: configuration.data.credentialId !== null,
           id: requirementId,
+          manifestSha256: pin.manifestSha256,
+          protocolVersion: pin.protocolVersion,
         },
       },
     ];
@@ -700,7 +786,15 @@ export async function exportSqliteTemplateBundle(
               column.configuration
             );
             return {
-              configuration: rewriteIds(configuration, ids),
+              configuration: rewriteIds(
+                {
+                  ...configuration,
+                  expression: projectReviewedTemplateFormulaExpression(
+                    configuration.expression
+                  ),
+                },
+                ids
+              ),
               id: requiredMappedId(ids, column.id),
               kind: 'formula' as const,
               name: column.name,
@@ -711,18 +805,36 @@ export async function exportSqliteTemplateBundle(
             column.configuration
           );
           const requirement = requirementByColumn.get(column.id);
-          if (!pin || !requirement) {
+          if (!pin || !pin.manifestSha256 || !requirement) {
             throw new SqliteTemplateValidationError(
               `Connector column ${column.name} is missing installed provenance.`
             );
           }
           return {
             id: requiredMappedId(ids, column.id),
-            inputBindings: rewriteIds(configuration.inputBindings, ids),
+            inputBindings: rewriteIds(
+              Object.fromEntries(
+                Object.entries(configuration.inputBindings).map(
+                  ([key, binding]) => [
+                    key,
+                    binding.kind === 'literal'
+                      ? {
+                          ...binding,
+                          value: projectReviewedTemplateConnectorLiteral(
+                            requirement,
+                            key,
+                            binding.value
+                          ),
+                        }
+                      : binding,
+                  ]
+                )
+              ),
+              ids
+            ),
             kind: 'connector' as const,
             name: column.name,
             outputValueType: configuration.outputValueType,
-            protocolVersion: pin.protocolVersion,
             requirementId: requirement.id,
             runMode: configuration.runMode,
           };
@@ -740,7 +852,7 @@ export async function exportSqliteTemplateBundle(
       tableId: requiredMappedId(ids, view.tableId),
     })),
     workflows: parsedGraphs.map(({ graph, workflow }) => ({
-      graph: rewriteIds(graph, ids),
+      graph: rewriteWorkflowGraphForExport(graph, ids),
       id: requiredMappedId(ids, workflow.id),
       name: workflow.name,
     })),
@@ -749,100 +861,140 @@ export async function exportSqliteTemplateBundle(
 }
 
 interface InstalledRequirement {
+  readonly actionId: string;
   readonly allowedHosts: readonly string[];
   readonly artifactSha256: string | null;
+  readonly connectorId: string;
+  readonly connectorVersion: string;
   readonly manifestSha256: string;
+  readonly protocolVersion: '1.0' | '1.1' | '1.2';
   readonly publisherKeyIds: readonly string[];
   readonly registrySha256: string | null;
+}
+
+interface InstalledRequirementInspection {
+  readonly installed: ReadonlyMap<string, InstalledRequirement>;
+  readonly unresolved: readonly string[];
+}
+
+function inspectInstalledRequirements(
+  bundle: TemplateBundle
+): InstalledRequirementInspection {
+  const installed = new Map<string, InstalledRequirement>();
+  const unresolved: string[] = [];
+  for (const requirement of bundle.requirements.connectors) {
+    try {
+      installed.set(
+        requirement.id,
+        resolveInstalledRequirement(bundle, requirement)
+      );
+    } catch (error) {
+      if (error instanceof SqliteTemplateValidationError) {
+        unresolved.push(error.message);
+      } else {
+        throw error;
+      }
+    }
+  }
+  return { installed, unresolved };
 }
 
 function installedRequirements(
   bundle: TemplateBundle
 ): Map<string, InstalledRequirement> {
+  const inspection = inspectInstalledRequirements(bundle);
+  const first = inspection.unresolved[0];
+  if (first) throw new SqliteTemplateValidationError(first);
+  return new Map(inspection.installed);
+}
+
+function resolveInstalledRequirement(
+  bundle: TemplateBundle,
+  requirement: TemplateBundle['requirements']['connectors'][number]
+): InstalledRequirement {
   const sandboxConnectors = loadSandboxConnectorRegistry();
-  const result = new Map<string, InstalledRequirement>();
-  for (const requirement of bundle.requirements.connectors) {
-    const manifest = getConnectorManifest(
-      requirement.connectorId,
-      requirement.connectorVersion,
-      sandboxConnectors
+  const manifest = getConnectorManifest(
+    requirement.connectorId,
+    requirement.connectorVersion,
+    sandboxConnectors
+  );
+  if (!manifest) {
+    throw new SqliteTemplateValidationError(
+      `Connector ${requirement.connectorId}@${requirement.connectorVersion} is not installed.`
     );
-    if (!manifest) {
-      throw new SqliteTemplateValidationError(
-        `Connector ${requirement.connectorId}@${requirement.connectorVersion} is not installed.`
-      );
-    }
-    if (manifest.credentialRequired !== requirement.credentialRequired) {
-      throw new SqliteTemplateValidationError(
-        `Connector ${requirement.connectorId} credential requirement does not match its installed manifest.`
-      );
-    }
-    const action = manifest.actions.find(
-      (candidate: (typeof manifest.actions)[number]) =>
-        candidate.id === requirement.actionId
-    );
-    if (!action) {
-      throw new SqliteTemplateValidationError(
-        `Connector action ${requirement.connectorId}.${requirement.actionId} is not installed.`
-      );
-    }
-    const referencedColumns = bundle.tables.flatMap((table) =>
-      table.columns.filter(
-        (column) =>
-          column.kind === 'connector' && column.requirementId === requirement.id
-      )
-    );
-    for (const column of referencedColumns) {
-      if (
-        column.kind !== 'connector' ||
-        column.outputValueType !== action.cellOutput.valueType
-      ) {
-        throw new SqliteTemplateValidationError(
-          `Connector column ${column.name} does not match the installed action manifest.`
-        );
-      }
-      validateConnectorBindings(
-        column.name,
-        column.inputBindings,
-        action.inputFields
-      );
-      if (
-        column.protocolVersion === '1.0' &&
-        Object.values(column.inputBindings).some(
-          (binding) => binding.kind === 'literal'
-        )
-      ) {
-        throw new SqliteTemplateValidationError(
-          `Connector column ${column.name} requires protocol 1.1 or later for literal inputs.`
-        );
-      }
-      if (
-        !getRollbackCompatibleConnectorIdentity({
-          id: manifest.id,
-          protocolVersion: column.protocolVersion,
-          version: manifest.version,
-        })
-      ) {
-        throw new SqliteTemplateValidationError(
-          `Connector ${manifest.id}@${manifest.version} is not rollback compatible.`
-        );
-      }
-    }
-    const sandbox = getSandboxConnector(
-      manifest.id,
-      manifest.version,
-      sandboxConnectors
-    );
-    result.set(requirement.id, {
-      allowedHosts:
-        action.hostPolicy.kind === 'fixed' ? [...action.hostPolicy.hosts] : [],
-      artifactSha256: sandbox?.artifact.sha256 ?? null,
-      manifestSha256: projectConnectorCapability(manifest).manifestSha256,
-      publisherKeyIds: sandbox?.publisherKeyIds ?? [],
-      registrySha256: sandbox?.registrySha256 ?? null,
-    });
   }
-  return result;
+  const manifestSha256 = projectConnectorCapability(manifest).manifestSha256;
+  if (
+    manifest.protocolVersion !== requirement.protocolVersion ||
+    manifestSha256 !== requirement.manifestSha256
+  ) {
+    throw new SqliteTemplateValidationError(
+      `Connector ${requirement.connectorId}@${requirement.connectorVersion} identity does not match its installed manifest.`
+    );
+  }
+  if (manifest.credentialRequired !== requirement.credentialRequired) {
+    throw new SqliteTemplateValidationError(
+      `Connector ${requirement.connectorId} credential requirement does not match its installed manifest.`
+    );
+  }
+  const action = manifest.actions.find(
+    (candidate: (typeof manifest.actions)[number]) =>
+      candidate.id === requirement.actionId
+  );
+  if (!action) {
+    throw new SqliteTemplateValidationError(
+      `Connector action ${requirement.connectorId}.${requirement.actionId} is not installed.`
+    );
+  }
+  const referencedColumns = bundle.tables.flatMap((table) =>
+    table.columns.filter(
+      (column) =>
+        column.kind === 'connector' && column.requirementId === requirement.id
+    )
+  );
+  for (const column of referencedColumns) {
+    if (
+      column.kind !== 'connector' ||
+      column.outputValueType !== action.cellOutput.valueType
+    ) {
+      throw new SqliteTemplateValidationError(
+        `Connector column ${column.name} does not match the installed action manifest.`
+      );
+    }
+    validateConnectorBindings(
+      column.name,
+      column.inputBindings,
+      action.inputFields
+    );
+    if (
+      !getRollbackCompatibleConnectorIdentity({
+        id: manifest.id,
+        protocolVersion: manifest.protocolVersion,
+        version: manifest.version,
+      })
+    ) {
+      throw new SqliteTemplateValidationError(
+        `Connector ${manifest.id}@${manifest.version} is not rollback compatible.`
+      );
+    }
+  }
+  const sandbox = getSandboxConnector(
+    manifest.id,
+    manifest.version,
+    sandboxConnectors
+  );
+  return {
+    actionId: action.id,
+    allowedHosts:
+      action.hostPolicy.kind === 'fixed' ? [...action.hostPolicy.hosts] : [],
+    artifactSha256: sandbox?.artifact.sha256 ?? null,
+    connectorId: manifest.id,
+    connectorVersion: manifest.version,
+    manifestSha256,
+    protocolVersion: manifest.protocolVersion,
+    publisherKeyIds: sandbox?.publisherKeyIds ?? [],
+    registrySha256: sandbox?.registrySha256 ?? null,
+  };
 }
 
 function validateConnectorBindings(
@@ -1042,11 +1194,41 @@ function parseBundle(input: unknown): TemplateBundle {
   return parsed.data;
 }
 
+function parseStoredTemplateImportResult(
+  value: unknown
+): SqliteTemplateImportResult {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('The stored template installation result is invalid.');
+  }
+  const record = value as Readonly<Record<string, unknown>>;
+  if (!record.workflow || typeof record.workflow !== 'object') {
+    throw new Error('The stored template workflow result is invalid.');
+  }
+  const workflow = record.workflow as Readonly<Record<string, unknown>>;
+  const createdAt = new Date(String(workflow.createdAt));
+  const updatedAt = new Date(String(workflow.updatedAt));
+  if (Number.isNaN(createdAt.getTime()) || Number.isNaN(updatedAt.getTime())) {
+    throw new Error('The stored template workflow dates are invalid.');
+  }
+  // SAFETY: This record was written atomically from SqliteTemplateImportResult; the only JSON round-trip changes are workflow dates.
+  return {
+    ...record,
+    workflow: {
+      ...workflow,
+      createdAt,
+      draftGraph: workflowDefinitionRequestSchema.shape.graph.parse(
+        workflow.draftGraph
+      ),
+      updatedAt,
+    },
+  } as unknown as SqliteTemplateImportResult;
+}
+
 function importDigest(
   bundle: TemplateBundle,
   workspaceId: string,
   selections: SqliteTemplateCredentialSelections,
-  installed: ReadonlyMap<string, InstalledRequirement>
+  inspection: InstalledRequirementInspection
 ): string {
   const normalizedSelections = Object.fromEntries(
     [...bundle.requirements.connectors]
@@ -1057,7 +1239,7 @@ function importDigest(
       ])
   );
   const connectorIdentities = Object.fromEntries(
-    [...installed.entries()]
+    [...inspection.installed.entries()]
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([requirementId, identity]) => [requirementId, identity])
   );
@@ -1066,6 +1248,7 @@ function importDigest(
       bundle,
       connectorIdentities,
       credentialSelections: normalizedSelections,
+      unresolvedRequirements: [...inspection.unresolved].sort(),
       workspaceId,
     })
   );
@@ -1121,6 +1304,20 @@ const templateReferenceFields = new Set([
   'targetNodeId',
   'viewId',
 ]);
+
+function rewriteWorkflowGraphForExport(
+  graph: WorkflowGraph,
+  ids: ReadonlyMap<string, string>
+): WorkflowGraph {
+  const workflowIds = new Map(ids);
+  for (const id of [
+    ...graph.nodes.map((node) => node.id),
+    ...graph.edges.map((edge) => edge.id),
+  ]) {
+    workflowIds.set(id, randomUUID());
+  }
+  return rewriteIds(graph, workflowIds);
+}
 
 function rewriteIds<T>(value: T, ids: ReadonlyMap<string, string>): T {
   if (Array.isArray(value)) {

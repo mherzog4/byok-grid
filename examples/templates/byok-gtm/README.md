@@ -31,7 +31,7 @@ npm run dev:workflows
 5. Simulate the matched and rejected routes.
 6. Publish, then run the published version.
 
-Before retries, the four-row run makes at most four Hunter requests and four OpenAI requests. The OpenAI configuration permits at most 128 output tokens across the four requests. Provider failures can consume credits or tokens before a retry.
+A base four-row run makes four Hunter requests and four OpenAI requests. With the current two workflow retries, Hunter can make 12 request attempts. OpenAI request failures are terminal under the current connector policy, so its worst case remains four attempts. The OpenAI configuration permits at most 128 output tokens across those four requests.
 
 Inspect source connector cells, output tables, route overlays, step attempts, sanitized errors, provider attribution, redacted cell-run evidence, and token usage.
 

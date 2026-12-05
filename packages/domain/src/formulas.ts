@@ -67,6 +67,53 @@ export function collectFormulaColumnIds(
   return [...ids];
 }
 
+/** Returns formula columns in dependency order or rejects a cyclic graph. */
+export function orderFormulaDependencyGraph(
+  formulaColumnIds: readonly string[],
+  dependencies: readonly {
+    readonly columnId: string;
+    readonly dependsOnColumnId: string;
+  }[]
+): string[] {
+  const formulaIds = new Set(formulaColumnIds);
+  const dependents = new Map<string, string[]>();
+  const indegrees = new Map(formulaColumnIds.map((id) => [id, 0]));
+  for (const dependency of dependencies) {
+    if (!formulaIds.has(dependency.columnId)) continue;
+    const current = dependents.get(dependency.dependsOnColumnId) ?? [];
+    current.push(dependency.columnId);
+    dependents.set(dependency.dependsOnColumnId, current);
+    if (formulaIds.has(dependency.dependsOnColumnId)) {
+      indegrees.set(
+        dependency.columnId,
+        (indegrees.get(dependency.columnId) ?? 0) + 1
+      );
+    }
+  }
+
+  const ready = [...indegrees]
+    .filter(([, degree]) => degree === 0)
+    .map(([id]) => id)
+    .sort();
+  const ordered: string[] = [];
+  while (ready.length > 0) {
+    const id = ready.shift();
+    if (!id) break;
+    ordered.push(id);
+    for (const dependent of dependents.get(id) ?? []) {
+      if (!formulaIds.has(dependent)) continue;
+      const next = (indegrees.get(dependent) ?? 0) - 1;
+      indegrees.set(dependent, next);
+      if (next === 0) ready.push(dependent);
+    }
+    ready.sort();
+  }
+  if (ordered.length !== formulaIds.size) {
+    throw new FormulaDefinitionError('The formula dependency graph is cyclic.');
+  }
+  return ordered;
+}
+
 export function validateFormulaDefinition(
   expression: FormulaExpression,
   columnTypes: ReadonlyMap<string, CellValueType>

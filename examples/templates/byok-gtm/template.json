@@ -10,16 +10,20 @@
       {
         "id": "84000000-0000-4000-8000-000000000010",
         "connectorId": "hunter",
-        "connectorVersion": "1.1.0",
+        "connectorVersion": "1.2.0",
         "actionId": "domain_search",
-        "credentialRequired": true
+        "credentialRequired": true,
+        "manifestSha256": "40fd28ce27ed80e9d5239585ed42cc83f2dd191e1f4653d08e86e7693666e62b",
+        "protocolVersion": "1.2"
       },
       {
         "id": "84000000-0000-4000-8000-000000000011",
         "connectorId": "openai",
         "connectorVersion": "1.1.0",
         "actionId": "generate_text",
-        "credentialRequired": true
+        "credentialRequired": true,
+        "manifestSha256": "9091f411eb22f14dd39f7a6ddaf694d168658c527052e0cb83af00f1a6114c11",
+        "protocolVersion": "1.2"
       }
     ],
     "optionalDestinations": [
@@ -64,7 +68,6 @@
           "kind": "connector",
           "name": "Company enrichment",
           "requirementId": "84000000-0000-4000-8000-000000000010",
-          "protocolVersion": "1.2",
           "runMode": "manual",
           "outputValueType": "json",
           "inputBindings": {
@@ -156,7 +159,6 @@
           "kind": "connector",
           "name": "AI qualification",
           "requirementId": "84000000-0000-4000-8000-000000000011",
-          "protocolVersion": "1.2",
           "runMode": "manual",
           "outputValueType": "text",
           "inputBindings": {

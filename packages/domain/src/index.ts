@@ -266,7 +266,10 @@ export const cellRunEvidenceSchema = z.strictObject({
     .nullable()
     .optional(),
   usage: z
-    .strictObject({ providerUnits: z.number().int().nonnegative().nullable() })
+    .strictObject({
+      kind: z.enum(['request_attempt_count', 'token_count']).optional(),
+      providerUnits: z.number().int().nonnegative().nullable(),
+    })
     .nullable(),
   version: z.literal(1),
 });

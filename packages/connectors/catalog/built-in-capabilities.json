@@ -454,9 +454,9 @@
     "displayName": "Hunter",
     "documentationUrl": "https://hunter.io/api-documentation/v2",
     "id": "hunter",
-    "manifestSha256": "2b4a636998224e8cc00c1feebaa5f7644c4c9c00a10bb17ae619b8ded5b84e59",
+    "manifestSha256": "40fd28ce27ed80e9d5239585ed42cc83f2dd191e1f4653d08e86e7693666e62b",
     "protocolVersion": "1.2",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   {
     "actions": [

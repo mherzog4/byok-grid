@@ -95,13 +95,16 @@ describe('built-in connector registry', () => {
       getConnectorManifest('hunter', '1.0.0')?.actions[0]?.resultSemantics
     ).toEqual({ kind: 'always_match' });
     expect(getConnectorManifest('hubspot', '1.1.0')).toBeUndefined();
-    expect(
-      getConnectorManifest('hunter', '1.1.0')?.actions[0]?.resultSemantics
-    ).toEqual({
+    const previousHunter = getConnectorManifest('hunter', '1.1.0');
+    expect(previousHunter?.actions[0]?.resultSemantics).toEqual({
       itemsPath: ['data', 'emails'],
       kind: 'collection',
       totalCountPath: ['meta', 'results'],
     });
+    expect(
+      previousHunter &&
+        projectConnectorCapability(previousHunter).manifestSha256
+    ).toBe('2b4a636998224e8cc00c1feebaa5f7644c4c9c00a10bb17ae619b8ded5b84e59');
   });
 
   it('blocks rollback-safe creation without a previous executable built-in', () => {

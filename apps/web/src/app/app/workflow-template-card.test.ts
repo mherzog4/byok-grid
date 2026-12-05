@@ -14,7 +14,7 @@ describe('BYOK GTM workflow template card model', () => {
         {
           actionId: 'domain_search',
           connectorId: 'hunter',
-          connectorVersion: '1.1.0',
+          connectorVersion: '1.2.0',
         },
         {
           actionId: 'generate_text',
@@ -25,7 +25,8 @@ describe('BYOK GTM workflow template card model', () => {
       title: 'BYOK GTM company qualification',
     });
     expect(BYOK_GTM_TEMPLATE_CARD.boundary).toEqual([
-      'At most 4 Hunter requests and 4 OpenAI requests.',
+      'Base run: 4 Hunter requests and 4 OpenAI requests.',
+      'Worst case: 12 Hunter attempts; OpenAI failures are terminal, so 4 OpenAI attempts.',
       'OpenAI max output: 32 tokens each · 128 total.',
       'Outbound delivery is disabled. Explicit confirmation is required before adding a webhook or HubSpot.',
     ]);

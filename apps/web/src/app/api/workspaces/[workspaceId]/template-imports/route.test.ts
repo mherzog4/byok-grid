@@ -3,8 +3,8 @@ import {
   createSqliteEncryptedCredential,
   migrateSqliteDatabase,
   openSqliteDatabase,
-  previewSqliteTemplateImport,
   users,
+  workerHeartbeats,
   workspaceMembers,
   workspaces,
   type SqliteDatabaseHandle,
@@ -18,6 +18,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   byokGtmCredentialSelections,
   loadByokGtmTemplate,
+  previewByokGtmTemplateImport,
+  requireByokGtmTemplateReadiness,
 } from '../../../../../lib/byok-gtm-template';
 import {
   createTemplateImportApplyHandler,
@@ -56,6 +58,13 @@ describe('BYOK GTM template import routes', () => {
       role: 'owner',
       userId,
       workspaceId,
+    });
+    const now = new Date();
+    await handle.db.insert(workerHeartbeats).values({
+      kind: 'workflow',
+      observedAt: now,
+      startedAt: now,
+      workerId: 'template-route-worker',
     });
     masterKey = parseMasterKey(
       'template-route-v1',
@@ -107,6 +116,7 @@ describe('BYOK GTM template import routes', () => {
     const preview = await previewResponse.json();
 
     expect(previewResponse.status).toBe(200);
+    expect(preview.unresolvedRequirements).toEqual([]);
     expect(preview).toMatchObject({
       name: 'BYOK GTM company qualification',
       ready: true,
@@ -137,13 +147,50 @@ describe('BYOK GTM template import routes', () => {
       'private, no-store'
     );
 
-    const conflictResponse = await previewPOST(
+    const installedPreviewResponse = await previewPOST(
       jsonRequest('http://localhost/preview', { credentials }),
       { params: Promise.resolve({ workspaceId }) }
     );
-    expect(conflictResponse.status).toBe(409);
-    expect(JSON.stringify(await conflictResponse.json())).not.toContain(
-      secretSentinel
+    const installedPreview = await installedPreviewResponse.json();
+    expect(installedPreviewResponse.status).toBe(200);
+    expect(installedPreview).toMatchObject({ ready: false });
+    expect(installedPreview.unresolvedRequirements.join(' ')).toMatch(
+      /already exists/i
+    );
+    expect(JSON.stringify(installedPreview)).not.toContain(secretSentinel);
+
+    await handle.db.delete(workerHeartbeats);
+    const replayResponse = await applyPOST(
+      jsonRequest('http://localhost/apply', {
+        credentials,
+        digest: preview.digest,
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    expect(replayResponse.status).toBe(201);
+    expect(await replayResponse.json()).toEqual(result);
+  });
+
+  it('returns a non-throwing unready preview when no workflow worker is active', async () => {
+    await handle.db.delete(workerHeartbeats);
+    const previewPOST = createTemplateImportPreviewHandler(
+      routeDependencies(async () => ({ id: userId }))
+    );
+    const response = await previewPOST(
+      jsonRequest('http://localhost/preview', {
+        credentials: {
+          hunter: hunterCredentialId,
+          openai: openAICredentialId,
+        },
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    const preview = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(preview.ready).toBe(false);
+    expect(preview.unresolvedRequirements.join(' ')).toMatch(
+      /worker_unavailable/i
     );
   });
 
@@ -209,12 +256,18 @@ describe('BYOK GTM template import routes', () => {
     getUser: (request: Request) => Promise<{ id: string } | null>
   ) {
     return {
-      apply: applySqliteTemplateImport,
+      apply: async (
+        db: Parameters<typeof applySqliteTemplateImport>[0],
+        input: Parameters<typeof applySqliteTemplateImport>[1]
+      ) => {
+        await requireByokGtmTemplateReadiness(db, input);
+        return applySqliteTemplateImport(db, input);
+      },
       bundle: loadByokGtmTemplate(),
       credentialSelections: byokGtmCredentialSelections,
       db: handle.db,
       getUser,
-      preview: previewSqliteTemplateImport,
+      preview: previewByokGtmTemplateImport,
       unexpectedErrorResponse: () =>
         Response.json({ error: 'The request failed.' }, { status: 500 }),
     };

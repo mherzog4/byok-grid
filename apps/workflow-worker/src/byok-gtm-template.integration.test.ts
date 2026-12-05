@@ -8,33 +8,29 @@ import {
   getClaimedSqliteWorkflowStepExecution,
   getSqliteGridSnapshot,
   listSqliteWorkflowRuns,
-  markSqliteCellRunRunning,
-  markSqliteCellRunSucceeded,
   migrateSqliteDatabase,
   openSqliteDatabase,
   previewSqliteTemplateImport,
   publishSqliteWorkflow,
   retrySqliteWorkflowStep,
   selectSqliteWorkflowRowBatch,
-  setSqliteCellRunFailure,
   webhookDeliveries,
   type SqliteDatabaseHandle,
 } from '@byok-grid/db';
 import {
   simulateWorkflowGraph,
   templateBundleSchema,
-  type CellRunInput,
   type WorkflowSimulationRow,
 } from '@byok-grid/domain';
-import { parseMasterKey } from '@byok-grid/security';
-import { and, eq } from 'drizzle-orm';
+import { parseMasterKeyRing } from '@byok-grid/security';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import { executeSqliteCellRun } from './execute-cell-run';
 import { executeClaimedWorkflowStep } from './execute-step';
+import { RetryableWorkerTaskError } from './retryable-worker-task-error';
 
 const userId = '84000000-0000-4000-8000-000000009001';
 const workspaceId = '84000000-0000-4000-8000-000000009002';
@@ -47,7 +43,7 @@ const fixtureUrl = new URL(
 describe('BYOK GTM template smoke', () => {
   let databasePath: string;
   let handle: SqliteDatabaseHandle;
-  let masterKey: ReturnType<typeof parseMasterKey>;
+  let masterKeys: ReturnType<typeof parseMasterKeyRing>;
 
   beforeEach(async () => {
     databasePath = join(
@@ -64,14 +60,14 @@ describe('BYOK GTM template smoke', () => {
       insert into workspace_members (workspace_id, user_id, role)
         values ('${workspaceId}', '${userId}', 'owner');
     `);
-    masterKey = parseMasterKey(
+    masterKeys = parseMasterKeyRing(
       'template-84-v1',
       randomBytes(32).toString('base64')
     );
   });
 
   afterEach(() => {
-    masterKey.value.fill(0);
+    masterKeys.current.value.fill(0);
     handle.close();
     for (const suffix of ['', '-shm', '-wal']) {
       rmSync(`${databasePath}${suffix}`, { force: true });
@@ -84,7 +80,7 @@ describe('BYOK GTM template smoke', () => {
     );
     const hunter = await createSqliteEncryptedCredential(handle.db, {
       connectorId: 'hunter',
-      masterKey,
+      masterKey: masterKeys.current,
       name: 'Template Hunter',
       secret: { apiKey: secretSentinel },
       userId,
@@ -92,7 +88,7 @@ describe('BYOK GTM template smoke', () => {
     });
     const openai = await createSqliteEncryptedCredential(handle.db, {
       connectorId: 'openai',
-      masterKey,
+      masterKey: masterKeys.current,
       name: 'Template OpenAI',
       secret: { apiKey: secretSentinel },
       userId,
@@ -223,7 +219,26 @@ describe('BYOK GTM template smoke', () => {
       workflowId: published.id,
       workspaceId,
     });
-    const calls = new Map<string, number>();
+    const providerAttempts = new Map<string, number>();
+    const fetchImpl = fakeProviderFetch(secretSentinel, providerAttempts);
+    let cellRunTail = Promise.resolve();
+    const executeRealCellRun = (
+      input: Parameters<typeof executeSqliteCellRun>[0],
+      retryCount: number
+    ) => {
+      const execution = cellRunTail.then(() =>
+        executeSqliteCellRun(input, retryCount, {
+          db: handle.db,
+          fetch: fetchImpl,
+          masterKeys,
+        })
+      );
+      cellRunTail = execution.then(
+        () => undefined,
+        () => undefined
+      );
+      return execution;
+    };
     let webhookCalls = 0;
     const logSpies = [
       vi.spyOn(console, 'error').mockImplementation(() => undefined),
@@ -257,8 +272,7 @@ describe('BYOK GTM template smoke', () => {
             claim,
             execution,
             {
-              executeCellRun: (input, retryCount) =>
-                executeFakeCellRun(input, retryCount, calls),
+              executeCellRun: executeRealCellRun,
               executeWebhookDelivery: async () => {
                 webhookCalls += 1;
               },
@@ -273,6 +287,11 @@ describe('BYOK GTM template smoke', () => {
             workspaceId: claim.workspaceId,
           });
         } catch (error) {
+          if (!(error instanceof RetryableWorkerTaskError)) throw error;
+          const failedCellRuns = (
+            await handle.db.select().from(cellRuns)
+          ).filter((cellRun) => cellRun.status === 'failed');
+          expect(failedCellRuns).toEqual([]);
           await retrySqliteWorkflowStep(handle.db, {
             claimId,
             errorCode: 'fake_retry',
@@ -344,9 +363,45 @@ describe('BYOK GTM template smoke', () => {
     expect(storedCellRuns.every((cellRun) => cellRun.evidence !== null)).toBe(
       true
     );
+    for (const requirement of bundle.requirements.connectors) {
+      expect(
+        storedCellRuns
+          .filter((cellRun) => cellRun.connectorId === requirement.connectorId)
+          .every(
+            (cellRun) =>
+              cellRun.actionId === requirement.actionId &&
+              cellRun.connectorVersion === requirement.connectorVersion &&
+              cellRun.manifestSha256 === requirement.manifestSha256 &&
+              cellRun.protocolVersion === requirement.protocolVersion
+          )
+      ).toBe(true);
+    }
     expect(storedCellRuns.some((cellRun) => cellRun.attempt === 2)).toBe(true);
-    expect([...calls.values()].filter((count) => count === 2)).toHaveLength(1);
-    expect([...calls.values()].filter((count) => count === 1)).toHaveLength(7);
+    expect(
+      storedCellRuns
+        .filter((cellRun) => cellRun.connectorId === 'hunter')
+        .map((cellRun) => cellRun.evidence?.usage)
+    ).toEqual(
+      expect.arrayContaining([
+        { kind: 'request_attempt_count', providerUnits: 1 },
+        { kind: 'request_attempt_count', providerUnits: 2 },
+      ])
+    );
+    expect(
+      storedCellRuns
+        .filter((cellRun) => cellRun.connectorId === 'openai')
+        .every(
+          (cellRun) =>
+            cellRun.evidence?.usage?.kind === 'token_count' &&
+            cellRun.evidence.usage.providerUnits === 21
+        )
+    ).toBe(true);
+    expect(
+      [...providerAttempts.values()].filter((count) => count === 2)
+    ).toHaveLength(1);
+    expect(
+      [...providerAttempts.values()].filter((count) => count === 1)
+    ).toHaveLength(7);
 
     const safeArtifacts = JSON.stringify({
       bundle,
@@ -367,86 +422,71 @@ describe('BYOK GTM template smoke', () => {
     expect(logSpies.flatMap((spy) => spy.mock.calls).join('\n')).not.toContain(
       secretSentinel
     );
-
-    async function executeFakeCellRun(
-      input: CellRunInput,
-      _retryCount: number,
-      callCounts: Map<string, number>
-    ) {
-      const state = await markSqliteCellRunRunning(handle.db, input);
-      if (state !== 'ready') return { runId: input.runId, status: state };
-      const [record] = await handle.db
-        .select({
-          actionId: cellRuns.actionId,
-          connectorId: cellRuns.connectorId,
-          input: cellRuns.input,
-        })
-        .from(cellRuns)
-        .where(
-          and(
-            eq(cellRuns.id, input.runId),
-            eq(cellRuns.workspaceId, input.workspaceId)
-          )
-        );
-      if (!record) throw new Error('The fake cell run was not found.');
-      const count = (callCounts.get(input.runId) ?? 0) + 1;
-      callCounts.set(input.runId, count);
-      const runInput = z.record(z.string(), z.unknown()).parse(record.input);
-      if (
-        record.connectorId === 'hunter' &&
-        runInput.domain === 'northstar.example' &&
-        count === 1
-      ) {
-        await setSqliteCellRunFailure(handle.db, {
-          ...input,
-          errorCode: 'fake_rate_limit',
-          errorMessage: 'Synthetic retryable provider failure.',
-          outcome: 'retryable_failure',
-          retrying: true,
-          verifiedCommunityIdentity: null,
-        });
-        throw new Error('Synthetic retryable provider failure.');
-      }
-      if (record.connectorId === 'hunter') {
-        const domain = z.string().parse(runInput.domain);
-        const output = {
-          data: { domain, emails: [] },
-          meta: { limit: 1, offset: 0, results: 0 },
-        };
-        await markSqliteCellRunSucceeded(handle.db, {
-          ...input,
-          connectorId: 'hunter',
-          outcome: 'no_match',
-          output,
-          value: { type: 'json', value: output },
-          verifiedCommunityIdentity: null,
-        });
-      } else {
-        const prompt = String(runInput.prompt ?? '');
-        const text =
-          prompt.includes('Northstar Ledger') ||
-          prompt.includes('Copperline Ops')
-            ? 'MATCH'
-            : 'REJECT';
-        const output = {
-          model: 'fake-template-model',
-          responseId: `fake-${input.runId}`,
-          text,
-          usage: { inputTokens: 20, outputTokens: 1, totalTokens: 21 },
-        };
-        await markSqliteCellRunSucceeded(handle.db, {
-          ...input,
-          connectorId: 'openai',
-          outcome: 'match',
-          output,
-          value: { type: 'text', value: text },
-          verifiedCommunityIdentity: null,
-        });
-      }
-      return { runId: input.runId, status: 'succeeded' as const };
-    }
-  });
+  }, 30_000);
 });
+
+function fakeProviderFetch(
+  expectedApiKey: string,
+  attempts: Map<string, number>
+): typeof globalThis.fetch {
+  return async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.hostname === 'api.hunter.io') {
+      if (url.searchParams.get('api_key') !== expectedApiKey) {
+        throw new Error('Hunter did not receive the decrypted credential.');
+      }
+      const domain = url.searchParams.get('domain') ?? '';
+      const key = `hunter:${domain}`;
+      const attempt = (attempts.get(key) ?? 0) + 1;
+      attempts.set(key, attempt);
+      if (domain === 'northstar.example' && attempt === 1) {
+        return Response.json(
+          { errors: [{ details: 'rate limited' }] },
+          { status: 429 }
+        );
+      }
+      return Response.json({
+        data: { domain, emails: [] },
+        meta: { limit: 1, offset: 0, results: 0 },
+      });
+    }
+    if (url.hostname === 'api.openai.com') {
+      if (request.headers.get('authorization') !== `Bearer ${expectedApiKey}`) {
+        throw new Error('OpenAI did not receive the decrypted credential.');
+      }
+      const body = JSON.parse(await request.text()) as {
+        input?: unknown;
+        model?: unknown;
+      };
+      const prompt = String(body.input ?? '');
+      const company = [
+        'Northstar Ledger',
+        'Copperline Ops',
+        'Juniper Street Bakery',
+        'Open Harbor Foundation',
+      ].find((name) => prompt.includes(name));
+      const key = `openai:${company ?? 'unknown'}`;
+      attempts.set(key, (attempts.get(key) ?? 0) + 1);
+      const text =
+        company === 'Northstar Ledger' || company === 'Copperline Ops'
+          ? 'MATCH'
+          : 'REJECT';
+      return Response.json({
+        id: `response-${company ?? 'unknown'}`,
+        model: String(body.model ?? 'gpt-5.6-luna'),
+        output: [
+          {
+            content: [{ text, type: 'output_text' }],
+            type: 'message',
+          },
+        ],
+        usage: { input_tokens: 20, output_tokens: 1, total_tokens: 21 },
+      });
+    }
+    throw new Error(`Unexpected provider host ${url.hostname}.`);
+  };
+}
 
 function collectIds(value: unknown): string[] {
   const ids: string[] = [];

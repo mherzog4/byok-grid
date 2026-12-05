@@ -93,27 +93,42 @@ export const builtInConnectorManifests: readonly ConnectorManifest[] =
 
 const previousBuiltInVersions = new Map([
   ['http', '1.0.0'],
-  ['hunter', '1.0.0'],
+  ['hunter', '1.1.0'],
   ['openai', '1.0.0'],
 ]);
 
-const historicalBuiltInConnectorManifests: readonly ConnectorManifest[] =
-  builtInConnectorManifests.flatMap((manifest) => {
+const historicalBuiltInConnectorManifests = historicalBuiltIns();
+
+function historicalBuiltIns(): ConnectorManifest[] {
+  const result: ConnectorManifest[] = [];
+  for (const manifest of builtInConnectorManifests) {
     const version = previousBuiltInVersions.get(manifest.id);
-    return version
-      ? [
-          {
-            ...manifest,
-            actions: manifest.actions.map((action) => ({
-              ...action,
-              resultSemantics: { kind: 'always_match' as const },
-            })),
-            protocolVersion: '1.1' as const,
-            version,
-          },
-        ]
-      : [];
-  });
+    if (!version) continue;
+    if (manifest.id === 'hunter') {
+      result.push({ ...manifest, version });
+      result.push({
+        ...manifest,
+        actions: manifest.actions.map((action) => ({
+          ...action,
+          resultSemantics: { kind: 'always_match' as const },
+        })),
+        protocolVersion: '1.1',
+        version: '1.0.0',
+      });
+      continue;
+    }
+    result.push({
+      ...manifest,
+      actions: manifest.actions.map((action) => ({
+        ...action,
+        resultSemantics: { kind: 'always_match' as const },
+      })),
+      protocolVersion: '1.1',
+      version,
+    });
+  }
+  return result;
+}
 
 const allBuiltInConnectorManifests = [
   ...builtInConnectorManifests,
@@ -125,25 +140,37 @@ export function getRollbackCompatibleConnectorIdentity(input: {
   protocolVersion: '1.0' | '1.1' | '1.2';
   version: string;
 }): { protocolVersion: '1.0' | '1.1'; version: string } | undefined {
-  const previous = historicalBuiltInConnectorManifests.find(
-    (manifest) => manifest.id === input.id
+  const builtInVersions = allBuiltInConnectorManifests
+    .filter((manifest) => manifest.id === input.id)
+    .sort((left, right) =>
+      right.version.localeCompare(left.version, undefined, { numeric: true })
+    );
+  if (builtInVersions.length === 0) {
+    return input.protocolVersion === '1.2'
+      ? undefined
+      : { protocolVersion: input.protocolVersion, version: input.version };
+  }
+  const index = builtInVersions.findIndex(
+    (manifest) => manifest.version === input.version
   );
-  const current = builtInConnectorManifests.find(
-    (manifest) => manifest.id === input.id && manifest.version === input.version
-  );
-  if (current) {
-    return previous
-      ? { protocolVersion: '1.1', version: previous.version }
+  const rollback =
+    index >= 0
+      ? builtInVersions
+          .slice(index + 1)
+          .find((manifest) => manifest.protocolVersion !== '1.2')
       : undefined;
+  if (rollback && rollback.protocolVersion !== '1.2') {
+    return {
+      protocolVersion: rollback.protocolVersion,
+      version: rollback.version,
+    };
   }
-  if (
-    previous?.version === input.version ||
-    !builtInConnectorManifests.some((manifest) => manifest.id === input.id)
-  ) {
-    if (input.protocolVersion === '1.2') return undefined;
-    return { protocolVersion: input.protocolVersion, version: input.version };
-  }
-  return undefined;
+  const requested = index >= 0 ? builtInVersions[index] : undefined;
+  if (!requested || requested.protocolVersion === '1.2') return undefined;
+  return {
+    protocolVersion: requested.protocolVersion,
+    version: requested.version,
+  };
 }
 
 export function projectConnectorCapability(
