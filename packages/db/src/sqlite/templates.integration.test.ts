@@ -16,12 +16,12 @@ import {
   revokeSqliteCredential,
 } from './credentials';
 import { migrateSqliteDatabase } from './migrate';
-import { createSqliteWorkflow } from './workflows';
 import {
   cells,
   columns,
   dataTables,
   rows,
+  savedGridViews,
   workflowVersions,
   workflows,
   workspaceMembers,
@@ -246,6 +246,26 @@ describe('SQLite template import and export', () => {
         workspaceId,
       })
     ).rejects.toThrow(/reviewed template allowlist/i);
+  });
+
+  it('rejects case-insensitive duplicate saved-view names during preview', async () => {
+    const duplicate = structuredClone(templateBundleSchema.parse(fixture));
+    duplicate.views.push({
+      ...duplicate.views[0]!,
+      id: randomUUID(),
+      name: duplicate.views[0]!.name.toUpperCase(),
+    });
+
+    await expect(
+      previewSqliteTemplateImport(handle.db, {
+        bundle: duplicate,
+        credentialSelections: selections(),
+        userId: ownerId,
+        workspaceId,
+      })
+    ).rejects.toThrow(
+      /saved-view names must be unique within each table ignoring case/i
+    );
   });
 
   it('atomically rewrites every bundle ID and leaves the workflow as an unpublished draft', async () => {
@@ -610,6 +630,123 @@ describe('SQLite template import and export', () => {
     ).rejects.toThrow(/reviewed template allowlist/i);
   });
 
+  it('rejects saved-view and workflow graph sentinels during export', async () => {
+    const preview = await previewSqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      userId: ownerId,
+      workspaceId,
+    });
+    const installed = await applySqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      digest: preview.digest,
+      userId: ownerId,
+      workspaceId,
+    });
+    const exportInput = {
+      description: 'Graph sentinel export',
+      name: 'Graph sentinel export',
+      tableIds: installed.tables.map((table) => table.id),
+      userId: ownerId,
+      workflowIds: [installed.workflow.id],
+      workspaceId,
+    };
+    const [view] = await handle.db
+      .select()
+      .from(savedGridViews)
+      .where(eq(savedGridViews.workspaceId, workspaceId))
+      .limit(1);
+    const companyColumn = installed.columns.find(
+      (column) =>
+        column.tableId === installed.flow.source.id && column.name === 'Company'
+    );
+    if (!view || !companyColumn) {
+      throw new Error('The installed template view is incomplete.');
+    }
+    await handle.db
+      .update(savedGridViews)
+      .set({
+        filters: {
+          children: [
+            {
+              columnId: companyColumn.id,
+              operator: 'text_equals',
+              value: 'private.person@example.com',
+            },
+          ],
+          combinator: 'and',
+        },
+      })
+      .where(eq(savedGridViews.id, view.id));
+    await expect(
+      exportSqliteTemplateBundle(handle.db, exportInput)
+    ).rejects.toThrow(/reviewed template allowlist/i);
+    await handle.db
+      .update(savedGridViews)
+      .set({ filters: view.filters })
+      .where(eq(savedGridViews.id, view.id));
+
+    const originalGraph = installed.workflow.draftGraph;
+    const searchGraph = structuredClone(originalGraph);
+    const trigger = searchGraph.nodes.find(
+      (node) => node.kind === 'trigger.table_rows'
+    );
+    if (trigger?.kind !== 'trigger.table_rows') {
+      throw new Error('The installed trigger is missing.');
+    }
+    trigger.configuration.searchQuery = 'Bearer credential-token';
+    await handle.db
+      .update(workflows)
+      .set({ draftGraph: searchGraph })
+      .where(eq(workflows.id, installed.workflow.id));
+    await expect(
+      exportSqliteTemplateBundle(handle.db, exportInput)
+    ).rejects.toThrow(/reviewed template allowlist/i);
+
+    const labelGraph = structuredClone(originalGraph);
+    labelGraph.nodes[0]!.name = 'https://127.0.0.1/private';
+    await handle.db
+      .update(workflows)
+      .set({ draftGraph: labelGraph })
+      .where(eq(workflows.id, installed.workflow.id));
+    await expect(
+      exportSqliteTemplateBundle(handle.db, exportInput)
+    ).rejects.toThrow(/reviewed template allowlist/i);
+
+    const nestedGraph = structuredClone(originalGraph);
+    const filter = nestedGraph.nodes.find(
+      (node) => node.kind === 'logic.filter'
+    );
+    if (filter?.kind !== 'logic.filter') {
+      throw new Error('The installed filter is missing.');
+    }
+    filter.configuration.filterTree = {
+      children: [
+        {
+          children: [
+            {
+              columnId: filter.configuration.filterTree.children.flatMap(
+                (child) => ('columnId' in child ? [child.columnId] : [])
+              )[0]!,
+              operator: 'text_equals',
+              value: 'CUSTOMER_PII_SENTINEL_98',
+            },
+          ],
+          combinator: 'and',
+        },
+      ],
+      combinator: 'and',
+    };
+    await handle.db
+      .update(workflows)
+      .set({ draftGraph: nestedGraph })
+      .where(eq(workflows.id, installed.workflow.id));
+    await expect(
+      exportSqliteTemplateBundle(handle.db, exportInput)
+    ).rejects.toThrow(/reviewed template allowlist/i);
+  });
+
   it('exports schema without credentials, workspace rows, provider outputs, or secrets', async () => {
     const preview = await previewSqliteTemplateImport(handle.db, {
       bundle: fixture,
@@ -647,19 +784,13 @@ describe('SQLite template import and export', () => {
       workspaceId,
     });
 
-    const secondWorkflow = await createSqliteWorkflow(handle.db, {
-      graph: installed.workflow.draftGraph,
-      name: 'Second workflow',
-      userId: ownerId,
-      workspaceId,
-    });
     const orderedTableIds = installed.tables.map((table) => table.id).reverse();
     const exported = await exportSqliteTemplateBundle(handle.db, {
       description: 'Explicit safe export',
       name: 'Safe export',
       tableIds: orderedTableIds,
       userId: ownerId,
-      workflowIds: [secondWorkflow.id, installed.workflow.id],
+      workflowIds: [installed.workflow.id],
       workspaceId,
     });
     const json = JSON.stringify(exported);
@@ -688,7 +819,6 @@ describe('SQLite template import and export', () => {
     expect(json).not.toContain(openAICredentialId);
     expect(json).not.toContain(sourceRows[0]!.id);
     expect(exported.workflows.map((workflow) => workflow.name)).toEqual([
-      'Second workflow',
       installed.workflow.name,
     ]);
     expect(exported.workflows[0]?.graph).not.toEqual(

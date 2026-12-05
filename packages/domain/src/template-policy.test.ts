@@ -291,6 +291,82 @@ describe('template bundle policy', () => {
     expect(() => templateBundleSchema.parse(tooDeep)).toThrow(/deeper/i);
   });
 
+  it('rejects unreviewed saved-view and workflow graph text literals', () => {
+    const sentinels = [
+      'private.person@example.com',
+      'Bearer secret-token',
+      'https://127.0.0.1/private',
+      'CUSTOMER_PII_SENTINEL_98',
+    ];
+
+    for (const sentinel of sentinels) {
+      const viewFilterBundle = parsedFixture();
+      viewFilterBundle.views[0]!.filterTree = {
+        children: [
+          {
+            columnId: viewFilterBundle.tables[0]!.columns[0]!.id,
+            operator: 'text_equals',
+            value: sentinel,
+          },
+        ],
+        combinator: 'and',
+      };
+      expect(() => templateBundleSchema.parse(viewFilterBundle)).toThrow(
+        /reviewed template allowlist/i
+      );
+
+      const viewLabelBundle = parsedFixture();
+      viewLabelBundle.views[0]!.name = sentinel;
+      expect(() => templateBundleSchema.parse(viewLabelBundle)).toThrow(
+        /reviewed template allowlist/i
+      );
+
+      const triggerSearchBundle = parsedFixture();
+      const trigger = triggerSearchBundle.workflows[0]!.graph.nodes.find(
+        (node) => node.kind === 'trigger.table_rows'
+      );
+      if (trigger?.kind !== 'trigger.table_rows') {
+        throw new Error('Missing trigger node.');
+      }
+      trigger.configuration.searchQuery = sentinel;
+      expect(() => templateBundleSchema.parse(triggerSearchBundle)).toThrow(
+        /reviewed template allowlist/i
+      );
+
+      const nodeLabelBundle = parsedFixture();
+      nodeLabelBundle.workflows[0]!.graph.nodes[0]!.name = sentinel;
+      expect(() => templateBundleSchema.parse(nodeLabelBundle)).toThrow(
+        /reviewed template allowlist/i
+      );
+
+      const nestedFilterBundle = parsedFixture();
+      const filter = nestedFilterBundle.workflows[0]!.graph.nodes.find(
+        (node) => node.kind === 'logic.filter'
+      );
+      if (filter?.kind !== 'logic.filter') {
+        throw new Error('Missing filter node.');
+      }
+      filter.configuration.filterTree = {
+        children: [
+          {
+            children: [
+              {
+                columnId: nestedFilterBundle.tables[0]!.columns[7]!.id,
+                operator: 'text_equals',
+                value: sentinel,
+              },
+            ],
+            combinator: 'and',
+          },
+        ],
+        combinator: 'and',
+      };
+      expect(() => templateBundleSchema.parse(nestedFilterBundle)).toThrow(
+        /reviewed template allowlist/i
+      );
+    }
+  });
+
   it('rejects unreviewed sensitive formula and connector text literals', () => {
     for (const sentinel of [
       'person@example.com',
@@ -347,6 +423,28 @@ describe('template bundle policy', () => {
     expect(() => templateBundleSchema.parse(duplicate)).toThrow(
       /unique ignoring case/i
     );
+
+    const duplicateViews = parsedFixture();
+    duplicateViews.views.push({
+      ...duplicateViews.views[0]!,
+      id: uniqueTestId(),
+      name: duplicateViews.views[0]!.name.toUpperCase(),
+    });
+    expect(() => templateBundleSchema.parse(duplicateViews)).toThrow(
+      /saved-view names must be unique within each table ignoring case/i
+    );
+
+    const sameViewNameOnAnotherTable = parsedFixture();
+    sameViewNameOnAnotherTable.views.push({
+      filterTree: { children: [], combinator: 'and' },
+      id: uniqueTestId(),
+      name: sameViewNameOnAnotherTable.views[0]!.name,
+      sort: null,
+      tableId: sameViewNameOnAnotherTable.tables[1]!.id,
+    });
+    expect(() =>
+      templateBundleSchema.parse(sameViewNameOnAnotherTable)
+    ).not.toThrow();
 
     const crossTable = parsedFixture();
     const enrichment = crossTable.workflows[0]!.graph.nodes.find(

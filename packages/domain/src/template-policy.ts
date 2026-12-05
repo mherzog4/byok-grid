@@ -66,6 +66,21 @@ const reviewedConnectorTextLiterals = new Map([
   ['openai.generate_text.model', new Set(['gpt-5.6-luna'])],
 ]);
 
+const reviewedTemplateViewNames = new Set(['Run in template']);
+const reviewedTemplateWorkflowNames = new Set([
+  'BYOK GTM company qualification',
+]);
+const reviewedTemplateWorkflowNodeNames = new Set([
+  'Table rows',
+  'Enrich company with Hunter',
+  'Qualify with OpenAI',
+  'Filter Qualification normalized = MATCH',
+  'Write GTM Matched Companies',
+  'Write GTM Rejected Companies',
+]);
+const reviewedTemplateFilterTextLiterals = new Set(['MATCH']);
+const reviewedTemplateSearchQueries = new Set<string>();
+
 function hasControlCharacter(value: string): boolean {
   return [...value].some((character) => {
     const code = character.charCodeAt(0);
@@ -290,6 +305,49 @@ export function projectReviewedTemplateConnectorLiteral<T>(
   return value;
 }
 
+/** Projects a saved view only when every arbitrary text literal is reviewed as safe. */
+export function projectReviewedTemplateView(view: TemplateView): TemplateView {
+  const parsed = templateViewSchema.parse(view);
+  assertReviewedTemplateTextLiteral(
+    parsed.name,
+    reviewedTemplateViewNames,
+    'Saved-view names'
+  );
+  assertReviewedTemplateFilterLiterals(parsed.filterTree);
+  return parsed;
+}
+
+/** Projects a workflow only when every arbitrary graph text literal is reviewed as safe. */
+export function projectReviewedTemplateWorkflow(
+  workflow: TemplateWorkflow
+): TemplateWorkflow {
+  const parsed = templateWorkflowSchema.parse(workflow);
+  assertReviewedTemplateTextLiteral(
+    parsed.name,
+    reviewedTemplateWorkflowNames,
+    'Workflow names'
+  );
+  for (const node of parsed.graph.nodes) {
+    assertReviewedTemplateTextLiteral(
+      node.name,
+      reviewedTemplateWorkflowNodeNames,
+      'Workflow node labels'
+    );
+    if (node.kind === 'trigger.table_rows') {
+      if (node.configuration.searchQuery !== null) {
+        assertReviewedTemplateTextLiteral(
+          node.configuration.searchQuery,
+          reviewedTemplateSearchQueries,
+          'Workflow trigger search queries'
+        );
+      }
+    } else if (node.kind === 'logic.filter') {
+      assertReviewedTemplateFilterLiterals(node.configuration.filterTree);
+    }
+  }
+  return parsed;
+}
+
 function validateTemplateBundle(
   bundle: z.infer<typeof templateBundleShapeSchema>,
   context: z.RefinementCtx
@@ -356,6 +414,21 @@ function validateUniqueNames(
       'column'
     )
   );
+  const viewNamesByTable = new Map<string, Set<string>>();
+  bundle.views.forEach((view, viewIndex) => {
+    const normalized = view.name.toLocaleLowerCase();
+    const names = viewNamesByTable.get(view.tableId) ?? new Set<string>();
+    if (names.has(normalized)) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'Template saved-view names must be unique within each table ignoring case.',
+        path: ['views', viewIndex, 'name'],
+      });
+    }
+    names.add(normalized);
+    viewNamesByTable.set(view.tableId, names);
+  });
 }
 
 function addDuplicateNameIssues(
@@ -592,6 +665,18 @@ function validateViews(
 ): void {
   const tables = new Map(bundle.tables.map((table) => [table.id, table]));
   bundle.views.forEach((view, viewIndex) => {
+    try {
+      projectReviewedTemplateView(view);
+    } catch (error) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'The saved view contains an unreviewed template literal.',
+        path: ['views', viewIndex],
+      });
+    }
     const table = tables.get(view.tableId);
     if (!table) {
       context.addIssue({
@@ -649,6 +734,18 @@ function validateWorkflows(
   );
 
   bundle.workflows.forEach((workflow, workflowIndex) => {
+    try {
+      projectReviewedTemplateWorkflow(workflow);
+    } catch (error) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'The workflow contains an unreviewed template literal.',
+        path: ['workflows', workflowIndex],
+      });
+    }
     const nodes = new Map(workflow.graph.nodes.map((node) => [node.id, node]));
     const incoming = new Map(
       workflow.graph.edges.map((edge) => [edge.targetNodeId, edge.sourceNodeId])
@@ -896,6 +993,35 @@ function hasUrlCredentials(value: string): boolean {
       return false;
     }
   });
+}
+
+function assertReviewedTemplateTextLiteral(
+  value: string,
+  allowlist: ReadonlySet<string>,
+  subject: string
+): void {
+  if (
+    utf8ByteLength(value) > MAXIMUM_TEMPLATE_LITERAL_BYTES ||
+    !allowlist.has(value)
+  ) {
+    throw new TemplateLiteralPolicyError(
+      `${subject} must match the reviewed template allowlist.`
+    );
+  }
+}
+
+function assertReviewedTemplateFilterLiterals(
+  filterTree: z.infer<typeof gridViewFilterTreeSchema>
+): void {
+  for (const filter of gridViewFilterLeaves(filterTree)) {
+    if ('value' in filter && typeof filter.value === 'string') {
+      assertReviewedTemplateTextLiteral(
+        filter.value,
+        reviewedTemplateFilterTextLiterals,
+        'Filter text literals'
+      );
+    }
+  }
 }
 
 function assertReviewedFormulaLiterals(expression: FormulaExpression): void {

@@ -10,10 +10,14 @@ import {
   collectFormulaColumnIds,
   connectorActionColumnConfigurationSchema,
   formulaColumnConfigurationSchema,
+  gridViewFilterTreeSchema,
+  gridViewSortSchema,
   hasWorkspacePermission,
   MAXIMUM_WORKSPACE_TABLES,
   projectReviewedTemplateConnectorLiteral,
   projectReviewedTemplateFormulaExpression,
+  projectReviewedTemplateView,
+  projectReviewedTemplateWorkflow,
   templateBundleSchema,
   workflowDefinitionRequestSchema,
   type ConnectorActionInputBinding,
@@ -844,18 +848,34 @@ export async function exportSqliteTemplateBundle(
       };
     }),
     version: '1.0.0',
-    views: selectedViews.map((view) => ({
-      filterTree: rewriteIds(view.filters, ids),
-      id: requiredMappedId(ids, view.id),
-      name: view.name,
-      sort: view.sort ? rewriteIds(view.sort, ids) : null,
-      tableId: requiredMappedId(ids, view.tableId),
-    })),
-    workflows: parsedGraphs.map(({ graph, workflow }) => ({
-      graph: rewriteWorkflowGraphForExport(graph, ids),
-      id: requiredMappedId(ids, workflow.id),
-      name: workflow.name,
-    })),
+    views: selectedViews.map((view) => {
+      const projected = projectReviewedTemplateView({
+        filterTree: gridViewFilterTreeSchema.parse(view.filters),
+        id: view.id,
+        name: view.name,
+        sort: gridViewSortSchema.nullable().parse(view.sort),
+        tableId: view.tableId,
+      });
+      return {
+        filterTree: rewriteIds(projected.filterTree, ids),
+        id: requiredMappedId(ids, projected.id),
+        name: projected.name,
+        sort: projected.sort ? rewriteIds(projected.sort, ids) : null,
+        tableId: requiredMappedId(ids, projected.tableId),
+      };
+    }),
+    workflows: parsedGraphs.map(({ graph, workflow }) => {
+      const projected = projectReviewedTemplateWorkflow({
+        graph,
+        id: workflow.id,
+        name: workflow.name,
+      });
+      return {
+        graph: rewriteWorkflowGraphForExport(projected.graph, ids),
+        id: requiredMappedId(ids, projected.id),
+        name: projected.name,
+      };
+    }),
   };
   return templateBundleSchema.parse(bundle);
 }
