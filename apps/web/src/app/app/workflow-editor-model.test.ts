@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canConnectWorkflowNodes,
   decorateWorkflowCanvas,
+  mergeWorkflowPickerResources,
   mergeWorkflowRunsAfterHistoryResponse,
   selectWorkflowCanvasOverlay,
   selectWorkflowRunAfterHistoryResponse,
@@ -33,6 +34,35 @@ const durableBinding = {
   workflowId: 'workflow-1',
   workflowVersion: 1,
 };
+
+describe('workflow picker resources', () => {
+  it('uses current navigation props while retaining installed template resources', () => {
+    const installed = [
+      { id: 'template-table', name: 'Installed template table' },
+      { id: 'shared-table', name: 'Installed stale name' },
+    ];
+
+    expect(
+      mergeWorkflowPickerResources(
+        [{ id: 'first-table', name: 'First table' }],
+        installed
+      )
+    ).toEqual([{ id: 'first-table', name: 'First table' }, ...installed]);
+    expect(
+      mergeWorkflowPickerResources(
+        [
+          { id: 'second-table', name: 'Second table' },
+          { id: 'shared-table', name: 'Current shared table' },
+        ],
+        installed
+      )
+    ).toEqual([
+      { id: 'second-table', name: 'Second table' },
+      { id: 'shared-table', name: 'Current shared table' },
+      { id: 'template-table', name: 'Installed template table' },
+    ]);
+  });
+});
 
 function durableRun(sourceStatus: string) {
   return {

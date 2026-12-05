@@ -28,6 +28,7 @@ export * from './schema';
 export * from './schema-lifecycle';
 export * from './sources';
 export * from './tables';
+export * from './templates';
 export * from './webhooks';
 export * from './workflow-data';
 export * from './workflow-runs';

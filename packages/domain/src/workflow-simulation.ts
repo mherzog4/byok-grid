@@ -3,8 +3,16 @@ import {
   cellValueSchema,
   parseEditableCellDraft,
   type CellValue,
+  type CellValueType,
   type EditableInputValueType,
 } from './cell-values';
+import {
+  collectFormulaColumnIds,
+  evaluateFormula,
+  FormulaDefinitionError,
+  orderFormulaDependencyGraph,
+  type FormulaColumnConfiguration,
+} from './formulas';
 import {
   isGridViewFilterGroup,
   matchesGridViewFilterTree,
@@ -65,11 +73,25 @@ export type WorkflowSimulationNodeOutputs = Readonly<
   Record<string, Readonly<Record<string, CellValue | undefined>> | undefined>
 >;
 
+/** Safe formula definition used only while simulating sample rows. */
+export interface WorkflowSimulationFormulaColumn {
+  /** Portable formula column ID. */
+  readonly columnId: string;
+  /** Validated formula configuration used by runtime recomputation. */
+  readonly configuration: FormulaColumnConfiguration;
+  /** Portable table ID that owns the formula. */
+  readonly tableId: string;
+  /** Declared non-empty result type. */
+  readonly valueType: Exclude<CellValueType, 'empty'>;
+}
+
 export type WorkflowSimulationOmittedTriggerReason =
   'budget_exhausted' | 'load_failed' | 'not_selected';
 
 /** Input for deterministic local workflow simulation. */
 export interface SimulateWorkflowGraphInput {
+  /** Formula definitions available to transient sample-row recomputation. */
+  readonly formulaColumns?: readonly WorkflowSimulationFormulaColumn[];
   /** Structurally valid portable workflow draft to compile and simulate. */
   readonly graph: WorkflowDraftGraph;
   /** Triggers whose input is unknown because no representative sample was available. */
@@ -146,6 +168,7 @@ export function parseWorkflowSimulationFixtureDraft(
  * @throws {ZodError} When the graph or a synthetic output is malformed.
  */
 export function simulateWorkflowGraph({
+  formulaColumns = [],
   graph,
   omittedTriggerReasons = {},
   rowsByTriggerId,
@@ -178,7 +201,8 @@ export function simulateWorkflowGraph({
     const output = simulateWorkflowStep(
       step,
       input,
-      parsedSyntheticNodeOutputs[step.stepId]
+      parsedSyntheticNodeOutputs[step.stepId],
+      formulaColumns
     );
     steps[step.stepId] = output.result;
     for (const route of step.outboundRoutes) {
@@ -258,7 +282,8 @@ function workflowStepInput(
 function simulateWorkflowStep(
   step: CompiledWorkflowStep,
   input: SimulatedStepInput,
-  syntheticOutputs: Readonly<Record<string, CellValue | undefined>> | undefined
+  syntheticOutputs: Readonly<Record<string, CellValue | undefined>> | undefined,
+  formulaColumns: readonly WorkflowSimulationFormulaColumn[]
 ): SimulatedStepOutput {
   if (input.kind === 'upstream_inactive') {
     return {
@@ -342,19 +367,27 @@ function simulateWorkflowStep(
       if (value === undefined) {
         missingOutput = true;
         unknownColumnIds.add(columnId);
-        return { ...simulatedRow, unknownColumnIds };
+        return recomputeAffectedFormulaColumns(
+          { ...simulatedRow, unknownColumnIds },
+          columnId,
+          formulaColumns
+        );
       }
       unknownColumnIds.delete(columnId);
-      return {
-        row: {
-          ...simulatedRow.row,
-          cells: {
-            ...simulatedRow.row.cells,
-            [columnId]: { status: 'succeeded' as const, value },
+      return recomputeAffectedFormulaColumns(
+        {
+          row: {
+            ...simulatedRow.row,
+            cells: {
+              ...simulatedRow.row.cells,
+              [columnId]: { status: 'succeeded' as const, value },
+            },
           },
+          unknownColumnIds,
         },
-        unknownColumnIds,
-      };
+        columnId,
+        formulaColumns
+      );
     });
     return {
       matched: [],
@@ -387,6 +420,85 @@ function simulateWorkflowStep(
     rejected: [],
     result: succeededWorkflowStepResult(input.rows.length, note),
     rows: input.rows,
+  };
+}
+
+function recomputeAffectedFormulaColumns(
+  simulatedRow: SimulatedRow,
+  changedColumnId: string,
+  formulaColumns: readonly WorkflowSimulationFormulaColumn[]
+): SimulatedRow {
+  const formulas = formulaColumns.filter(
+    (formula) => formula.tableId === simulatedRow.row.tableId
+  );
+  if (formulas.length === 0) return simulatedRow;
+
+  const dependencies = formulas.flatMap((formula) =>
+    collectFormulaColumnIds(formula.configuration.expression).map(
+      (dependsOnColumnId) => ({
+        columnId: formula.columnId,
+        dependsOnColumnId,
+      })
+    )
+  );
+  const dependents = new Map<string, string[]>();
+  for (const dependency of dependencies) {
+    const current = dependents.get(dependency.dependsOnColumnId) ?? [];
+    current.push(dependency.columnId);
+    dependents.set(dependency.dependsOnColumnId, current);
+  }
+
+  const reachable = new Set<string>();
+  const queue = [changedColumnId];
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const sourceColumnId = queue[cursor];
+    if (!sourceColumnId) continue;
+    for (const dependent of dependents.get(sourceColumnId) ?? []) {
+      if (reachable.has(dependent)) continue;
+      reachable.add(dependent);
+      queue.push(dependent);
+    }
+  }
+  if (reachable.size === 0) return simulatedRow;
+
+  const formulaById = new Map(
+    formulas.map((formula) => [formula.columnId, formula])
+  );
+  const ordered = orderFormulaDependencyGraph([...reachable], dependencies);
+  const cells = { ...simulatedRow.row.cells };
+  const values = new Map<string, CellValue>();
+  for (const [columnId, cell] of Object.entries(cells)) {
+    if (cell) values.set(columnId, cell.value);
+  }
+  const unknownColumnIds = new Set(simulatedRow.unknownColumnIds);
+
+  for (const formulaId of ordered) {
+    const formula = formulaById.get(formulaId);
+    if (!formula) continue;
+    const sourceColumnIds = collectFormulaColumnIds(
+      formula.configuration.expression
+    );
+    if (sourceColumnIds.some((columnId) => unknownColumnIds.has(columnId))) {
+      unknownColumnIds.add(formulaId);
+      continue;
+    }
+
+    const value = evaluateFormula(formula.configuration.expression, values);
+    if (value.type !== 'empty' && value.type !== formula.valueType) {
+      throw new FormulaDefinitionError(
+        `Formula column ${formula.columnId} produced ${value.type}, expected ${formula.valueType}.`
+      );
+    }
+    values.set(formulaId, value);
+    unknownColumnIds.delete(formulaId);
+    if (cells[formulaId] || value.type !== 'empty') {
+      cells[formulaId] = { status: 'succeeded', value };
+    }
+  }
+
+  return {
+    row: { ...simulatedRow.row, cells },
+    unknownColumnIds,
   };
 }
 

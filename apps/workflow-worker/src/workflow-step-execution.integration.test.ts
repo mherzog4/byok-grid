@@ -83,6 +83,13 @@ describe('Effect workflow step execution seam', () => {
       workspaceId,
     });
     tableId = table.id;
+    await handle.client.executeMultiple(`
+      insert into credentials (id, workspace_id, name, connector_id, encrypted_value)
+        values ('00000000-0000-4000-8000-000000000701', '${workspaceId}', 'Signing', 'webhook', '{}');
+      insert into webhook_destinations (id, workspace_id, table_id, created_by_user_id, name, endpoint_url, signing_credential_id) values
+        ('00000000-0000-4000-8000-000000000702', '${workspaceId}', '${tableId}', '${userId}', 'Matched', 'https://example.test/matched', '00000000-0000-4000-8000-000000000701'),
+        ('00000000-0000-4000-8000-000000000703', '${workspaceId}', '${tableId}', '${userId}', 'Rejected', 'https://example.test/rejected', '00000000-0000-4000-8000-000000000701');
+    `);
     const workflow = await createSqliteWorkflow(handle.db, {
       graph: branchingGraph(tableId),
       name: 'Effect workflow',

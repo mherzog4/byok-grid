@@ -272,7 +272,9 @@ export default async function AppPage({
       />
 
       <WorkflowPanel
+        credentials={credentials}
         initialWorkflows={workflows}
+        readiness={connectorReadiness}
         resources={{
           columns: grid.columns.map((column) => ({
             id: column.id,

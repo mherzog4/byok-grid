@@ -41,6 +41,12 @@ describe('workflow run history route', () => {
         values ('${workspaceId}', 'Workflow Route', 'workflow-route');
       insert into workspace_members (workspace_id, user_id, role)
         values ('${workspaceId}', '${userId}', 'owner');
+      insert into data_tables (id, workspace_id, name)
+        values ('${tableId}', '${workspaceId}', 'Workflow source');
+      insert into credentials (id, workspace_id, name, connector_id, encrypted_value)
+        values ('00000000-0000-4000-8000-000000000078', '${workspaceId}', 'Signing', 'webhook', '{}');
+      insert into webhook_destinations (id, workspace_id, table_id, created_by_user_id, name, endpoint_url, signing_credential_id)
+        values ('00000000-0000-4000-8000-000000000077', '${workspaceId}', '${tableId}', '${userId}', 'Destination', 'https://example.test/workflow', '00000000-0000-4000-8000-000000000078');
     `);
     const workflow = await createSqliteWorkflow(handle.db, {
       graph: workflowGraph(),

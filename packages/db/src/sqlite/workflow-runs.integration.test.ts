@@ -57,6 +57,19 @@ describe('SQLite workflow run engine', () => {
         values ('${workspaceId}', 'Workflow Runs', 'workflow-runs');
       insert into workspace_members (workspace_id, user_id, role)
         values ('${workspaceId}', '${userId}', 'owner');
+      insert into data_tables (id, workspace_id, name) values
+        ('${projectionTableId}', '${workspaceId}', 'Source'),
+        ('00000000-0000-4000-8000-000000000206', '${workspaceId}', 'Target');
+      insert into credentials (id, workspace_id, name, connector_id, encrypted_value)
+        values ('00000000-0000-4000-8000-000000000290', '${workspaceId}', 'Signing', 'webhook', '{}');
+      insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values
+        ('00000000-0000-4000-8000-000000000202', '${workspaceId}', '${projectionTableId}', 'Enrichment', 'connector', 'json', 'a0', '{}'),
+        ('00000000-0000-4000-8000-000000000204', '${workspaceId}', '${projectionTableId}', 'Source value', 'input', 'text', 'a1', '{}'),
+        ('00000000-0000-4000-8000-000000000205', '${workspaceId}', '00000000-0000-4000-8000-000000000206', 'Target value', 'input', 'text', 'a0', '{}');
+      insert into webhook_destinations (id, workspace_id, table_id, created_by_user_id, name, endpoint_url, signing_credential_id) values
+        ('00000000-0000-4000-8000-000000000202', '${workspaceId}', '${projectionTableId}', '${userId}', 'Matched', 'https://example.test/matched', '00000000-0000-4000-8000-000000000290'),
+        ('00000000-0000-4000-8000-000000000203', '${workspaceId}', '${projectionTableId}', '${userId}', 'Rejected', 'https://example.test/rejected', '00000000-0000-4000-8000-000000000290'),
+        ('00000000-0000-4000-8000-000000000204', '${workspaceId}', '${projectionTableId}', '${userId}', 'Backup', 'https://example.test/backup', '00000000-0000-4000-8000-000000000290');
     `);
     const workflow = await createSqliteWorkflow(handle.db, {
       graph: branchingGraph(),
@@ -507,14 +520,31 @@ describe('SQLite workflow run engine', () => {
     ).toBe(4);
 
     const otherWorkspaceId = '00000000-0000-4000-8000-000000000099';
+    const otherTableId = '00000000-0000-4000-8000-000000000301';
+    const otherDestinationIds: readonly [string, string, string] = [
+      '00000000-0000-4000-8000-000000000302',
+      '00000000-0000-4000-8000-000000000303',
+      '00000000-0000-4000-8000-000000000304',
+    ];
     await handle.client.executeMultiple(`
       insert into workspaces (id, name, slug)
         values ('${otherWorkspaceId}', 'Other Workflow Runs', 'other-workflow-runs');
       insert into workspace_members (workspace_id, user_id, role)
         values ('${otherWorkspaceId}', '${userId}', 'owner');
+      insert into data_tables (id, workspace_id, name)
+        values ('${otherTableId}', '${otherWorkspaceId}', 'Other source');
+      insert into credentials (id, workspace_id, name, connector_id, encrypted_value)
+        values ('00000000-0000-4000-8000-000000000390', '${otherWorkspaceId}', 'Other signing', 'webhook', '{}');
+      insert into webhook_destinations (id, workspace_id, table_id, created_by_user_id, name, endpoint_url, signing_credential_id) values
+        ('${otherDestinationIds[0]}', '${otherWorkspaceId}', '${otherTableId}', '${userId}', 'Other matched', 'https://example.test/other-matched', '00000000-0000-4000-8000-000000000390'),
+        ('${otherDestinationIds[1]}', '${otherWorkspaceId}', '${otherTableId}', '${userId}', 'Other rejected', 'https://example.test/other-rejected', '00000000-0000-4000-8000-000000000390'),
+        ('${otherDestinationIds[2]}', '${otherWorkspaceId}', '${otherTableId}', '${userId}', 'Other backup', 'https://example.test/other-backup', '00000000-0000-4000-8000-000000000390');
     `);
     const otherWorkflow = await createSqliteWorkflow(handle.db, {
-      graph: branchingGraph(),
+      graph: branchingGraph({
+        destinationIds: otherDestinationIds,
+        tableId: otherTableId,
+      }),
       name: 'Other workflow',
       userId,
       workspaceId: otherWorkspaceId,
@@ -904,7 +934,19 @@ function projectionGraph() {
   };
 }
 
-function branchingGraph() {
+function branchingGraph(
+  resources: {
+    destinationIds: readonly [string, string, string];
+    tableId: string;
+  } = {
+    destinationIds: [
+      '00000000-0000-4000-8000-000000000202',
+      '00000000-0000-4000-8000-000000000203',
+      '00000000-0000-4000-8000-000000000204',
+    ],
+    tableId: projectionTableId,
+  }
+) {
   return {
     edges: [
       {
@@ -940,7 +982,7 @@ function branchingGraph() {
       {
         configuration: {
           searchQuery: null,
-          tableId: '00000000-0000-4000-8000-000000000201',
+          tableId: resources.tableId,
           viewId: null,
         },
         id: triggerId,
@@ -959,7 +1001,7 @@ function branchingGraph() {
       },
       {
         configuration: {
-          destinationId: '00000000-0000-4000-8000-000000000202',
+          destinationId: resources.destinationIds[0],
         },
         id: matchedId,
         kind: 'destination.send_webhook',
@@ -968,7 +1010,7 @@ function branchingGraph() {
       },
       {
         configuration: {
-          destinationId: '00000000-0000-4000-8000-000000000203',
+          destinationId: resources.destinationIds[1],
         },
         id: rejectedId,
         kind: 'destination.send_webhook',
@@ -977,7 +1019,7 @@ function branchingGraph() {
       },
       {
         configuration: {
-          destinationId: '00000000-0000-4000-8000-000000000204',
+          destinationId: resources.destinationIds[2],
         },
         id: alsoRejectedId,
         kind: 'destination.send_webhook',

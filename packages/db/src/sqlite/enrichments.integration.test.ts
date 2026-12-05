@@ -1,6 +1,7 @@
 import {
   executeBuiltInAction,
   getBuiltInConnectorManifest,
+  projectConnectorCapability,
 } from '@byok-grid/connectors';
 import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import {
@@ -338,6 +339,10 @@ describe('SQLite connector enrichment ledger', () => {
         workspaceId,
       })
     ).rejects.toBeInstanceOf(SqliteEnrichmentValidationError);
+    const currentHunter = getBuiltInConnectorManifest('hunter');
+    if (!currentHunter)
+      throw new Error('The current Hunter manifest is missing.');
+    const currentHunterCapability = projectConnectorCapability(currentHunter);
     const row = await createSqliteGridRow(handle.db, {
       tableId: table.id,
       userId,
@@ -356,15 +361,16 @@ describe('SQLite connector enrichment ledger', () => {
       actionId: 'domain_search',
       allowedHosts: ['api.hunter.io'],
       connectorId: 'hunter',
-      connectorVersion: '1.1.0',
+      connectorVersion: currentHunter.version,
       credentialId: null,
       inputBindings: {
         domain: { columnId: table.firstColumn.id, kind: 'column' },
+        limit: { kind: 'literal', value: 1 },
       },
-      manifestSha256: 'a'.repeat(64),
+      manifestSha256: currentHunterCapability.manifestSha256,
       name: 'Rollback-safe Hunter',
       outputValueType: 'json',
-      protocolVersion: '1.2',
+      protocolVersion: currentHunter.protocolVersion,
       tableId: table.id,
       userId,
       workspaceId,
@@ -395,8 +401,8 @@ describe('SQLite connector enrichment ledger', () => {
       allowedHosts: ['api.hunter.io'],
       artifactSha256: null,
       columnId: column.id,
-      connectorVersion: '1.1.0',
-      manifestSha256: 'a'.repeat(64),
+      connectorVersion: '1.2.0',
+      manifestSha256: currentHunterCapability.manifestSha256,
       protocolVersion: '1.2',
       publisherKeyIds: [],
       registrySha256: null,
@@ -412,7 +418,7 @@ describe('SQLite connector enrichment ledger', () => {
     ).resolves.toEqual([
       expect.objectContaining({
         columnId: column.id,
-        connectorVersion: '1.1.0',
+        connectorVersion: '1.2.0',
         protocolVersion: '1.2',
       }),
     ]);
@@ -437,8 +443,8 @@ describe('SQLite connector enrichment ledger', () => {
       .where(eq(cellRuns.id, currentRun.runId));
     expect(storedCurrentRun).toMatchObject({
       allowedHosts: ['api.hunter.io'],
-      connectorVersion: '1.1.0',
-      manifestSha256: 'a'.repeat(64),
+      connectorVersion: '1.2.0',
+      manifestSha256: currentHunterCapability.manifestSha256,
       protocolVersion: '1.2',
     });
 

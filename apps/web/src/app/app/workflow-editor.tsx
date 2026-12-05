@@ -10,6 +10,7 @@ import {
   type WorkflowDraftGraph,
   type WorkflowGraph,
   type WorkflowNodeKind,
+  type WorkflowSimulationFormulaColumn,
   type WorkflowSimulationOmittedTriggerReason,
 } from '@byok-grid/domain';
 import {
@@ -72,6 +73,7 @@ export interface WorkflowEditorSubmission {
 }
 
 interface LoadedWorkflowSamples {
+  formulaColumns: readonly WorkflowSimulationFormulaColumn[];
   graphIdentity: string;
   selectedRows: ReadonlySet<string>;
   triggers: Record<
@@ -349,6 +351,7 @@ export function WorkflowEditor({
     setMessage(undefined);
     try {
       const loaded: LoadedWorkflowSamples['triggers'] = {};
+      const formulaColumns = new Map<string, WorkflowSimulationFormulaColumn>();
       const selectedRows = new Set<string>();
       let remaining = 20;
       let failedTriggerCount = 0;
@@ -383,6 +386,20 @@ export function WorkflowEditor({
           if (!response.ok) throw new Error('Sample row request failed.');
           const snapshot = (await response.json()) as GridSnapshot;
           const rows = snapshot.rows.slice(0, remaining);
+          for (const column of snapshot.columns) {
+            if (
+              column.kind === 'formula' &&
+              column.formulaConfiguration &&
+              column.valueType !== 'empty'
+            ) {
+              formulaColumns.set(column.id, {
+                columnId: column.id,
+                configuration: column.formulaConfiguration,
+                tableId: snapshot.table.id,
+                valueType: column.valueType,
+              });
+            }
+          }
           loaded[trigger.id] = { provenance, rows, status: 'loaded' };
           for (const row of rows) {
             selectedRows.add(sampleRowKey(trigger.id, row.id));
@@ -398,6 +415,7 @@ export function WorkflowEditor({
         }
       }
       setLoadedSamples({
+        formulaColumns: [...formulaColumns.values()],
         graphIdentity: draftIdentity,
         selectedRows: updateWorkflowSampleSelection(new Set(), {
           kind: 'select_all',
@@ -533,6 +551,7 @@ export function WorkflowEditor({
         }
       }
       const simulation = simulateWorkflowGraph({
+        formulaColumns: activeSamples.formulaColumns,
         graph: draft,
         omittedTriggerReasons,
         rowsByTriggerId,

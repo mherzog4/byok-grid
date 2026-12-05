@@ -535,6 +535,54 @@ export const workflows = sqliteTable(
   ]
 );
 
+export const templateInstallations = sqliteTable(
+  'template_installations',
+  {
+    id: id(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    templateId: text('template_id').notNull(),
+    bundleDigest: text('bundle_digest').notNull(),
+    requestDigest: text('request_digest').notNull(),
+    requestFingerprint: text('request_fingerprint').notNull(),
+    result: text('result', { mode: 'json' }).$type<unknown>().notNull(),
+    createdAt: timestamp('created_at')
+      .notNull()
+      .default(sql`(unixepoch('subsec') * 1000)`),
+  },
+  (table) => [
+    check(
+      'template_installations_bundle_digest',
+      sql`length(${table.bundleDigest}) = 64 and ${table.bundleDigest} not glob '*[^0-9a-f]*'`
+    ),
+    check(
+      'template_installations_request_digest',
+      sql`length(${table.requestDigest}) = 64 and ${table.requestDigest} not glob '*[^0-9a-f]*'`
+    ),
+    check(
+      'template_installations_request_fingerprint',
+      sql`length(${table.requestFingerprint}) = 64 and ${table.requestFingerprint} not glob '*[^0-9a-f]*'`
+    ),
+    check(
+      'template_installations_result_json',
+      sql`json_valid(${table.result}) and json_type(${table.result}) = 'object'`
+    ),
+    uniqueIndex('template_installations_workspace_template_unique').on(
+      table.workspaceId,
+      table.templateId
+    ),
+    uniqueIndex('template_installations_workspace_request_unique').on(
+      table.workspaceId,
+      table.requestDigest
+    ),
+    index('template_installations_workspace_created_idx').on(
+      table.workspaceId,
+      table.createdAt
+    ),
+  ]
+);
+
 export const workflowVersions = sqliteTable(
   'workflow_versions',
   {

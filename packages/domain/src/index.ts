@@ -22,6 +22,7 @@ export * from './ingestion-policy';
 export * from './import-policy';
 export * from './source-policy';
 export * from './table-policy';
+export * from './template-policy';
 export * from './waterfall-policy';
 export * from './webhook-policy';
 export * from './writeback-policy';
@@ -265,7 +266,10 @@ export const cellRunEvidenceSchema = z.strictObject({
     .nullable()
     .optional(),
   usage: z
-    .strictObject({ providerUnits: z.number().int().nonnegative().nullable() })
+    .strictObject({
+      kind: z.enum(['request_attempt_count', 'token_count']).optional(),
+      providerUnits: z.number().int().nonnegative().nullable(),
+    })
     .nullable(),
   version: z.literal(1),
 });

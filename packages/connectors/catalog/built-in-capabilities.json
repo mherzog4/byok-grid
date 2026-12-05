@@ -322,6 +322,15 @@
             "label": "Domain column",
             "required": true,
             "source": "column"
+          },
+          {
+            "defaultValue": 10,
+            "description": "Maximum number of email results to return for each domain.",
+            "key": "limit",
+            "label": "Result limit",
+            "required": true,
+            "source": "literal",
+            "valueType": "number"
           }
         ],
         "inputSchema": {
@@ -445,9 +454,9 @@
     "displayName": "Hunter",
     "documentationUrl": "https://hunter.io/api-documentation/v2",
     "id": "hunter",
-    "manifestSha256": "8157f1262e75d3986573fe4af625deb43198696dbfca12c051b145460eece1bd",
+    "manifestSha256": "40fd28ce27ed80e9d5239585ed42cc83f2dd191e1f4653d08e86e7693666e62b",
     "protocolVersion": "1.2",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   {
     "actions": [

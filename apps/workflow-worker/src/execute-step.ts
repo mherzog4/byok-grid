@@ -12,7 +12,23 @@ import {
 import {
   readWorkflowRowBatchOutput,
   workflowNodeSchema,
+  type CellRunInput,
+  type WebhookDeliveryInput,
 } from '@byok-grid/domain';
+
+/** Effects used by workflow steps after durable work has been queued. */
+export interface WorkflowStepAdapters {
+  /** Executes one queued enrichment cell run. */
+  readonly executeCellRun: (
+    input: CellRunInput,
+    retryCount: number
+  ) => Promise<unknown>;
+  /** Executes one queued webhook delivery. */
+  readonly executeWebhookDelivery: (
+    input: WebhookDeliveryInput,
+    retryCount: number
+  ) => Promise<unknown>;
+}
 
 export interface WorkflowStepResult {
   activeOutputHandles: string[];
@@ -22,7 +38,8 @@ export interface WorkflowStepResult {
 export async function executeClaimedWorkflowStep(
   db: SqliteDatabase,
   claim: SqliteClaimedWorkflowStep,
-  execution: SqliteClaimedWorkflowStepExecution
+  execution: SqliteClaimedWorkflowStepExecution,
+  adapters: Partial<WorkflowStepAdapters> = {}
 ): Promise<WorkflowStepResult> {
   const node = workflowNodeSchema.parse({
     configuration: execution.step.configuration,
@@ -97,7 +114,8 @@ export async function executeClaimedWorkflowStep(
       };
     }
     case 'action.enrich_column': {
-      const { executeSqliteCellRun } = await import('./execute-cell-run');
+      const executeCellRun =
+        adapters.executeCellRun ?? (await loadDefaultCellRunAdapter());
       const inbound = requireSingleInbound(execution);
       const rows = readWorkflowRowBatchOutput(
         inbound.output,
@@ -114,7 +132,7 @@ export async function executeClaimedWorkflowStep(
       for (let offset = 0; offset < cellRuns.length; offset += 5) {
         await executeConcurrentChunk(
           cellRuns.slice(offset, offset + 5),
-          executeSqliteCellRun
+          executeCellRun
         );
       }
       return {
@@ -126,8 +144,9 @@ export async function executeClaimedWorkflowStep(
       };
     }
     case 'destination.send_webhook': {
-      const { executeSqliteWebhookDelivery } =
-        await import('./execute-webhook-delivery');
+      const executeWebhookDelivery =
+        adapters.executeWebhookDelivery ??
+        (await loadDefaultWebhookDeliveryAdapter());
       const inbound = requireSingleInbound(execution);
       const rows = readWorkflowRowBatchOutput(
         inbound.output,
@@ -143,7 +162,7 @@ export async function executeClaimedWorkflowStep(
       for (let offset = 0; offset < deliveries.length; offset += 5) {
         await executeConcurrentChunk(
           deliveries.slice(offset, offset + 5),
-          executeSqliteWebhookDelivery
+          executeWebhookDelivery
         );
       }
       return {
@@ -155,6 +174,17 @@ export async function executeClaimedWorkflowStep(
       };
     }
   }
+}
+
+async function loadDefaultCellRunAdapter() {
+  const { executeSqliteCellRun } = await import('./execute-cell-run');
+  return executeSqliteCellRun;
+}
+
+async function loadDefaultWebhookDeliveryAdapter() {
+  const { executeSqliteWebhookDelivery } =
+    await import('./execute-webhook-delivery');
+  return executeSqliteWebhookDelivery;
 }
 
 async function executeConcurrentChunk<T>(
