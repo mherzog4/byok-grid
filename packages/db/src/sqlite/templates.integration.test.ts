@@ -44,6 +44,8 @@ import {
   SqliteTemplateAccessError,
   SqliteTemplateConflictError,
 } from './templates';
+import { createSqliteWebhookDestination } from './webhooks';
+import { publishSqliteWorkflow } from './workflows';
 
 const ownerId = '84000000-0000-4000-8000-000000009001';
 const neighborId = '84000000-0000-4000-8000-000000009002';
@@ -238,6 +240,128 @@ describe('SQLite template import and export', () => {
     expect(imported.workflow.draftGraph.nodes.map((node) => node.kind)).toEqual(
       graph.nodes.map((node) => node.kind)
     );
+  });
+
+  it('round-trips configured disconnected nodes and rejects publishing the draft', async () => {
+    const ownerPreview = await previewSqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      userId: ownerId,
+      workspaceId,
+    });
+    const installed = await applySqliteTemplateImport(handle.db, {
+      bundle: fixture,
+      credentialSelections: selections(),
+      digest: ownerPreview.digest,
+      userId: ownerId,
+      workspaceId,
+    });
+    const signingCredential = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: 'webhook',
+      masterKey,
+      name: 'Webhook signing',
+      secret: { secret: 'a'.repeat(43) },
+      userId: ownerId,
+      workspaceId,
+    });
+    const webhook = await createSqliteWebhookDestination(handle.db, {
+      name: 'Draft webhook',
+      signingCredentialId: signingCredential.id,
+      tableId: installed.flow.source.id,
+      url: 'https://hooks.example.com/draft',
+      userId: ownerId,
+      workspaceId,
+    });
+    const graph = workflowDefinitionRequestSchema.shape.graph.parse(
+      installed.workflow.draftGraph
+    );
+    const configuredNodes = graph.nodes.filter((node) =>
+      [
+        'action.enrich_column',
+        'logic.filter',
+        'destination.write_table',
+      ].includes(node.kind)
+    );
+    graph.edges = [];
+    graph.nodes = [
+      ...configuredNodes,
+      {
+        configuration: { destinationId: webhook.id },
+        id: randomUUID(),
+        kind: 'destination.send_webhook',
+        name: 'Write GTM Rejected Companies',
+        position: { x: 600, y: 0 },
+      },
+    ];
+    await handle.db
+      .update(workflows)
+      .set({ draftGraph: graph })
+      .where(eq(workflows.id, installed.workflow.id));
+
+    const exported = await exportSqliteTemplateBundle(handle.db, {
+      description: 'Portable configured incomplete draft',
+      name: 'Portable configured incomplete draft',
+      tableIds: installed.tables.map((table) => table.id),
+      userId: ownerId,
+      workflowIds: [installed.workflow.id],
+      workspaceId,
+    });
+    const neighborCredentials = new Map(
+      await Promise.all(
+        ['hunter', 'openai'].map(
+          async (connectorId) =>
+            [
+              connectorId,
+              (
+                await createSqliteEncryptedCredential(handle.db, {
+                  connectorId,
+                  masterKey,
+                  name: `Neighbor ${connectorId}`,
+                  secret: { apiKey: 'neighbor' },
+                  userId: neighborId,
+                  workspaceId: neighborWorkspaceId,
+                })
+              ).id,
+            ] as const
+        )
+      )
+    );
+    const credentialSelections = Object.fromEntries(
+      exported.requirements.connectors.map((requirement) => [
+        requirement.id,
+        neighborCredentials.get(requirement.connectorId) ?? null,
+      ])
+    );
+    const preview = await previewSqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const imported = await applySqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections,
+      digest: preview.digest,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+
+    expect(exported.requirements.optionalDestinations).toHaveLength(1);
+    expect(preview.ready).toBe(true);
+    expect(imported.workflow.draftGraph.nodes.map((node) => node.kind)).toEqual(
+      graph.nodes.map((node) => node.kind)
+    );
+    expect(
+      workflowGraphSchema.safeParse(imported.workflow.draftGraph).success
+    ).toBe(false);
+    await expect(
+      publishSqliteWorkflow(handle.db, {
+        expectedRevision: imported.workflow.draftRevision,
+        userId: neighborId,
+        workflowId: imported.workflow.id,
+        workspaceId: neighborWorkspaceId,
+      })
+    ).rejects.toThrow(/trigger|input|reachable/i);
   });
 
   it('previews without writes and binds the digest to workspace and credential selections', async () => {
@@ -1090,8 +1214,11 @@ describe('SQLite template import and export', () => {
         requirement.connectorId === 'hunter' &&
         requirement.connectorVersion === '1.2.0'
     );
-    if (!unboundRequirement) {
-      throw new Error('The unbound Hunter requirement is missing.');
+    const optionalRequirement = exported.requirements.connectors.find(
+      (requirement) => !requirement.credentialRequired
+    );
+    if (!unboundRequirement || !optionalRequirement) {
+      throw new Error('The exported credential requirements are incomplete.');
     }
     const unresolvedSelections = Object.fromEntries(
       exported.requirements.connectors.map((requirement) => [
@@ -1115,9 +1242,78 @@ describe('SQLite template import and export', () => {
       'Select an active credential for hunter.',
     ]);
 
-    const neighborSelections = {
+    const neighborOptional = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: optionalRequirement.connectorId,
+      masterKey,
+      name: 'Neighbor optional',
+      secret: {},
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const ownerOptional = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: optionalRequirement.connectorId,
+      masterKey,
+      name: 'Owner optional',
+      secret: {},
+      userId: ownerId,
+      workspaceId,
+    });
+    const revokedOptional = await createSqliteEncryptedCredential(handle.db, {
+      connectorId: optionalRequirement.connectorId,
+      masterKey,
+      name: 'Revoked optional',
+      secret: {},
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    await revokeSqliteCredential(handle.db, {
+      credentialId: revokedOptional.id,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    const validRequiredSelections = {
       ...unresolvedSelections,
       [unboundRequirement.id]: neighborHunter.id,
+    };
+    for (const selectedCredentialId of [
+      randomUUID(),
+      neighborHunter.id,
+      ownerOptional.id,
+      revokedOptional.id,
+    ]) {
+      const invalidOptionalPreview = await previewSqliteTemplateImport(
+        handle.db,
+        {
+          bundle: exported,
+          credentialSelections: {
+            ...validRequiredSelections,
+            [optionalRequirement.id]: selectedCredentialId,
+          },
+          userId: neighborId,
+          workspaceId: neighborWorkspaceId,
+        }
+      );
+      expect(invalidOptionalPreview.ready).toBe(false);
+      expect(invalidOptionalPreview.unresolvedRequirements.join(' ')).toMatch(
+        /not active in this workspace/i
+      );
+      await expect(
+        applySqliteTemplateImport(handle.db, {
+          bundle: exported,
+          credentialSelections: {
+            ...validRequiredSelections,
+            [optionalRequirement.id]: selectedCredentialId,
+          },
+          digest: invalidOptionalPreview.digest,
+          userId: neighborId,
+          workspaceId: neighborWorkspaceId,
+        })
+      ).rejects.toBeInstanceOf(SqliteTemplateAccessError);
+    }
+
+    const neighborSelections = {
+      ...validRequiredSelections,
+      [optionalRequirement.id]: neighborOptional.id,
     };
     const neighborPreview = await previewSqliteTemplateImport(handle.db, {
       bundle: exported,

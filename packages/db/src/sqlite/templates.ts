@@ -44,6 +44,7 @@ import {
   rows,
   savedGridViews,
   templateInstallations,
+  webhookDestinations,
   workflows,
   workspaceMembers,
 } from './schema';
@@ -176,11 +177,19 @@ export async function previewSqliteTemplateImport(
   });
   const unresolvedRequirements = [...inspection.unresolved];
   for (const requirement of requirements) {
+    const selectedCredentialIsActive = requirement.choices.some(
+      (choice) => choice.id === requirement.selectedCredentialId
+    );
     if (
+      requirement.selectedCredentialId !== null &&
+      !selectedCredentialIsActive
+    ) {
+      unresolvedRequirements.push(
+        `The selected ${requirement.connectorId} credential is not active in this workspace.`
+      );
+    } else if (
       requirement.credentialRequired &&
-      !requirement.choices.some(
-        (choice) => choice.id === requirement.selectedCredentialId
-      )
+      requirement.selectedCredentialId === null
     ) {
       unresolvedRequirements.push(
         `Select an active credential for ${requirement.connectorId}.`
@@ -707,6 +716,41 @@ export async function exportSqliteTemplateBundle(
       )
     ),
   ];
+  const referencedWebhookDestinationIds = [
+    ...new Set(
+      parsedGraphs.flatMap(({ graph }) =>
+        graph.nodes.flatMap((node) =>
+          node.kind === 'destination.send_webhook'
+            ? [node.configuration.destinationId]
+            : []
+        )
+      )
+    ),
+  ];
+  const selectedWebhookDestinations =
+    referencedWebhookDestinationIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: webhookDestinations.id,
+            tableId: webhookDestinations.tableId,
+          })
+          .from(webhookDestinations)
+          .where(
+            and(
+              eq(webhookDestinations.workspaceId, input.workspaceId),
+              inArray(webhookDestinations.id, referencedWebhookDestinationIds),
+              inArray(webhookDestinations.tableId, [...input.tableIds])
+            )
+          );
+  if (
+    selectedWebhookDestinations.length !==
+    referencedWebhookDestinationIds.length
+  ) {
+    throw new SqliteTemplateValidationError(
+      'Every exported webhook destination must exist on an included table.'
+    );
+  }
   const selectedViews =
     referencedViewIds.length === 0
       ? []
@@ -729,6 +773,7 @@ export async function exportSqliteTemplateBundle(
     ...input.tableIds,
     ...selectedColumns.map(({ column }) => column.id),
     ...selectedViews.map((view) => view.id),
+    ...selectedWebhookDestinations.map((destination) => destination.id),
     ...selectedWorkflows.map((workflow) => workflow.id),
   ];
   const ids = new Map(oldIds.map((id) => [id, randomUUID()]));
@@ -794,7 +839,11 @@ export async function exportSqliteTemplateBundle(
     name: input.name,
     requirements: {
       connectors: connectorRequirements.map(({ requirement }) => requirement),
-      optionalDestinations: [],
+      optionalDestinations: referencedWebhookDestinationIds.map((id) => ({
+        enabledByDefault: false as const,
+        id: requiredMappedId(ids, id),
+        kind: 'webhook' as const,
+      })),
     },
     schemaVersion: 1 as const,
     tables: selectedTables.map((table) => {

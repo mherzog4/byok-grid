@@ -445,6 +445,113 @@ describe('template bundle policy', () => {
     }
   });
 
+  it('accepts disconnected configured workflow nodes with bundle-local typed references', () => {
+    const bundle = parsedFixture();
+    const graph = bundle.workflows[0]!.graph;
+    const sourceTable = bundle.tables[0]!;
+    const targetTable = bundle.tables[1]!;
+    const connectorColumn = sourceTable.columns.find(
+      (column) => column.kind === 'connector'
+    );
+    if (connectorColumn?.kind !== 'connector') {
+      throw new Error('Missing connector column.');
+    }
+    graph.edges = [];
+    graph.nodes = [
+      {
+        configuration: { columnId: connectorColumn.id, mode: 'pending' },
+        id: uniqueTestId(),
+        kind: 'action.enrich_column',
+        name: 'Enrich company with Hunter',
+        position: { x: 0, y: 0 },
+      },
+      {
+        configuration: {
+          filterTree: {
+            children: [
+              {
+                columnId: sourceTable.columns[0]!.id,
+                operator: 'text_equals',
+                value: 'MATCH',
+              },
+            ],
+            combinator: 'and',
+          },
+        },
+        id: uniqueTestId(),
+        kind: 'logic.filter',
+        name: 'Filter Qualification normalized = MATCH',
+        position: { x: 200, y: 0 },
+      },
+      {
+        configuration: {
+          columnMappings: [
+            {
+              sourceColumnId: sourceTable.columns[0]!.id,
+              targetColumnId: targetTable.columns[0]!.id,
+            },
+          ],
+          tableId: targetTable.id,
+        },
+        id: uniqueTestId(),
+        kind: 'destination.write_table',
+        name: 'Write GTM Matched Companies',
+        position: { x: 400, y: 0 },
+      },
+      {
+        configuration: {
+          destinationId: bundle.requirements.optionalDestinations[0]!.id,
+        },
+        id: uniqueTestId(),
+        kind: 'destination.send_webhook',
+        name: 'Write GTM Rejected Companies',
+        position: { x: 600, y: 0 },
+      },
+    ];
+
+    expect(() => templateBundleSchema.parse(bundle)).not.toThrow();
+
+    const missingReference = JSON.parse(
+      JSON.stringify(bundle)
+    ) as typeof bundle;
+    const enrichment = missingReference.workflows[0]!.graph.nodes[0];
+    if (enrichment?.kind !== 'action.enrich_column') {
+      throw new Error('Missing enrichment node.');
+    }
+    enrichment.configuration.columnId = uniqueTestId();
+    expect(() => templateBundleSchema.parse(missingReference)).toThrow(
+      /bundle-local connector column/i
+    );
+
+    const wrongFilterType = JSON.parse(JSON.stringify(bundle)) as typeof bundle;
+    const filter = wrongFilterType.workflows[0]!.graph.nodes[1];
+    if (filter?.kind !== 'logic.filter')
+      throw new Error('Missing filter node.');
+    filter.configuration.filterTree = {
+      children: [
+        {
+          columnId: sourceTable.columns[0]!.id,
+          operator: 'number_equals',
+          value: 1,
+        },
+      ],
+      combinator: 'and',
+    };
+    expect(() => templateBundleSchema.parse(wrongFilterType)).toThrow(
+      /not valid for a text column/i
+    );
+
+    const missingWebhook = JSON.parse(JSON.stringify(bundle)) as typeof bundle;
+    const webhook = missingWebhook.workflows[0]!.graph.nodes[3];
+    if (webhook?.kind !== 'destination.send_webhook') {
+      throw new Error('Missing webhook node.');
+    }
+    webhook.configuration.destinationId = uniqueTestId();
+    expect(() => templateBundleSchema.parse(missingWebhook)).toThrow(
+      /optional webhook destination/i
+    );
+  });
+
   it('rejects duplicate names, cross-table workflow columns, and formula cycles without rows', () => {
     const duplicate = parsedFixture();
     duplicate.tables[1]!.name = duplicate.tables[0]!.name.toUpperCase();
@@ -488,7 +595,25 @@ describe('template bundle policy', () => {
     if (enrichment?.kind !== 'action.enrich_column') {
       throw new Error('Missing enrichment node.');
     }
-    enrichment.configuration.columnId = crossTable.tables[1]!.columns[0]!.id;
+    const crossTableConnector = crossTable.tables[0]!.columns.find(
+      (column) => column.kind === 'connector'
+    );
+    if (crossTableConnector?.kind !== 'connector') {
+      throw new Error('Missing connector column.');
+    }
+    const targetConnector = {
+      ...crossTableConnector,
+      id: uniqueTestId(),
+      inputBindings: {
+        domain: {
+          columnId: crossTable.tables[1]!.columns[0]!.id,
+          kind: 'column' as const,
+        },
+        limit: { kind: 'literal' as const, value: 1 },
+      },
+    };
+    crossTable.tables[1]!.columns.push(targetConnector);
+    enrichment.configuration.columnId = targetConnector.id;
     expect(() => templateBundleSchema.parse(crossTable)).toThrow(
       /trigger table/i
     );

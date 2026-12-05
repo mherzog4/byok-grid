@@ -733,6 +733,11 @@ function validateWorkflows(
       )
     )
   );
+  const optionalWebhookDestinationIds = new Set(
+    bundle.requirements.optionalDestinations.map(
+      (destination) => destination.id
+    )
+  );
 
   bundle.workflows.forEach((workflow, workflowIndex) => {
     try {
@@ -793,10 +798,14 @@ function validateWorkflows(
         }
         case 'action.enrich_column': {
           const selected = columns.get(node.configuration.columnId);
-          if (
-            selected?.column.kind !== 'connector' ||
-            selected.tableId !== sourceTableId
-          ) {
+          if (selected?.column.kind !== 'connector') {
+            context.addIssue({
+              code: 'custom',
+              message:
+                'Enrichment nodes must reference a bundle-local connector column.',
+              path: [...path, 'configuration', 'columnId'],
+            });
+          } else if (sourceTableId && selected.tableId !== sourceTableId) {
             context.addIssue({
               code: 'custom',
               message:
@@ -810,11 +819,32 @@ function validateWorkflows(
           for (const filter of gridViewFilterLeaves(
             node.configuration.filterTree
           )) {
-            if (columns.get(filter.columnId)?.tableId !== sourceTableId) {
+            const selected = columns.get(filter.columnId);
+            if (!selected) {
+              context.addIssue({
+                code: 'custom',
+                message:
+                  'Workflow filters must reference a bundle-local column.',
+                path: [...path, 'configuration', 'filterTree'],
+              });
+              continue;
+            }
+            if (sourceTableId && selected.tableId !== sourceTableId) {
               context.addIssue({
                 code: 'custom',
                 message:
                   'Workflow filters must reference columns in their trigger table.',
+                path: [...path, 'configuration', 'filterTree'],
+              });
+            }
+            const valueType =
+              selected.column.kind === 'connector'
+                ? selected.column.outputValueType
+                : selected.column.valueType;
+            if (!gridViewFilterAcceptsValueType(filter, valueType)) {
+              context.addIssue({
+                code: 'custom',
+                message: `The workflow filter is not valid for a ${valueType} column.`,
                 path: [...path, 'configuration', 'filterTree'],
               });
             }
@@ -830,13 +860,23 @@ function validateWorkflows(
               path: [...path, 'configuration', 'tableId'],
             });
           }
-          const targetColumns = new Set(
-            table?.columns.map((column) => column.id) ?? []
-          );
           node.configuration.columnMappings.forEach((mapping, mappingIndex) => {
-            if (
-              columns.get(mapping.sourceColumnId)?.tableId !== sourceTableId
-            ) {
+            const source = columns.get(mapping.sourceColumnId);
+            const target = columns.get(mapping.targetColumnId);
+            if (!source) {
+              context.addIssue({
+                code: 'custom',
+                message:
+                  'Write mappings must use a bundle-local source column.',
+                path: [
+                  ...path,
+                  'configuration',
+                  'columnMappings',
+                  mappingIndex,
+                  'sourceColumnId',
+                ],
+              });
+            } else if (sourceTableId && source.tableId !== sourceTableId) {
               context.addIssue({
                 code: 'custom',
                 message:
@@ -850,7 +890,7 @@ function validateWorkflows(
                 ],
               });
             }
-            if (!targetColumns.has(mapping.targetColumnId)) {
+            if (!target || target.tableId !== node.configuration.tableId) {
               context.addIssue({
                 code: 'custom',
                 message:
@@ -864,16 +904,43 @@ function validateWorkflows(
                 ],
               });
             }
+            if (source && target) {
+              const sourceValueType =
+                source.column.kind === 'connector'
+                  ? source.column.outputValueType
+                  : source.column.valueType;
+              const targetValueType =
+                target.column.kind === 'connector'
+                  ? target.column.outputValueType
+                  : target.column.valueType;
+              if (sourceValueType !== targetValueType) {
+                context.addIssue({
+                  code: 'custom',
+                  message:
+                    'Write mappings must connect columns with the same value type.',
+                  path: [
+                    ...path,
+                    'configuration',
+                    'columnMappings',
+                    mappingIndex,
+                  ],
+                });
+              }
+            }
           });
           break;
         }
         case 'destination.send_webhook':
-          context.addIssue({
-            code: 'custom',
-            message:
-              'Template workflows cannot contain outbound webhook nodes.',
-            path,
-          });
+          if (
+            !optionalWebhookDestinationIds.has(node.configuration.destinationId)
+          ) {
+            context.addIssue({
+              code: 'custom',
+              message:
+                'Webhook nodes must reference a bundle-local optional webhook destination.',
+              path: [...path, 'configuration', 'destinationId'],
+            });
+          }
           break;
       }
     });

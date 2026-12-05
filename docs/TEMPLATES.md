@@ -8,7 +8,7 @@ A bundle has `schemaVersion: 1` and `kind: "byok-grid.template"`. All resource I
 
 Connector columns refer to a connector requirement with `requirementId`. They never contain a workspace `credentialId`. Credentials are selected from the BYOK vault during import readiness review.
 
-The schema is strict and rejects unknown fields. It also rejects secret-bearing fields, authenticated endpoint URLs, source cursors, provider output fields, run history, workspace IDs, outbound webhook nodes, and React Flow or XState snapshots. A row section is accepted only when it has `dataClass: "synthetic"`.
+The schema is strict and rejects unknown fields. It also rejects secret-bearing fields, authenticated endpoint URLs, source cursors, provider output fields, run history, workspace IDs, unlisted webhook destinations, and React Flow or XState snapshots. A webhook node can reference only a disabled optional destination declared by the bundle, and import keeps it in the unpublished draft. A row section is accepted only when it has `dataClass: "synthetic"`.
 
 The bundle contains portable workflow draft graphs. Import must leave each workflow as a draft. Import must not publish or run a workflow.
 
