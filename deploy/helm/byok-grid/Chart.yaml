@@ -4,8 +4,8 @@ description: >-
   Vendor-neutral Kubernetes deployment for the open-source BYOK Grid control
   plane and workers
 type: application
-version: 0.1.0-rc.6
-appVersion: 0.1.0-rc.6
+version: 0.1.0-rc.7
+appVersion: 0.1.0-rc.7
 home: https://github.com/mherzog4/byok-grid
 sources:
   - https://github.com/mherzog4/byok-grid
