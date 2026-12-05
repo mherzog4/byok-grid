@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "kind": "byok-grid.template",
+  "id": "84000000-0000-4000-8000-000000000001",
+  "version": "1.0.0",
+  "name": "BYOK GTM company qualification",
+  "description": "Qualify four synthetic companies with Hunter and OpenAI, then write matched and rejected rows to internal tables.",
+  "requirements": {
+    "connectors": [
+      {
+        "id": "84000000-0000-4000-8000-000000000010",
+        "connectorId": "hunter",
+        "connectorVersion": "1.1.0",
+        "actionId": "domain_search",
+        "credentialRequired": true
+      },
+      {
+        "id": "84000000-0000-4000-8000-000000000011",
+        "connectorId": "openai",
+        "connectorVersion": "1.1.0",
+        "actionId": "generate_text",
+        "credentialRequired": true
+      }
+    ],
+    "optionalDestinations": [
+      {
+        "id": "84000000-0000-4000-8000-000000000012",
+        "kind": "webhook",
+        "enabledByDefault": false
+      }
+    ]
+  },
+  "tables": [
+    {
+      "id": "84000000-0000-4000-8000-000000000100",
+      "name": "GTM Sample Companies",
+      "columns": [
+        {
+          "id": "84000000-0000-4000-8000-000000000101",
+          "kind": "input",
+          "name": "Company",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000102",
+          "kind": "input",
+          "name": "Domain",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000103",
+          "kind": "input",
+          "name": "Company profile",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000104",
+          "kind": "input",
+          "name": "Run in template",
+          "valueType": "boolean"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000105",
+          "kind": "connector",
+          "name": "Company enrichment",
+          "requirementId": "84000000-0000-4000-8000-000000000010",
+          "protocolVersion": "1.2",
+          "runMode": "manual",
+          "outputValueType": "json",
+          "inputBindings": {
+            "domain": {
+              "kind": "column",
+              "columnId": "84000000-0000-4000-8000-000000000102"
+            },
+            "limit": {
+              "kind": "literal",
+              "value": 1
+            }
+          }
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000106",
+          "kind": "formula",
+          "name": "Qualification prompt",
+          "valueType": "text",
+          "configuration": {
+            "version": 1,
+            "expression": {
+              "type": "call",
+              "function": "concat",
+              "args": [
+                {
+                  "type": "literal",
+                  "value": {
+                    "type": "text",
+                    "value": "Qualify this company for a B2B software ICP."
+                  }
+                },
+                {
+                  "type": "literal",
+                  "value": {
+                    "type": "text",
+                    "value": "\nCompany: "
+                  }
+                },
+                {
+                  "type": "column",
+                  "columnId": "84000000-0000-4000-8000-000000000101"
+                },
+                {
+                  "type": "literal",
+                  "value": {
+                    "type": "text",
+                    "value": "\nDomain: "
+                  }
+                },
+                {
+                  "type": "column",
+                  "columnId": "84000000-0000-4000-8000-000000000102"
+                },
+                {
+                  "type": "literal",
+                  "value": {
+                    "type": "text",
+                    "value": "\nProfile: "
+                  }
+                },
+                {
+                  "type": "column",
+                  "columnId": "84000000-0000-4000-8000-000000000103"
+                },
+                {
+                  "type": "literal",
+                  "value": {
+                    "type": "text",
+                    "value": "\nEnrichment: "
+                  }
+                },
+                {
+                  "type": "column",
+                  "columnId": "84000000-0000-4000-8000-000000000105"
+                },
+                {
+                  "type": "literal",
+                  "value": {
+                    "type": "text",
+                    "value": "\nReturn exactly MATCH or REJECT."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000107",
+          "kind": "connector",
+          "name": "AI qualification",
+          "requirementId": "84000000-0000-4000-8000-000000000011",
+          "protocolVersion": "1.2",
+          "runMode": "manual",
+          "outputValueType": "text",
+          "inputBindings": {
+            "prompt": {
+              "kind": "column",
+              "columnId": "84000000-0000-4000-8000-000000000106"
+            },
+            "model": {
+              "kind": "literal",
+              "value": "gpt-5.6-luna"
+            },
+            "instructions": {
+              "kind": "literal",
+              "value": "Return exactly MATCH or REJECT."
+            },
+            "max_output_tokens": {
+              "kind": "literal",
+              "value": 32
+            }
+          }
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000108",
+          "kind": "formula",
+          "name": "Qualification normalized",
+          "valueType": "text",
+          "configuration": {
+            "version": 1,
+            "expression": {
+              "type": "call",
+              "function": "upper",
+              "args": [
+                {
+                  "type": "call",
+                  "function": "trim",
+                  "args": [
+                    {
+                      "type": "column",
+                      "columnId": "84000000-0000-4000-8000-000000000107"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "rows": {
+        "dataClass": "synthetic",
+        "values": [
+          {
+            "id": "84000000-0000-4000-8000-000000000111",
+            "values": {
+              "84000000-0000-4000-8000-000000000101": {
+                "type": "text",
+                "value": "Northstar Ledger"
+              },
+              "84000000-0000-4000-8000-000000000102": {
+                "type": "text",
+                "value": "northstar.example"
+              },
+              "84000000-0000-4000-8000-000000000103": {
+                "type": "text",
+                "value": "Synthetic B2B software company that automates finance operations for growing teams."
+              },
+              "84000000-0000-4000-8000-000000000104": {
+                "type": "boolean",
+                "value": true
+              }
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000112",
+            "values": {
+              "84000000-0000-4000-8000-000000000101": {
+                "type": "text",
+                "value": "Copperline Ops"
+              },
+              "84000000-0000-4000-8000-000000000102": {
+                "type": "text",
+                "value": "copperline.example"
+              },
+              "84000000-0000-4000-8000-000000000103": {
+                "type": "text",
+                "value": "Synthetic B2B software company that provides workflow tools for industrial operations teams."
+              },
+              "84000000-0000-4000-8000-000000000104": {
+                "type": "boolean",
+                "value": true
+              }
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000113",
+            "values": {
+              "84000000-0000-4000-8000-000000000101": {
+                "type": "text",
+                "value": "Juniper Street Bakery"
+              },
+              "84000000-0000-4000-8000-000000000102": {
+                "type": "text",
+                "value": "juniper-street.example"
+              },
+              "84000000-0000-4000-8000-000000000103": {
+                "type": "text",
+                "value": "Synthetic local consumer bakery serving walk-in customers and neighborhood events."
+              },
+              "84000000-0000-4000-8000-000000000104": {
+                "type": "boolean",
+                "value": true
+              }
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000114",
+            "values": {
+              "84000000-0000-4000-8000-000000000101": {
+                "type": "text",
+                "value": "Open Harbor Foundation"
+              },
+              "84000000-0000-4000-8000-000000000102": {
+                "type": "text",
+                "value": "open-harbor.example"
+              },
+              "84000000-0000-4000-8000-000000000103": {
+                "type": "text",
+                "value": "Synthetic nonprofit that coordinates community education grants and volunteer programs."
+              },
+              "84000000-0000-4000-8000-000000000104": {
+                "type": "boolean",
+                "value": true
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "84000000-0000-4000-8000-000000000200",
+      "name": "GTM Matched Companies",
+      "columns": [
+        {
+          "id": "84000000-0000-4000-8000-000000000201",
+          "kind": "input",
+          "name": "Company",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000202",
+          "kind": "input",
+          "name": "Domain",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000203",
+          "kind": "input",
+          "name": "Company profile",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000204",
+          "kind": "input",
+          "name": "AI qualification",
+          "valueType": "text"
+        }
+      ]
+    },
+    {
+      "id": "84000000-0000-4000-8000-000000000300",
+      "name": "GTM Rejected Companies",
+      "columns": [
+        {
+          "id": "84000000-0000-4000-8000-000000000301",
+          "kind": "input",
+          "name": "Company",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000302",
+          "kind": "input",
+          "name": "Domain",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000303",
+          "kind": "input",
+          "name": "Company profile",
+          "valueType": "text"
+        },
+        {
+          "id": "84000000-0000-4000-8000-000000000304",
+          "kind": "input",
+          "name": "AI qualification",
+          "valueType": "text"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "84000000-0000-4000-8000-000000000120",
+      "tableId": "84000000-0000-4000-8000-000000000100",
+      "name": "Run in template",
+      "filterTree": {
+        "combinator": "and",
+        "children": [
+          {
+            "columnId": "84000000-0000-4000-8000-000000000104",
+            "operator": "boolean_is",
+            "value": true
+          }
+        ]
+      },
+      "sort": null
+    }
+  ],
+  "workflows": [
+    {
+      "id": "84000000-0000-4000-8000-000000000400",
+      "name": "BYOK GTM company qualification",
+      "graph": {
+        "schemaVersion": 1,
+        "nodes": [
+          {
+            "id": "84000000-0000-4000-8000-000000000401",
+            "kind": "trigger.table_rows",
+            "name": "Table rows",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "configuration": {
+              "searchQuery": null,
+              "tableId": "84000000-0000-4000-8000-000000000100",
+              "viewId": "84000000-0000-4000-8000-000000000120"
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000402",
+            "kind": "action.enrich_column",
+            "name": "Enrich company with Hunter",
+            "position": {
+              "x": 250,
+              "y": 0
+            },
+            "configuration": {
+              "columnId": "84000000-0000-4000-8000-000000000105",
+              "mode": "pending"
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000403",
+            "kind": "action.enrich_column",
+            "name": "Qualify with OpenAI",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "configuration": {
+              "columnId": "84000000-0000-4000-8000-000000000107",
+              "mode": "pending"
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000404",
+            "kind": "logic.filter",
+            "name": "Filter Qualification normalized = MATCH",
+            "position": {
+              "x": 750,
+              "y": 0
+            },
+            "configuration": {
+              "filterTree": {
+                "combinator": "and",
+                "children": [
+                  {
+                    "columnId": "84000000-0000-4000-8000-000000000108",
+                    "operator": "text_equals",
+                    "value": "MATCH"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000405",
+            "kind": "destination.write_table",
+            "name": "Write GTM Matched Companies",
+            "position": {
+              "x": 1000,
+              "y": -120
+            },
+            "configuration": {
+              "tableId": "84000000-0000-4000-8000-000000000200",
+              "columnMappings": [
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000101",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000201"
+                },
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000102",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000202"
+                },
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000103",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000203"
+                },
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000107",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000204"
+                }
+              ]
+            }
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000406",
+            "kind": "destination.write_table",
+            "name": "Write GTM Rejected Companies",
+            "position": {
+              "x": 1000,
+              "y": 120
+            },
+            "configuration": {
+              "tableId": "84000000-0000-4000-8000-000000000300",
+              "columnMappings": [
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000101",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000301"
+                },
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000102",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000302"
+                },
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000103",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000303"
+                },
+                {
+                  "sourceColumnId": "84000000-0000-4000-8000-000000000107",
+                  "targetColumnId": "84000000-0000-4000-8000-000000000304"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "84000000-0000-4000-8000-000000000411",
+            "sourceNodeId": "84000000-0000-4000-8000-000000000401",
+            "sourceHandle": "rows",
+            "targetNodeId": "84000000-0000-4000-8000-000000000402",
+            "targetHandle": "rows"
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000412",
+            "sourceNodeId": "84000000-0000-4000-8000-000000000402",
+            "sourceHandle": "rows",
+            "targetNodeId": "84000000-0000-4000-8000-000000000403",
+            "targetHandle": "rows"
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000413",
+            "sourceNodeId": "84000000-0000-4000-8000-000000000403",
+            "sourceHandle": "rows",
+            "targetNodeId": "84000000-0000-4000-8000-000000000404",
+            "targetHandle": "rows"
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000414",
+            "sourceNodeId": "84000000-0000-4000-8000-000000000404",
+            "sourceHandle": "matched",
+            "targetNodeId": "84000000-0000-4000-8000-000000000405",
+            "targetHandle": "rows"
+          },
+          {
+            "id": "84000000-0000-4000-8000-000000000415",
+            "sourceNodeId": "84000000-0000-4000-8000-000000000404",
+            "sourceHandle": "rejected",
+            "targetNodeId": "84000000-0000-4000-8000-000000000406",
+            "targetHandle": "rows"
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      }
+    }
+  ]
+}

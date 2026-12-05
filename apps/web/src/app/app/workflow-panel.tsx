@@ -1,10 +1,13 @@
 'use client';
 
 import type {
+  SqliteCredentialMetadata,
+  SqliteTemplateImportResult,
   SqliteWorkflowSummary,
   SqliteWorkspaceTableSummary,
 } from '@byok-grid/db';
 import type { WorkflowDraftGraph, WorkflowGraph } from '@byok-grid/domain';
+import type { ConnectorActionReadiness } from '@/lib/connector-readiness';
 import { useEffect, useRef, useState } from 'react';
 import {
   WorkflowEditor,
@@ -17,6 +20,7 @@ import {
   workflowRunAccessibleLabel,
   type WorkflowRunOverlay,
 } from './workflow-editor-model';
+import { WorkflowTemplateCard } from './workflow-template-card';
 
 const emptyGraph: WorkflowDraftGraph = {
   edges: [],
@@ -35,17 +39,26 @@ interface WorkflowRunPage {
 }
 
 export function WorkflowPanel({
+  credentials,
   initialWorkflows,
+  readiness,
   resources,
   tables,
   workspaceId,
 }: {
+  credentials: readonly SqliteCredentialMetadata[];
   initialWorkflows: SqliteWorkflowSummary[];
+  readiness: readonly ConnectorActionReadiness[];
   resources: WorkflowEditorResources;
   tables: SqliteWorkspaceTableSummary[];
   workspaceId: string;
 }) {
   const [workflows, setWorkflows] = useState(initialWorkflows);
+  const [availableColumns, setAvailableColumns] = useState<
+    WorkflowEditorResources['columns']
+  >(resources.columns);
+  const [availableTables, setAvailableTables] =
+    useState<WorkflowEditorResources['tables']>(tables);
   const [activeId, setActiveId] = useState(initialWorkflows[0]?.id);
   const [error, setError] = useState<string>();
   const [running, setRunning] = useState(false);
@@ -135,6 +148,22 @@ export function WorkflowPanel({
     if (activeIdRef.current !== workflowId) runRequestTokenRef.current += 1;
     activeIdRef.current = workflowId;
     setActiveId(workflowId);
+  }
+
+  function installTemplate(result: SqliteTemplateImportResult) {
+    setAvailableColumns((current) => [
+      ...current,
+      ...result.columns.filter(
+        (column) => !current.some((candidate) => candidate.id === column.id)
+      ),
+    ]);
+    setAvailableTables((current) => [
+      ...current,
+      ...result.tables.filter(
+        (table) => !current.some((candidate) => candidate.id === table.id)
+      ),
+    ]);
+    replaceWorkflow(result.workflow);
   }
 
   async function save(submission: WorkflowEditorSubmission) {
@@ -321,7 +350,8 @@ export function WorkflowPanel({
         </div>
         <div className="workflow-context">
           <span>
-            {tables.length} table{tables.length === 1 ? '' : 's'} available
+            {availableTables.length} table
+            {availableTables.length === 1 ? '' : 's'} available
           </span>
           <button
             disabled={!active?.publishedVersion || running}
@@ -383,6 +413,12 @@ export function WorkflowPanel({
       </nav>
 
       <div className="workflow-editor-column">
+        <WorkflowTemplateCard
+          credentials={credentials}
+          onInstalledAction={installTemplate}
+          readiness={readiness}
+          workspaceId={workspaceId}
+        />
         <WorkflowEditor
           draftDigest={active?.draftDigest}
           initialGraph={active?.draftGraph ?? emptyGraph}
@@ -392,7 +428,11 @@ export function WorkflowPanel({
           onSave={async (submission) => {
             await save(submission);
           }}
-          resources={resources}
+          resources={{
+            ...resources,
+            columns: availableColumns,
+            tables: availableTables,
+          }}
           runOverlay={selectedRun}
           runSelectionRevision={runSelectionRevision}
           workflowId={active?.id}

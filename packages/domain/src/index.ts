@@ -22,6 +22,7 @@ export * from './ingestion-policy';
 export * from './import-policy';
 export * from './source-policy';
 export * from './table-policy';
+export * from './template-policy';
 export * from './waterfall-policy';
 export * from './webhook-policy';
 export * from './writeback-policy';
