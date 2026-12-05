@@ -2,6 +2,12 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  getConnectorManifest,
+  loadSandboxConnectorRegistry,
+  projectConnectorCapability,
+} from '@byok-grid/connectors';
 import {
   connectorActionColumnConfigurationSchema,
   formulaColumnConfigurationSchema,
@@ -15,6 +21,7 @@ import {
   createSqliteEncryptedCredential,
   revokeSqliteCredential,
 } from './credentials';
+import { createSqliteConnectorActionColumn } from './enrichments';
 import { migrateSqliteDatabase } from './migrate';
 import {
   cells,
@@ -784,7 +791,15 @@ describe('SQLite template import and export', () => {
     ).rejects.toThrow(/reviewed template allowlist/i);
   });
 
-  it('exports schema without credentials, workspace rows, provider outputs, or secrets', async () => {
+  it('round-trips pinned required, unbound, optional, and historical connector credential contracts', async () => {
+    process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH = fileURLToPath(
+      new URL(
+        '../../../../examples/connectors/reference/registry.json',
+        import.meta.url
+      )
+    );
+    process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY = 'true';
+
     const preview = await previewSqliteTemplateImport(handle.db, {
       bundle: fixture,
       credentialSelections: selections(),
@@ -798,6 +813,85 @@ describe('SQLite template import and export', () => {
       userId: ownerId,
       workspaceId,
     });
+    const sourceDomainColumn = installed.columns.find(
+      (column) =>
+        column.tableId === installed.flow.source.id && column.name === 'Domain'
+    );
+    const [unboundHunterColumn] = await handle.db
+      .select({ configuration: columns.configuration, id: columns.id })
+      .from(columns)
+      .where(
+        and(
+          eq(columns.tableId, installed.flow.source.id),
+          eq(columns.name, 'Company enrichment')
+        )
+      )
+      .limit(1);
+    if (!sourceDomainColumn || !unboundHunterColumn) {
+      throw new Error('The installed source connector columns are incomplete.');
+    }
+    const unboundHunterConfiguration =
+      connectorActionColumnConfigurationSchema.parse(
+        unboundHunterColumn.configuration
+      );
+    await handle.db
+      .update(columns)
+      .set({
+        configuration: {
+          ...unboundHunterConfiguration,
+          credentialId: null,
+        },
+      })
+      .where(eq(columns.id, unboundHunterColumn.id));
+
+    const historicalHunter = getConnectorManifest('hunter', '1.0.0');
+    const sandboxConnector = loadSandboxConnectorRegistry()[0];
+    if (!historicalHunter || !sandboxConnector) {
+      throw new Error('The pinned connector manifests are unavailable.');
+    }
+    const historicalHunterCapability =
+      projectConnectorCapability(historicalHunter);
+    const sandboxCapability = projectConnectorCapability(
+      sandboxConnector.manifest
+    );
+    await createSqliteConnectorActionColumn(handle.db, {
+      actionId: 'domain_search',
+      allowedHosts: ['api.hunter.io'],
+      connectorId: historicalHunter.id,
+      connectorVersion: historicalHunter.version,
+      credentialId: hunterCredentialId,
+      inputBindings: {
+        domain: { columnId: sourceDomainColumn.id, kind: 'column' },
+      },
+      manifestSha256: historicalHunterCapability.manifestSha256,
+      name: 'Historical Hunter',
+      outputValueType: 'json',
+      protocolVersion: historicalHunter.protocolVersion,
+      tableId: installed.flow.source.id,
+      userId: ownerId,
+      workspaceId,
+    });
+    await createSqliteConnectorActionColumn(handle.db, {
+      actionId: 'verify_isolation',
+      allowedHosts: ['example.com'],
+      artifactSha256: sandboxConnector.artifact.sha256,
+      connectorId: sandboxConnector.manifest.id,
+      connectorVersion: sandboxConnector.manifest.version,
+      credentialId: null,
+      inputBindings: {
+        value: { columnId: sourceDomainColumn.id, kind: 'column' },
+      },
+      manifestSha256: sandboxCapability.manifestSha256,
+      name: 'Optional sandbox',
+      outputValueType: 'text',
+      protocolVersion: sandboxConnector.manifest.protocolVersion,
+      publisherKeyIds: sandboxConnector.publisherKeyIds,
+      registrySha256: sandboxConnector.registrySha256,
+      tableId: installed.flow.source.id,
+      userId: ownerId,
+      workspaceId,
+    });
+
     const sourceRows = await handle.db
       .select()
       .from(rows)
@@ -841,9 +935,14 @@ describe('SQLite template import and export', () => {
     const installedColumnNamesByTable = new Map(
       installed.tables.map((table) => [
         table.id,
-        installed.columns
-          .filter((column) => column.tableId === table.id)
-          .map((column) => column.name),
+        [
+          ...installed.columns
+            .filter((column) => column.tableId === table.id)
+            .map((column) => column.name),
+          ...(table.id === installed.flow.source.id
+            ? ['Historical Hunter', 'Optional sandbox']
+            : []),
+        ],
       ])
     );
     expect(
@@ -860,6 +959,28 @@ describe('SQLite template import and export', () => {
     ]);
     expect(exported.workflows[0]?.graph).not.toEqual(
       installed.workflow.draftGraph
+    );
+    expect(exported.requirements.connectors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          connectorId: 'hunter',
+          connectorVersion: '1.2.0',
+          credentialRequired: true,
+        }),
+        expect.objectContaining({
+          connectorId: 'openai',
+          credentialRequired: true,
+        }),
+        expect.objectContaining({
+          connectorId: 'community_reference',
+          credentialRequired: false,
+        }),
+        expect.objectContaining({
+          connectorId: 'hunter',
+          connectorVersion: '1.0.0',
+          credentialRequired: true,
+        }),
+      ])
     );
 
     const neighborHunter = await createSqliteEncryptedCredential(handle.db, {
@@ -878,20 +999,47 @@ describe('SQLite template import and export', () => {
       userId: neighborId,
       workspaceId: neighborWorkspaceId,
     });
-    const neighborSelections = Object.fromEntries(
+    const unboundRequirement = exported.requirements.connectors.find(
+      (requirement) =>
+        requirement.connectorId === 'hunter' &&
+        requirement.connectorVersion === '1.2.0'
+    );
+    if (!unboundRequirement) {
+      throw new Error('The unbound Hunter requirement is missing.');
+    }
+    const unresolvedSelections = Object.fromEntries(
       exported.requirements.connectors.map((requirement) => [
         requirement.id,
-        requirement.connectorId === 'hunter'
-          ? neighborHunter.id
-          : neighborOpenAi.id,
+        requirement.id === unboundRequirement.id ||
+        !requirement.credentialRequired
+          ? null
+          : requirement.connectorId === 'hunter'
+            ? neighborHunter.id
+            : neighborOpenAi.id,
       ])
     );
+    const unresolvedPreview = await previewSqliteTemplateImport(handle.db, {
+      bundle: exported,
+      credentialSelections: unresolvedSelections,
+      userId: neighborId,
+      workspaceId: neighborWorkspaceId,
+    });
+    expect(unresolvedPreview.ready).toBe(false);
+    expect(unresolvedPreview.unresolvedRequirements).toEqual([
+      'Select an active credential for hunter.',
+    ]);
+
+    const neighborSelections = {
+      ...unresolvedSelections,
+      [unboundRequirement.id]: neighborHunter.id,
+    };
     const neighborPreview = await previewSqliteTemplateImport(handle.db, {
       bundle: exported,
       credentialSelections: neighborSelections,
       userId: neighborId,
       workspaceId: neighborWorkspaceId,
     });
+    expect(neighborPreview.ready).toBe(true);
     const roundTripped = await applySqliteTemplateImport(handle.db, {
       bundle: exported,
       credentialSelections: neighborSelections,

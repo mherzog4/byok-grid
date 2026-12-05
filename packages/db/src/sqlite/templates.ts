@@ -732,6 +732,7 @@ export async function exportSqliteTemplateBundle(
     ...selectedWorkflows.map((workflow) => workflow.id),
   ];
   const ids = new Map(oldIds.map((id) => [id, randomUUID()]));
+  const sandboxConnectors = loadSandboxConnectorRegistry();
   const connectorRequirements = selectedColumns.flatMap(({ column, pin }) => {
     if (column.kind !== 'connector') return [];
     const configuration = connectorActionColumnConfigurationSchema.safeParse(
@@ -742,18 +743,43 @@ export async function exportSqliteTemplateBundle(
         `Connector column ${column.name} cannot be exported safely.`
       );
     }
+    const manifest = getConnectorManifest(
+      configuration.data.connectorId,
+      pin.connectorVersion,
+      sandboxConnectors
+    );
+    if (
+      !manifest ||
+      manifest.protocolVersion !== pin.protocolVersion ||
+      projectConnectorCapability(manifest).manifestSha256 !== pin.manifestSha256
+    ) {
+      throw new SqliteTemplateValidationError(
+        `Connector column ${column.name} does not match its pinned manifest.`
+      );
+    }
+    const action = manifest.actions.find(
+      (candidate) => candidate.id === configuration.data.actionId
+    );
+    if (
+      !action ||
+      action.cellOutput.valueType !== configuration.data.outputValueType
+    ) {
+      throw new SqliteTemplateValidationError(
+        `Connector column ${column.name} does not match its pinned action.`
+      );
+    }
     const requirementId = randomUUID();
     return [
       {
         columnId: column.id,
         requirement: {
-          actionId: configuration.data.actionId,
-          connectorId: configuration.data.connectorId,
-          connectorVersion: pin.connectorVersion,
-          credentialRequired: configuration.data.credentialId !== null,
+          actionId: action.id,
+          connectorId: manifest.id,
+          connectorVersion: manifest.version,
+          credentialRequired: manifest.credentialRequired,
           id: requirementId,
           manifestSha256: pin.manifestSha256,
-          protocolVersion: pin.protocolVersion,
+          protocolVersion: manifest.protocolVersion,
         },
       },
     ];
