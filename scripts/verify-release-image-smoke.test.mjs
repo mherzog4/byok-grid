@@ -286,10 +286,23 @@ describe('multi-architecture release image smoke', () => {
       assert.equal(readFileSync(sentinel, 'utf8'), 'imported');
 
       const dockerfile = readFileSync('Dockerfile', 'utf8');
+      const workflowWorkerModulesCopy =
+        /COPY --from=worker-dependencies --chown=node:node \/app\/apps\/workflow-worker\/node_modules \.\/apps\/workflow-worker\/node_modules/u;
       assert.match(
-        dockerfile,
-        /COPY --from=worker-dependencies --chown=node:node \/app\/apps\/workflow-worker\/node_modules \.\/apps\/workflow-worker\/node_modules/u
+        dockerStage(dockerfile, 'workflow-worker'),
+        workflowWorkerModulesCopy
       );
+      for (const target of [
+        'worker-runtime',
+        'analytics-projector',
+        'migration',
+        'maintenance',
+      ]) {
+        assert.doesNotMatch(
+          dockerStage(dockerfile, target),
+          workflowWorkerModulesCopy
+        );
+      }
       assert.match(
         dockerfile,
         /COPY --from=worker-dependencies --chown=node:node \/app\/packages\/connectors\/node_modules \.\/packages\/connectors\/node_modules/u
@@ -362,4 +375,13 @@ describe('multi-architecture release image smoke', () => {
 
 function imageResponse(target) {
   return JSON.stringify({ marker: IMAGE_SMOKE_READY_MARKER, target });
+}
+
+function dockerStage(dockerfile, target) {
+  const marker = ` AS ${target}\n`;
+  const start = dockerfile.indexOf(marker);
+  assert.notEqual(start, -1, `missing Dockerfile stage: ${target}`);
+  const bodyStart = start + marker.length;
+  const end = dockerfile.indexOf('\nFROM ', bodyStart);
+  return dockerfile.slice(bodyStart, end === -1 ? undefined : end);
 }
