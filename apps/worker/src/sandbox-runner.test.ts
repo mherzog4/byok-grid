@@ -1,4 +1,8 @@
-import { ConnectorError } from '@byok-grid/connectors';
+import {
+  ConnectorError,
+  MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES,
+  MAXIMUM_SANDBOX_INVOCATION_BYTES,
+} from '@byok-grid/connectors';
 import { describe, expect, it, vi } from 'vitest';
 import {
   executeSandboxConnector,
@@ -200,6 +204,84 @@ describe('sandbox connector effect loop', () => {
     ).rejects.toMatchObject({
       code: 'policy',
     } satisfies Partial<ConnectorError>);
+    expect(egressFetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects an oversized write continuation before egress', async () => {
+    const runnerFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        protocolVersion: '1.0',
+        step: {
+          kind: 'http_request',
+          request: {
+            bodyBase64: Buffer.from('{}').toString('base64'),
+            headers: {},
+            method: 'POST',
+            url: 'https://api.example.com/v1/write',
+          },
+          state: 'x'.repeat(MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES - 1),
+        },
+      })
+    );
+    const egressFetch = vi.fn<typeof fetch>();
+
+    await expect(
+      executeSandboxConnector(execution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'upstream', retryable: false });
+    expect(egressFetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a write continuation whose host envelope exceeds the invocation cap', async () => {
+    const emptyInvocation = {
+      actionId: execution.actionId,
+      connectorId: execution.connectorId,
+      connectorVersion: execution.connectorVersion,
+      continuation: null,
+      credential: execution.credential,
+      expectedArtifactSha256: execution.artifactSha256,
+      expectedPublisherKeyIds: [...execution.publisherKeyIds].sort(),
+      expectedRegistrySha256: execution.registrySha256,
+      input: '',
+      protocolVersion: execution.protocolVersion,
+      runId: execution.runId,
+    };
+    const initialEnvelopeBytes = Buffer.byteLength(
+      JSON.stringify(emptyInvocation)
+    );
+    const oversizedEnvelopeExecution = {
+      ...execution,
+      input: 'x'.repeat(
+        MAXIMUM_SANDBOX_INVOCATION_BYTES - initialEnvelopeBytes
+      ),
+      inputSchema: { type: 'string' },
+    } as const;
+    const runnerFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        protocolVersion: '1.0',
+        step: {
+          kind: 'http_request',
+          request: {
+            bodyBase64: Buffer.from('{}').toString('base64'),
+            headers: {},
+            method: 'POST',
+            url: 'https://api.example.com/v1/write',
+          },
+          state: null,
+        },
+      })
+    );
+    const egressFetch = vi.fn<typeof fetch>();
+
+    await expect(
+      executeSandboxConnector(oversizedEnvelopeExecution, runner, {
+        egressFetch,
+        runnerFetch,
+      })
+    ).rejects.toMatchObject({ code: 'upstream', retryable: false });
+    expect(runnerFetch).toHaveBeenCalledOnce();
     expect(egressFetch).not.toHaveBeenCalled();
   });
 

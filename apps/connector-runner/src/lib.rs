@@ -24,10 +24,11 @@ const MAX_INVOCATION_JSON_DEPTH: usize = 32;
 const MAX_INVOCATION_ARRAY_ENTRIES: usize = 131_072;
 const MAX_INVOCATION_OBJECT_ENTRIES: usize = 65_536;
 const MAX_INVOCATION_VALUE_NODES: usize = 262_144;
+const MAX_HTTP_CONTINUATION_STATE_BYTES: usize = 256 * 1_024;
 // The ABI needs one indirect-call table, not an unbounded host allocation.
 const MAX_TABLE_ELEMENTS: usize = 10_000;
-// Reserve room for the response wrapper added around guest continuation state.
-const HTTP_CONTINUATION_OVERHEAD_NODES: usize = 256;
+// continuation + response + bodyBase64 + headers + status.
+const HTTP_CONTINUATION_OVERHEAD_NODES: usize = 5;
 
 #[derive(Clone, Debug)]
 pub struct RegistryTrustPolicy {
@@ -136,7 +137,7 @@ struct RegistrySignatureEntry {
     signature: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct InvocationEnvelope {
     action_id: String,
@@ -296,7 +297,6 @@ impl ConnectorRunner {
             .end()
             .context("connector invocation is invalid JSON")?;
         validate_invocation(&invocation)?;
-        let protocol_version = invocation.protocol_version.clone();
         let key = ConnectorKey {
             id: invocation.connector_id.clone(),
             version: invocation.connector_version.clone(),
@@ -346,7 +346,7 @@ impl ConnectorRunner {
         }
         let mut output = vec![0; output_length];
         memory.read(&store, output_pointer, &mut output)?;
-        validate_result(&output, &protocol_version)?;
+        validate_result(&output, &invocation)?;
         Ok(output)
     }
 }
@@ -878,14 +878,15 @@ fn validate_invocation_value_complexity(
     visit(value, 1, max_depth, max_nodes, &mut 0)
 }
 
-fn validate_result(output: &[u8], protocol_version: &str) -> Result<()> {
+fn validate_result(output: &[u8], invocation: &InvocationEnvelope) -> Result<()> {
     let result: Value =
         serde_json::from_slice(output).context("connector returned invalid JSON")?;
     let object = result
         .as_object()
         .context("connector result must be an object")?;
     if object.len() != 2
-        || object.get("protocolVersion").and_then(Value::as_str) != Some(protocol_version)
+        || object.get("protocolVersion").and_then(Value::as_str)
+            != Some(invocation.protocol_version.as_str())
     {
         bail!("connector result has an invalid protocol envelope");
     }
@@ -916,17 +917,21 @@ fn validate_result(output: &[u8], protocol_version: &str) -> Result<()> {
                             "upstream",
                         ]
                         .contains(&code)
-                            || (protocol_version == SANDBOX_PROTOCOL_VERSION && code == "unknown")
+                            || (invocation.protocol_version == SANDBOX_PROTOCOL_VERSION
+                                && code == "unknown")
                     }) =>
         {
             Ok(())
         }
-        Some("http_request") => validate_http_step(step),
+        Some("http_request") => validate_http_step(step, invocation),
         _ => bail!("connector returned an invalid step"),
     }
 }
 
-fn validate_http_step(step: &serde_json::Map<String, Value>) -> Result<()> {
+fn validate_http_step(
+    step: &serde_json::Map<String, Value>,
+    invocation: &InvocationEnvelope,
+) -> Result<()> {
     if step.len() != 3 || !step.contains_key("state") {
         bail!("connector returned an invalid HTTP step");
     }
@@ -969,11 +974,27 @@ fn validate_http_step(step: &serde_json::Map<String, Value>) -> Result<()> {
     {
         bail!("connector HTTP request has an invalid body or headers");
     }
+    validate_http_continuation(invocation, &step["state"])
+}
+
+fn validate_http_continuation(invocation: &InvocationEnvelope, state: &Value) -> Result<()> {
     validate_invocation_value_complexity(
-        &step["state"],
+        state,
         MAX_INVOCATION_JSON_DEPTH - 2,
         MAX_INVOCATION_VALUE_NODES - HTTP_CONTINUATION_OVERHEAD_NODES,
     )?;
+    if serde_json::to_vec(state)?.len() > MAX_HTTP_CONTINUATION_STATE_BYTES {
+        bail!("connector HTTP continuation state exceeds the JSON byte limit");
+    }
+
+    let mut next_invocation = invocation.clone();
+    next_invocation.continuation = serde_json::json!({
+        "response": {"bodyBase64": "", "headers": {}, "status": 100},
+        "state": state,
+    });
+    if serde_json::to_vec(&next_invocation)?.len() > MAX_INVOCATION_BYTES {
+        bail!("connector HTTP continuation cannot fit in the next invocation");
+    }
     Ok(())
 }
 
@@ -1284,24 +1305,75 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unusable_http_continuation_before_egress() {
-        let output = serde_json::to_vec(&serde_json::json!({
-            "protocolVersion": SANDBOX_PROTOCOL_VERSION,
-            "step": {
-                "kind": "http_request",
-                "request": {
-                    "bodyBase64": null,
-                    "headers": {},
-                    "method": "POST",
-                    "url": "https://example.com/write",
-                },
-                "state": vec![Value::Null; 131_073],
-            },
-        }))
+    fn validates_http_continuation_serialized_byte_boundaries() {
+        let invocation = test_invocation(SANDBOX_PROTOCOL_VERSION);
+        let exact_ascii = Value::String("x".repeat(MAX_HTTP_CONTINUATION_STATE_BYTES - 2));
+        assert_eq!(
+            serde_json::to_vec(&exact_ascii).unwrap().len(),
+            MAX_HTTP_CONTINUATION_STATE_BYTES
+        );
+        validate_result(
+            &http_request_result(SANDBOX_PROTOCOL_VERSION, &exact_ascii),
+            &invocation,
+        )
         .unwrap();
 
-        let error = validate_result(&output, SANDBOX_PROTOCOL_VERSION).unwrap_err();
-        assert!(error.to_string().contains("too complex"));
+        let one_byte_over = Value::String("x".repeat(MAX_HTTP_CONTINUATION_STATE_BYTES - 1));
+        assert_eq!(
+            serde_json::to_vec(&one_byte_over).unwrap().len(),
+            MAX_HTTP_CONTINUATION_STATE_BYTES + 1
+        );
+        assert!(
+            validate_result(
+                &http_request_result(SANDBOX_PROTOCOL_VERSION, &one_byte_over),
+                &invocation,
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("JSON byte limit")
+        );
+
+        let exact_utf8 = Value::String(format!(
+            "{}aa",
+            "😀".repeat((MAX_HTTP_CONTINUATION_STATE_BYTES - 4) / 4)
+        ));
+        assert_eq!(
+            serde_json::to_vec(&exact_utf8).unwrap().len(),
+            MAX_HTTP_CONTINUATION_STATE_BYTES
+        );
+        validate_http_continuation(&invocation, &exact_utf8).unwrap();
+
+        let escaped = Value::String("\"".repeat(MAX_HTTP_CONTINUATION_STATE_BYTES / 2));
+        assert!(escaped.as_str().unwrap().len() < MAX_HTTP_CONTINUATION_STATE_BYTES);
+        assert!(
+            validate_http_continuation(&invocation, &escaped)
+                .unwrap_err()
+                .to_string()
+                .contains("JSON byte limit")
+        );
+    }
+
+    #[test]
+    fn validates_http_continuation_against_the_next_host_invocation() {
+        let state = Value::Null;
+        let mut exact = test_invocation(SANDBOX_PROTOCOL_VERSION);
+        exact.input = Value::String(String::new());
+        let mut measured = exact.clone();
+        measured.continuation = serde_json::json!({
+            "response": {"bodyBase64": "", "headers": {}, "status": 100},
+            "state": state,
+        });
+        let overhead = serde_json::to_vec(&measured).unwrap().len();
+        exact.input = Value::String("x".repeat(MAX_INVOCATION_BYTES - overhead));
+        validate_http_continuation(&exact, &state).unwrap();
+
+        exact.input = Value::String(format!("{}x", exact.input.as_str().unwrap()));
+        assert!(
+            validate_http_continuation(&exact, &state)
+                .unwrap_err()
+                .to_string()
+                .contains("next invocation")
+        );
     }
 
     #[test]
@@ -1342,10 +1414,16 @@ mod tests {
     fn versions_unknown_failures_without_rewriting_legacy_results() {
         let unknown =
             br#"{"protocolVersion":"1.1","step":{"code":"unknown","kind":"failure","message":"unknown","retryable":false}}"#;
-        validate_result(unknown, SANDBOX_PROTOCOL_VERSION).unwrap();
+        validate_result(unknown, &test_invocation(SANDBOX_PROTOCOL_VERSION)).unwrap();
         let legacy_unknown =
             br#"{"protocolVersion":"1.0","step":{"code":"unknown","kind":"failure","message":"unknown","retryable":false}}"#;
-        assert!(validate_result(legacy_unknown, LEGACY_SANDBOX_PROTOCOL_VERSION).is_err());
+        assert!(
+            validate_result(
+                legacy_unknown,
+                &test_invocation(LEGACY_SANDBOX_PROTOCOL_VERSION)
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -1747,6 +1825,29 @@ mod tests {
         }
         value.push(']');
         value
+    }
+
+    fn http_request_result(protocol_version: &str, state: &Value) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "protocolVersion": protocol_version,
+            "step": {
+                "kind": "http_request",
+                "request": {
+                    "bodyBase64": null,
+                    "headers": {},
+                    "method": "POST",
+                    "url": "https://example.com/write",
+                },
+                "state": state,
+            },
+        }))
+        .unwrap()
+    }
+
+    fn test_invocation(protocol_version: &str) -> InvocationEnvelope {
+        let mut value = invocation_value("reference", "lookup", &"a".repeat(64), None, &[]);
+        value["protocolVersion"] = Value::String(protocol_version.into());
+        serde_json::from_value(value).unwrap()
     }
 
     fn fixture_runner(output: &str) -> (ConnectorRunner, String) {

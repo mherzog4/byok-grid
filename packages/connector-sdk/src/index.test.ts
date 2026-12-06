@@ -4,6 +4,8 @@ import {
   CONNECTOR_PROTOCOL_VERSION,
   CONNECTOR_SANDBOX_PROTOCOL_VERSION,
   ConnectorError,
+  MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES,
+  MAXIMUM_SANDBOX_INVOCATION_BYTES,
   canonicalizeConnectorManifest,
   classifyConnectorResult,
   connectorManifestSchema,
@@ -13,6 +15,7 @@ import {
   extractConnectorCellValue,
   sandboxConnectorInvocationSchema,
   sandboxConnectorResultSchema,
+  sandboxHttpContinuationFitsInvocation,
 } from './index';
 
 const credentialSchema = z.strictObject({ apiKey: z.string().min(1) });
@@ -235,6 +238,96 @@ describe('connector protocol', () => {
           state: null,
         },
       }).success
+    ).toBe(false);
+  });
+
+  it('measures continuation state as canonical UTF-8 JSON', () => {
+    const result = (state: string) => ({
+      protocolVersion: CONNECTOR_SANDBOX_PROTOCOL_VERSION,
+      step: {
+        kind: 'http_request' as const,
+        request: {
+          bodyBase64: null,
+          headers: {},
+          method: 'POST' as const,
+          url: 'https://api.example.com/write',
+        },
+        state,
+      },
+    });
+    const exactAscii = 'x'.repeat(MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES - 2);
+    expect(new TextEncoder().encode(JSON.stringify(exactAscii))).toHaveLength(
+      MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES
+    );
+    expect(
+      sandboxConnectorResultSchema.safeParse(result(exactAscii)).success
+    ).toBe(true);
+
+    const oneByteOver = `${exactAscii}x`;
+    expect(new TextEncoder().encode(JSON.stringify(oneByteOver))).toHaveLength(
+      MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES + 1
+    );
+    expect(
+      sandboxConnectorResultSchema.safeParse(result(oneByteOver)).success
+    ).toBe(false);
+
+    const exactUtf8 = `${'😀'.repeat(
+      (MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES - 4) / 4
+    )}aa`;
+    expect(new TextEncoder().encode(JSON.stringify(exactUtf8))).toHaveLength(
+      MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES
+    );
+    expect(
+      sandboxConnectorResultSchema.safeParse(result(exactUtf8)).success
+    ).toBe(true);
+
+    const escapingExpansion = '"'.repeat(
+      MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES / 2
+    );
+    expect(new TextEncoder().encode(escapingExpansion).byteLength).toBeLessThan(
+      MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES
+    );
+    expect(
+      sandboxConnectorResultSchema.safeParse(result(escapingExpansion)).success
+    ).toBe(false);
+  });
+
+  it('measures the required continuation wrapper against the invocation cap', () => {
+    const empty = sandboxConnectorInvocationSchema.parse({
+      actionId: 'lookup',
+      connectorId: 'community_example',
+      connectorVersion: '1.0.0',
+      continuation: null,
+      credential: { apiKey: 'secret' },
+      expectedArtifactSha256: 'a'.repeat(64),
+      expectedPublisherKeyIds: ['publisher_a'],
+      expectedRegistrySha256: 'b'.repeat(64),
+      input: '',
+      protocolVersion: CONNECTOR_SANDBOX_PROTOCOL_VERSION,
+      runId: '10000000-0000-4000-8000-000000000001',
+    });
+    const minimumNextInvocationBytes = new TextEncoder().encode(
+      JSON.stringify({
+        ...empty,
+        continuation: {
+          response: { bodyBase64: '', headers: {}, status: 100 },
+          state: null,
+        },
+      })
+    ).byteLength;
+    const exact = {
+      ...empty,
+      input: 'x'.repeat(
+        MAXIMUM_SANDBOX_INVOCATION_BYTES - minimumNextInvocationBytes
+      ),
+    };
+
+    expect(sandboxHttpContinuationFitsInvocation(exact, null)).toBe(true);
+    expect(
+      sandboxHttpContinuationFitsInvocation(
+        { ...exact, input: `${exact.input}x` },
+        null
+      )
     ).toBe(false);
   });
 

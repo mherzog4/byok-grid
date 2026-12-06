@@ -69,8 +69,12 @@ containing an HTTPS request and JSON continuation state. The Node worker checks
 the request against the action's fixed host list, forbids user-info and
 nonstandard ports, removes hop-by-hop/proxy headers, disables redirects, limits
 headers and bodies, and performs the request through the existing DNS-pinned
-private-network-denying dispatcher. The bounded response is base64-encoded and
-returned to the next guest invocation. A default four-effect budget prevents
+private-network-denying dispatcher. Before the runner returns an HTTP effect, it
+canonical-serializes continuation state against the 256 KiB editable JSON
+contract and proves that the state plus the required response and host envelope
+fits the one MiB invocation limit. The SDK and worker enforce the same contract
+before egress. The bounded response is base64-encoded and returned to the next
+guest invocation. A default four-effect budget prevents
 one cell from amplifying into an unbounded number of provider calls. GET
 transport and upstream failures can be retried. For POST, PATCH, PUT, and
 DELETE, transport ambiguity, 429, 5xx, or a later runner RPC failure is a

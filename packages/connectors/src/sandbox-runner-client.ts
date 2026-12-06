@@ -1,15 +1,16 @@
 import { createHmac } from 'node:crypto';
 import {
   ConnectorError,
+  MAXIMUM_SANDBOX_INVOCATION_BYTES,
   type ConnectorHostPolicy,
   type ConnectorJsonValue,
   type SandboxConnectorInvocation,
   sandboxConnectorResultSchema,
+  sandboxHttpContinuationFitsInvocation,
 } from '@byok-grid/connector-sdk';
 import { z } from 'zod';
 import { sandboxJsonSchemaMatches } from './sandbox-schema';
 
-const MAXIMUM_RPC_BYTES = 1_048_576;
 const MAXIMUM_UPSTREAM_BYTES = 1_048_576;
 const FORBIDDEN_REQUEST_HEADERS = new Set([
   'connection',
@@ -118,22 +119,23 @@ export async function executeSandboxConnector(
 
   try {
     for (let stepNumber = 0; stepNumber <= effectBudget; stepNumber += 1) {
+      const invocation = {
+        actionId: execution.actionId,
+        connectorId: execution.connectorId,
+        connectorVersion: execution.connectorVersion,
+        continuation,
+        credential: execution.credential,
+        expectedArtifactSha256: execution.artifactSha256,
+        expectedPublisherKeyIds: [...execution.publisherKeyIds].sort(),
+        expectedRegistrySha256: execution.registrySha256,
+        input: execution.input,
+        protocolVersion: execution.protocolVersion,
+        runId: execution.runId,
+      } satisfies SandboxConnectorInvocation;
       let result;
       try {
         result = await invokeRunner(
-          {
-            actionId: execution.actionId,
-            connectorId: execution.connectorId,
-            connectorVersion: execution.connectorVersion,
-            continuation,
-            credential: execution.credential,
-            expectedArtifactSha256: execution.artifactSha256,
-            expectedPublisherKeyIds: [...execution.publisherKeyIds].sort(),
-            expectedRegistrySha256: execution.registrySha256,
-            input: execution.input,
-            protocolVersion: execution.protocolVersion,
-            runId: execution.runId,
-          },
+          invocation,
           runner,
           dependencies.runnerFetch ?? globalThis.fetch
         );
@@ -180,6 +182,15 @@ export async function executeSandboxConnector(
         throw new ConnectorError(
           'policy',
           'The sandbox connector exceeded its HTTP effect budget.',
+          false
+        );
+      }
+      if (
+        !sandboxHttpContinuationFitsInvocation(invocation, result.step.state)
+      ) {
+        throw new ConnectorError(
+          'upstream',
+          'The sandbox connector continuation cannot fit in the next invocation.',
           false
         );
       }
@@ -325,7 +336,7 @@ async function invokeRunner(
   runnerFetch: typeof globalThis.fetch
 ) {
   const body = JSON.stringify(invocation);
-  if (Buffer.byteLength(body) > MAXIMUM_RPC_BYTES) {
+  if (Buffer.byteLength(body) > MAXIMUM_SANDBOX_INVOCATION_BYTES) {
     throw new ConnectorError(
       'invalid_input',
       'The sandbox connector invocation is too large.',
@@ -365,7 +376,10 @@ async function invokeRunner(
       response.status >= 500
     );
   }
-  const bytes = await readBodyWithinLimit(response, MAXIMUM_RPC_BYTES);
+  const bytes = await readBodyWithinLimit(
+    response,
+    MAXIMUM_SANDBOX_INVOCATION_BYTES
+  );
   let value: unknown;
   try {
     value = JSON.parse(Buffer.from(bytes).toString('utf8'));
