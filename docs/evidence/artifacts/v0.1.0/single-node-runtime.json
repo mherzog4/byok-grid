@@ -1,22 +1,158 @@
 {
-  "candidate": "8d65d5fdfbaf0e96cad6306d145028da6fba6fdd",
+  "candidateCommit": "dddbb9c97233de1e935969503aacdefbf551b8cf",
+  "gateId": "single-node-runtime",
   "markers": [
     "BYOK_GRID_DRAIN_DRILL_PASSED",
     "BYOK_GRID_DRAIN_SIGNAL_COMPLETE",
     "BYOK_GRID_WEB_DRAIN_DRILL_PASSED"
   ],
-  "verifiedAt": "2026-12-06T17:49:02.422Z",
-  "version": "0.1.0-rc.8",
-  "webDrain": {
-    "exitCode": 143,
-    "listenerCloseMilliseconds": 32,
-    "newConnectionsRejectedBeforeCompletion": true,
-    "responseStatus": 200
+  "producerRecords": [
+    {
+      "marker": "BYOK_GRID_DRAIN_DRILL_PASSED",
+      "rows": 500,
+      "steps": 100
+    },
+    {
+      "drainMs": 4388,
+      "marker": "BYOK_GRID_DRAIN_SIGNAL_COMPLETE"
+    },
+    {
+      "exitCode": 143,
+      "listenerCloseMilliseconds": 6,
+      "marker": "BYOK_GRID_WEB_DRAIN_DRILL_PASSED",
+      "newConnectionsRejectedBeforeCompletion": true,
+      "responseStatus": 200
+    }
+  ],
+  "rawLogs": [
+    {
+      "path": "raw/preflight.log",
+      "sha256": "031c303e0ece6aa83cf20f280fda2fabac5350fb3e013ba42495616555db47e4",
+      "sizeBytes": 276
+    },
+    {
+      "path": "raw/compose-up.log",
+      "sha256": "0871642179642dabf251aedd215686f17a88e724065ad49fe4741f1d84e4a40e",
+      "sizeBytes": 28660
+    },
+    {
+      "path": "raw/docker-networks-before.log",
+      "sha256": "bbd03eeb754adef463f0918dbb0d3f490e6c3b5ecb9b811c9d3586f0f8daebc2",
+      "sizeBytes": 1859
+    },
+    {
+      "path": "raw/docker-network-prune.log",
+      "sha256": "18bc37aba906cf8fc7ec7f1084e6981ed2ab0232f4200279d5a587e21363d6b0",
+      "sizeBytes": 969
+    },
+    {
+      "path": "raw/compose-up-retry.log",
+      "sha256": "ca3090d2ae7af2bc78605529a58d256a0fe0e42747cf3c5e3cc8cabf5e603ecf",
+      "sizeBytes": 1239
+    },
+    {
+      "path": "raw/default-topology-ready.log",
+      "sha256": "071dde23b18ec4d62c5764d5a8bae40204942673ab1ca359cbb73b8300d2bd8e",
+      "sizeBytes": 1166
+    },
+    {
+      "path": "raw/workflow-drain.log",
+      "sha256": "35f20f3cba50d0667c71558b169319b5bf67cae281bff6204b53583acf907ed2",
+      "sizeBytes": 5767
+    },
+    {
+      "path": "raw/web-standalone-extract.log",
+      "sha256": "bab4adb12f292ec4250146c1ae861990f42267fe4a21acc4ec07bd3c5e798eee",
+      "sizeBytes": 199
+    },
+    {
+      "path": "raw/web-drain.log",
+      "sha256": "13d531b5440bf181e75098cd59ce3b3bfff857c197f57181e317bb2cb9f5b91f",
+      "sizeBytes": 234
+    },
+    {
+      "path": "raw/exact-marker-records.json",
+      "sha256": "8d376efe3d6e3948012157fedc6a3cc0e57cec4b43a8696a0d5148e76d578514",
+      "sizeBytes": 718
+    },
+    {
+      "path": "raw/post-drain-web-health.json",
+      "sha256": "e0d7841a8d233ff80217122960c06187c6784aa3894c7c279ea5eaeb72bc1373",
+      "sizeBytes": 59
+    },
+    {
+      "path": "raw/post-drain-worker-metrics.json",
+      "sha256": "fd44f71ffdee822a4672b29cdbe3273d9283e7e3d7aa0e77965e4c393f023480",
+      "sizeBytes": 207
+    },
+    {
+      "path": "raw/runtime-gate-completion.log",
+      "sha256": "9676ac3125084eb4030684551a5437067b1333e23fd10d5b3e3c847572c758a6",
+      "sizeBytes": 790
+    },
+    {
+      "path": "raw/compose-runtime-logs.log",
+      "sha256": "3508c8fb45b283c3287505e26d41259ed70523765f253770824aedf06199fde9",
+      "sizeBytes": 544
+    },
+    {
+      "path": "raw/runtime-image-identities.jsonl",
+      "sha256": "13c29baf8bf66d1482ac985845d136021803c82b5f85f2952cd770cd1888524a",
+      "sizeBytes": 1229
+    },
+    {
+      "path": "raw/safety-scan.log",
+      "sha256": "3fbe578734a553c817eefc417673c449856f7eed65c6308aef1629efb9e81280",
+      "sizeBytes": 93
+    },
+    {
+      "path": "raw/cleanup.log",
+      "sha256": "451e44df4883e98be76675c857b6e71b0f1d11a4b4ea2ec5419ddc75fcaa994a",
+      "sizeBytes": 1648
+    }
+  ],
+  "releaseVersion": "0.1.0-rc.9",
+  "schemaVersion": 1,
+  "setup": {
+    "composeProject": "byok-grid-rc9-evidence",
+    "database": "SQLite named volume",
+    "firstNetworkCreateAttempt": "failed before container start because Docker address pools were exhausted",
+    "freshVolume": true,
+    "recovery": "pruned unused Docker networks, then created a fresh isolated project network and volume",
+    "web": "production image compiled Next.js standalone server",
+    "workflowExecutionDriver": "local"
   },
-  "workflowDrain": {
-    "drainMilliseconds": 3397,
-    "rows": 500,
-    "steps": 100,
-    "workerRestartedHealthy": true
-  }
+  "verification": {
+    "candidateExact": true,
+    "postDrainWebHealth": {
+      "configuration": "valid",
+      "database": "sqlite",
+      "status": "ok"
+    },
+    "postDrainWorkerMetrics": {
+      "ok": true,
+      "required": [
+        {
+          "name": "byok_grid_workflow_runs",
+          "present": true
+        },
+        {
+          "name": "byok_grid_workflow_queue_oldest_age_seconds",
+          "present": true
+        },
+        {
+          "name": "byok_grid_outbox_unpublished_events",
+          "present": true
+        }
+      ]
+    },
+    "workflowInFlightRecord": {
+      "marker": "BYOK_GRID_DRAIN_DRILL_IN_FLIGHT",
+      "rowCount": 500,
+      "runId": "729ce2cb-04e2-4bde-a5cb-8154ece9d117"
+    },
+    "workflowRows": 500,
+    "workflowSteps": 100
+  },
+  "verifiedAt": "2026-12-06T21:32:56.759Z"
 }

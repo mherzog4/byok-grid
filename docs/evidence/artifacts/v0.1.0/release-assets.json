@@ -1,20 +1,10 @@
 {
   "assetAttestationsVerified": 6,
-  "bundle": {
-    "assets": 6,
-    "images": 7,
-    "marker": "BYOK_GRID_RELEASE_BUNDLE_VERIFIED",
-    "smokeRecords": 14
-  },
+  "bundle": {"assets": 6, "images": 7, "marker": "BYOK_GRID_RELEASE_BUNDLE_VERIFIED", "smokeRecords": 14},
   "imageAttestationsVerified": 7,
-  "publishedRelease": {
-    "assets": 6,
-    "immutable": true,
-    "marker": "BYOK_GRID_PUBLISHED_RELEASE_VERIFIED",
-    "prerelease": true
-  },
-  "release": "https://github.com/mherzog4/byok-grid/releases/tag/v0.1.0-rc.8",
-  "releaseRun": "https://github.com/mherzog4/byok-grid/actions/runs/47673220804",
-  "verifiedAt": "2026-12-06T18:06:44.670Z",
-  "version": "0.1.0-rc.8"
+  "publishedRelease": {"assets": 6, "immutable": true, "marker": "BYOK_GRID_PUBLISHED_RELEASE_VERIFIED", "prerelease": true},
+  "release": "https://github.com/mherzog4/byok-grid/releases/tag/v0.1.0-rc.9",
+  "releaseRun": "https://github.com/mherzog4/byok-grid/actions/runs/47695789240",
+  "verifiedAt": "2026-12-06T21:36:12.769Z",
+  "version": "0.1.0-rc.9"
 }

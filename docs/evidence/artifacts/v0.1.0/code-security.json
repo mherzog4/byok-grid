@@ -1,13 +1,13 @@
 {
-  "candidate": "8d65d5fdfbaf0e96cad6306d145028da6fba6fdd",
-  "checkedAt": "2026-12-06T18:06:44.670Z",
+  "candidate": "dddbb9c97233de1e935969503aacdefbf551b8cf",
+  "checkedAt": "2026-12-06T21:36:12.769Z",
   "codeScanningOpenAlerts": 0,
   "dependabotOpenAlerts": 0,
   "dependencyReviewConclusion": "success",
-  "pullRequest": "https://github.com/mherzog4/byok-grid/pull/115",
-  "requiredCiRun": "https://github.com/mherzog4/byok-grid/actions/runs/47609335898",
-  "requiredSecurityRun": "https://github.com/mherzog4/byok-grid/actions/runs/47609335942",
+  "pullRequest": "https://github.com/mherzog4/byok-grid/pull/118",
+  "requiredCiRun": "https://github.com/mherzog4/byok-grid/actions/runs/47691873667",
+  "requiredSecurityRun": "https://github.com/mherzog4/byok-grid/actions/runs/47691873677",
   "rustSecAuditConclusion": "success",
   "secretScanningOpenAlerts": 0,
-  "version": "0.1.0-rc.8"
+  "version": "0.1.0-rc.9"
 }

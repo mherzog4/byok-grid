@@ -1,51 +1,183 @@
 {
-  "backup": {
-    "migrationCount": 14,
-    "sha256": "26eabeb2c92fe0ac66457621f6407bce9167eef382aa063dcfad715a274ec96f",
-    "sizeBytes": 1019904,
-    "verifiedAt": "2026-12-06T17:49:10.483Z"
+  "candidateCommit": "dddbb9c97233de1e935969503aacdefbf551b8cf",
+  "gateId": "sqlite-backup-restore",
+  "markers": [],
+  "rawLogs": [
+    {
+      "path": "raw/preflight.log",
+      "sha256": "031c303e0ece6aa83cf20f280fda2fabac5350fb3e013ba42495616555db47e4",
+      "sizeBytes": 276
+    },
+    {
+      "path": "raw/sqlite-seed.log",
+      "sha256": "99d318175469801dd61eb518de8d79f4c40d2de696a9ebfeab626cd0382b4a33",
+      "sizeBytes": 1687
+    },
+    {
+      "path": "raw/sqlite-online-read-probe.log",
+      "sha256": "18e925de426ddc8b0783ad06bebbff73cd756f21f00f80cc8b5d1cc691135ca4",
+      "sizeBytes": 1136
+    },
+    {
+      "path": "raw/sqlite-backup-cli.log",
+      "sha256": "447f563dcf0465e88200fddf876f62df60fd66097c46e26c4c9567abc5522ee7",
+      "sizeBytes": 587
+    },
+    {
+      "path": "raw/sqlite-backup-independent-cli-verify.log",
+      "sha256": "c5f97ae253ac461973a3ebd9c12d7cfc4c6c16ff95ff8f2aa216cdcb17a596af",
+      "sizeBytes": 532
+    },
+    {
+      "path": "raw/sqlite-restore-cli.log",
+      "sha256": "cbd59cb996e6428635809a93bb9e8ab2963d915d4cdf4569aad19ea2b56f8551",
+      "sizeBytes": 639
+    },
+    {
+      "path": "raw/sqlite-restored-independent-cli-verify.log",
+      "sha256": "8b9dc098fc5081a5c1a689a7d677bf0a7e365a2e3fec34bda50ba4cac6be9324",
+      "sizeBytes": 544
+    },
+    {
+      "path": "raw/sqlite-integrity-fk-migrations.log",
+      "sha256": "f3a0cbcc64b1cac5a1ea298d4cb4173263e94a691e716c2f820bc0a2938c55f9",
+      "sizeBytes": 251
+    },
+    {
+      "path": "raw/sqlite-source-final.jsonl",
+      "sha256": "f773c08137eaa5336ff1dcc61f98798e49d30f25949f18bc61254e660106ee72",
+      "sizeBytes": 1606
+    },
+    {
+      "path": "raw/sqlite-backup-final.jsonl",
+      "sha256": "497ba61ed8949f364ef569701632344aaabdf576630cdfd00087cd38d5a292b0",
+      "sizeBytes": 1612
+    },
+    {
+      "path": "raw/sqlite-restored-final.jsonl",
+      "sha256": "74026c7e4dc315cafea83c4a64112a3a6c4f9ec44e1a68a0ed73731c46a37877",
+      "sizeBytes": 1618
+    },
+    {
+      "path": "raw/sqlite-equality.log",
+      "sha256": "7bc3ca6520fb9304e9f8a079442854b9a76d8c67f971cbdc36ff47bb10ff35ee",
+      "sizeBytes": 336
+    },
+    {
+      "path": "raw/sqlite-gate-completion.log",
+      "sha256": "ff045a6a4da4595227c28350fe50b903492d104066ea3654f84b5e1041eb79b4",
+      "sizeBytes": 47
+    },
+    {
+      "path": "raw/safety-scan.log",
+      "sha256": "3fbe578734a553c817eefc417673c449856f7eed65c6308aef1629efb9e81280",
+      "sizeBytes": 93
+    },
+    {
+      "path": "raw/cleanup.log",
+      "sha256": "451e44df4883e98be76675c857b6e71b0f1d11a4b4ea2ec5419ddc75fcaa994a",
+      "sizeBytes": 1648
+    }
+  ],
+  "releaseVersion": "0.1.0-rc.9",
+  "schemaVersion": 1,
+  "seed": {
+    "freshDatabase": true,
+    "records": {
+      "users": 1,
+      "workspaceMembers": 1,
+      "workspaces": 1
+    },
+    "syntheticOnly": true
   },
-  "candidate": "8d65d5fdfbaf0e96cad6306d145028da6fba6fdd",
-  "digestEquality": true,
-  "independentVerification": {
-    "sha256": "26eabeb2c92fe0ac66457621f6407bce9167eef382aa063dcfad715a274ec96f",
-    "verifiedAt": "2026-12-06T17:49:14.103Z"
-  },
-  "liveWebAvailable": true,
-  "logicalDigest": {
-    "equal": true,
-    "logicalRowCount": 115,
-    "restoredSha256": "d029bf8e15e564f56ad4a48397e9dc4b4b1139c79062efb796a58684fa58baae",
-    "sourceSha256": "d029bf8e15e564f56ad4a48397e9dc4b4b1139c79062efb796a58684fa58baae",
-    "tableCount": 52
-  },
-  "restore": {
-    "migrationCount": 14,
-    "sha256": "26eabeb2c92fe0ac66457621f6407bce9167eef382aa063dcfad715a274ec96f",
-    "sizeBytes": 1019904,
-    "verifiedAt": "2026-12-06T17:49:17.012Z"
-  },
-  "seededData": {
-    "cells": 15,
-    "columns": 3,
-    "dataTables": 1,
-    "rows": 5,
-    "users": 1,
-    "workspaceMembers": 1,
-    "workspaces": 1
-  },
-  "sourceChecks": {
-    "checkedAt": "2026-12-06T17:49:07.121Z",
+  "verification": {
+    "backup": {
+      "checkedAt": "2026-12-06T21:29:07.868Z",
+      "fileSha256": "68a9b35f27abd54bcc1220289d54ddbc7e15d77615632855d98db957f0662e36",
+      "foreignKeyViolations": 0,
+      "logicalSha256": "2be88147397a9aa9f6553af9d68f634feca5a4258afcee6d5d5bcb843e6a1709",
+      "migrationCount": 14,
+      "quickCheck": [
+        "ok"
+      ],
+      "schemaSha256": "a0263c33f37f263b1047f81671ec9791081232f2c95a4623b664266d1855fe96",
+      "seedPresent": true,
+      "sizeBytes": 978944,
+      "tableCount": 48
+    },
+    "backupCli": {
+      "migrationCount": 14,
+      "path": "/tmp/rc9-runtime-evidence/work/rc9-online-backup.sqlite",
+      "sha256": "68a9b35f27abd54bcc1220289d54ddbc7e15d77615632855d98db957f0662e36",
+      "sizeBytes": 978944,
+      "sourcePath": "/private/tmp/rc9-runtime-evidence/work/rc9-source.sqlite",
+      "verifiedAt": "2026-12-06T21:28:43.922Z"
+    },
+    "backupIndependentCli": {
+      "migrationCount": 14,
+      "path": "/tmp/rc9-runtime-evidence/work/rc9-online-backup.sqlite",
+      "sha256": "68a9b35f27abd54bcc1220289d54ddbc7e15d77615632855d98db957f0662e36",
+      "sizeBytes": 978944,
+      "verifiedAt": "2026-12-06T21:29:05.141Z"
+    },
+    "equality": {
+      "backupRestoreFileSha256Equal": true,
+      "logicalSha256": "2be88147397a9aa9f6553af9d68f634feca5a4258afcee6d5d5bcb843e6a1709",
+      "logicalSha256Equal": true,
+      "migrationCount": 14,
+      "schemaSha256": "a0263c33f37f263b1047f81671ec9791081232f2c95a4623b664266d1855fe96",
+      "schemaSha256Equal": true
+    },
     "foreignKeyViolations": 0,
-    "integrityCheck": "ok",
-    "migrationCount": 14
-  },
-  "restoredChecks": {
-    "checkedAt": "2026-12-06T17:49:22.117Z",
-    "foreignKeyViolations": 0,
-    "integrityCheck": "ok",
+    "integrityCheck": "ok for source, backup, and restored database",
     "migrationCount": 14,
-    "migrationCliCompletedAt": "2026-12-06T17:49:20.404Z"
+    "onlineReadProbe": {
+      "completedReads": 40,
+      "exitCode": 0
+    },
+    "restoreCli": {
+      "migrationCount": 14,
+      "path": "/tmp/rc9-runtime-evidence/work/rc9-isolated-restored.sqlite",
+      "sha256": "68a9b35f27abd54bcc1220289d54ddbc7e15d77615632855d98db957f0662e36",
+      "sizeBytes": 978944,
+      "verifiedAt": "2026-12-06T21:29:06.196Z"
+    },
+    "restored": {
+      "checkedAt": "2026-12-06T21:29:07.935Z",
+      "fileSha256": "68a9b35f27abd54bcc1220289d54ddbc7e15d77615632855d98db957f0662e36",
+      "foreignKeyViolations": 0,
+      "logicalSha256": "2be88147397a9aa9f6553af9d68f634feca5a4258afcee6d5d5bcb843e6a1709",
+      "migrationCount": 14,
+      "quickCheck": [
+        "ok"
+      ],
+      "schemaSha256": "a0263c33f37f263b1047f81671ec9791081232f2c95a4623b664266d1855fe96",
+      "seedPresent": true,
+      "sizeBytes": 978944,
+      "tableCount": 48
+    },
+    "restoredChecksCompletedAt": "2026-12-06T21:29:07.989Z",
+    "restoredIndependentCli": {
+      "migrationCount": 14,
+      "path": "/tmp/rc9-runtime-evidence/work/rc9-isolated-restored.sqlite",
+      "sha256": "68a9b35f27abd54bcc1220289d54ddbc7e15d77615632855d98db957f0662e36",
+      "sizeBytes": 978944,
+      "verifiedAt": "2026-12-06T21:29:07.652Z"
+    },
+    "source": {
+      "checkedAt": "2026-12-06T21:29:07.796Z",
+      "fileSha256": "041629b550280e0060d1d1fe6a568f20a4acdac32d9b7631201c0a051240b1f2",
+      "foreignKeyViolations": 0,
+      "logicalSha256": "2be88147397a9aa9f6553af9d68f634feca5a4258afcee6d5d5bcb843e6a1709",
+      "migrationCount": 14,
+      "quickCheck": [
+        "ok"
+      ],
+      "schemaSha256": "a0263c33f37f263b1047f81671ec9791081232f2c95a4623b664266d1855fe96",
+      "seedPresent": true,
+      "sizeBytes": 987136,
+      "tableCount": 48
+    }
   },
-  "version": "0.1.0-rc.8"
+  "verifiedAt": "2026-12-06T21:33:14.460Z"
 }
