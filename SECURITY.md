@@ -111,11 +111,18 @@ the cluster monitoring identity with network policy.
 
 The SHA-pinned security workflow runs CodeQL dataflow analysis for
 JavaScript/TypeScript and a locked Rust build on pushes, pull requests, and a
-weekly schedule. Pull requests also reject newly introduced runtime
-dependencies with known Moderate-or-higher advisories. Repository owners must
-enable code scanning, dependency graph, Dependabot alerts, secret scanning, and
-push protection in the public repository settings and make the security jobs
-required before stable release.
+weekly schedule. Dependabot monitors both npm and Cargo manifests. CI, the
+security workflow, and release verification install exact `cargo-audit 0.23.0`
+with its published lockfile and run `cargo --locked audit --deny warnings`
+against the
+repository `Cargo.lock`. Unignored vulnerabilities, unsound advisories, and
+yanked crates fail these gates; advisory ignores require a narrow reviewed
+policy change and must not be added only to make a release pass. Pull requests
+also reject newly introduced runtime dependencies with known
+Moderate-or-higher advisories. Repository owners must enable code scanning,
+dependency graph, Dependabot alerts, secret scanning, and push protection in
+the public repository settings and make the security jobs required before
+stable release.
 
 The built-in HTTP connector pins DNS answers and rejects private, loopback,
 link-local, reserved, benchmarking, documentation, and multicast networks.

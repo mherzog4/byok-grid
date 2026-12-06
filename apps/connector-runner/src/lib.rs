@@ -2,9 +2,10 @@ use anyhow::{Context, Result, anyhow, bail};
 use ed25519_dalek::{Signature, VerifyingKey};
 use hmac::{Hmac, Mac};
 use http::HeaderMap;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -23,6 +24,8 @@ const MAX_INVOCATION_JSON_DEPTH: usize = 32;
 const MAX_INVOCATION_ARRAY_ENTRIES: usize = 131_072;
 const MAX_INVOCATION_OBJECT_ENTRIES: usize = 65_536;
 const MAX_INVOCATION_VALUE_NODES: usize = 262_144;
+// The ABI needs one indirect-call table, not an unbounded host allocation.
+const MAX_TABLE_ELEMENTS: usize = 10_000;
 // Reserve room for the response wrapper added around guest continuation state.
 const HTTP_CONTINUATION_OVERHEAD_NODES: usize = 256;
 
@@ -147,6 +150,19 @@ struct InvocationEnvelope {
     input: Value,
     protocol_version: String,
     run_id: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyGuestInvocation<'a> {
+    action_id: &'a str,
+    connector_id: &'a str,
+    connector_version: &'a str,
+    continuation: &'a Value,
+    credential: &'a Value,
+    input: &'a Value,
+    protocol_version: &'a str,
+    run_id: &'a str,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -290,11 +306,13 @@ impl ConnectorRunner {
             .get(&key)
             .ok_or_else(|| anyhow!("connector artifact is not installed"))?;
         validate_expected_identity(&invocation, installed)?;
+        let guest_request = guest_invocation_bytes(&invocation, request)?;
         let store_limits = StoreLimitsBuilder::new()
             .memory_size(self.limits.memory_bytes)
             .instances(1)
             .memories(1)
             .tables(1)
+            .table_elements(MAX_TABLE_ELEMENTS)
             .build();
         let mut store = Store::new(
             &self.engine,
@@ -314,12 +332,12 @@ impl ConnectorRunner {
         let execute = instance
             .get_typed_func::<(i32, i32), i64>(&mut store, "execute")
             .map_err(|error| anyhow!("connector must export execute(i32, i32) -> i64: {error}"))?;
-        let input_length = i32::try_from(request.len()).context("invocation is too large")?;
+        let input_length = i32::try_from(guest_request.len()).context("invocation is too large")?;
         let input_pointer = allocate.call(&mut store, input_length)?;
         if input_pointer < 0 {
             bail!("connector returned an invalid allocation");
         }
-        memory.write(&mut store, input_pointer as usize, request)?;
+        memory.write(&mut store, input_pointer as usize, &guest_request)?;
         let packed = execute.call(&mut store, (input_pointer, input_length))? as u64;
         let output_pointer = usize::try_from(packed >> 32)?;
         let output_length = usize::try_from(packed & u64::from(u32::MAX))?;
@@ -508,69 +526,259 @@ fn validate_expected_identity(
     Ok(())
 }
 
-fn validate_invocation_json_structure(request: &[u8]) -> Result<()> {
-    let mut containers = [0_u8; MAX_INVOCATION_JSON_DEPTH];
-    let mut depth = 0;
-    let mut index = 0;
-    let mut in_string = false;
+fn guest_invocation_bytes<'a>(
+    invocation: &'a InvocationEnvelope,
+    host_request: &'a [u8],
+) -> Result<Cow<'a, [u8]>> {
+    if invocation.protocol_version != LEGACY_SANDBOX_PROTOCOL_VERSION {
+        return Ok(Cow::Borrowed(host_request));
+    }
+    Ok(Cow::Owned(serde_json::to_vec(&LegacyGuestInvocation {
+        action_id: &invocation.action_id,
+        connector_id: &invocation.connector_id,
+        connector_version: &invocation.connector_version,
+        continuation: &invocation.continuation,
+        credential: &invocation.credential,
+        input: &invocation.input,
+        protocol_version: &invocation.protocol_version,
+        run_id: &invocation.run_id,
+    })?))
+}
 
-    while index < request.len() {
-        let byte = request[index];
-        if in_string {
-            match byte {
-                b'"' => in_string = false,
-                b'\\' => {
-                    index += 1;
-                    let escape = request
-                        .get(index)
-                        .copied()
-                        .context("connector invocation is invalid JSON")?;
-                    if escape == b'u' {
-                        let digits = request
-                            .get(index + 1..index + 5)
-                            .context("connector invocation is invalid JSON")?;
-                        if !digits.iter().all(u8::is_ascii_hexdigit) {
-                            bail!("connector invocation is invalid JSON");
-                        }
-                        index += 4;
-                    } else if !matches!(
-                        escape,
-                        b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't'
-                    ) {
-                        bail!("connector invocation is invalid JSON");
-                    }
-                }
-                0..=0x1f => bail!("connector invocation is invalid JSON"),
-                _ => {}
+fn validate_invocation_json_structure(request: &[u8]) -> Result<()> {
+    std::str::from_utf8(request).context("connector invocation is invalid JSON")?;
+    JsonStructureScanner::new(request).scan_invocation()
+}
+
+struct JsonStructureScanner<'a> {
+    bytes: &'a [u8],
+    index: usize,
+}
+
+impl<'a> JsonStructureScanner<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, index: 0 }
+    }
+
+    fn scan_invocation(mut self) -> Result<()> {
+        self.skip_whitespace();
+        self.expect(b'{')?;
+        self.skip_whitespace();
+        if self.consume(b'}') {
+            self.finish()?;
+            return Ok(());
+        }
+
+        let mut entries = 0;
+        loop {
+            self.scan_string()?;
+            entries += 1;
+            if entries > MAX_INVOCATION_OBJECT_ENTRIES {
+                bail!("connector invocation is too complex");
             }
-        } else {
-            match byte {
-                b'"' => in_string = true,
-                b'{' | b'[' => {
-                    if depth == MAX_INVOCATION_JSON_DEPTH {
-                        bail!("connector invocation exceeds the JSON nesting depth limit");
-                    }
-                    containers[depth] = byte;
-                    depth += 1;
+            self.skip_whitespace();
+            self.expect(b':')?;
+            self.skip_whitespace();
+            self.scan_value(1, &mut 0)?;
+            self.skip_whitespace();
+            if self.consume(b'}') {
+                self.finish()?;
+                return Ok(());
+            }
+            self.expect(b',')?;
+            self.skip_whitespace();
+        }
+    }
+
+    fn scan_value(&mut self, depth: usize, nodes: &mut usize) -> Result<()> {
+        if depth > MAX_INVOCATION_JSON_DEPTH - 1 {
+            bail!("connector invocation exceeds the JSON nesting depth limit");
+        }
+        *nodes = nodes
+            .checked_add(1)
+            .context("connector invocation is too complex")?;
+        if *nodes > MAX_INVOCATION_VALUE_NODES {
+            bail!("connector invocation is too complex");
+        }
+
+        match self.peek() {
+            Some(b'"') => self.scan_string(),
+            Some(b'{') => self.scan_object(depth, nodes),
+            Some(b'[') => self.scan_array(depth, nodes),
+            Some(b't') => self.scan_literal(b"true"),
+            Some(b'f') => self.scan_literal(b"false"),
+            Some(b'n') => self.scan_literal(b"null"),
+            Some(b'-' | b'0'..=b'9') => self.scan_number(),
+            _ => bail!("connector invocation is invalid JSON"),
+        }
+    }
+
+    fn scan_array(&mut self, depth: usize, nodes: &mut usize) -> Result<()> {
+        self.expect(b'[')?;
+        self.skip_whitespace();
+        if self.consume(b']') {
+            return Ok(());
+        }
+
+        let mut entries = 0;
+        loop {
+            entries += 1;
+            if entries > MAX_INVOCATION_ARRAY_ENTRIES {
+                bail!("connector invocation is too complex");
+            }
+            self.scan_value(depth + 1, nodes)?;
+            self.skip_whitespace();
+            if self.consume(b']') {
+                return Ok(());
+            }
+            self.expect(b',')?;
+            self.skip_whitespace();
+        }
+    }
+
+    fn scan_object(&mut self, depth: usize, nodes: &mut usize) -> Result<()> {
+        self.expect(b'{')?;
+        self.skip_whitespace();
+        if self.consume(b'}') {
+            return Ok(());
+        }
+
+        let mut entries = 0;
+        loop {
+            self.scan_string()?;
+            entries += 1;
+            if entries > MAX_INVOCATION_OBJECT_ENTRIES {
+                bail!("connector invocation is too complex");
+            }
+            self.skip_whitespace();
+            self.expect(b':')?;
+            self.skip_whitespace();
+            self.scan_value(depth + 1, nodes)?;
+            self.skip_whitespace();
+            if self.consume(b'}') {
+                return Ok(());
+            }
+            self.expect(b',')?;
+            self.skip_whitespace();
+        }
+    }
+
+    fn scan_string(&mut self) -> Result<()> {
+        self.expect(b'"')?;
+        loop {
+            match self.peek() {
+                Some(b'"') => {
+                    self.index += 1;
+                    return Ok(());
                 }
-                b'}' | b']' => {
-                    if depth == 0
-                        || !matches!((containers[depth - 1], byte), (b'{', b'}') | (b'[', b']'))
-                    {
-                        bail!("connector invocation is invalid JSON");
+                Some(b'\\') => {
+                    self.index += 1;
+                    match self.next() {
+                        Some(b'u') => {
+                            for _ in 0..4 {
+                                if !self.next().is_some_and(|byte| byte.is_ascii_hexdigit()) {
+                                    bail!("connector invocation is invalid JSON");
+                                }
+                            }
+                        }
+                        Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't') => {}
+                        _ => bail!("connector invocation is invalid JSON"),
                     }
-                    depth -= 1;
                 }
-                _ => {}
+                Some(0..=0x1f) | None => bail!("connector invocation is invalid JSON"),
+                Some(_) => self.index += 1,
             }
         }
-        index += 1;
     }
 
-    if in_string || depth != 0 {
-        bail!("connector invocation is invalid JSON");
+    fn scan_literal(&mut self, literal: &[u8]) -> Result<()> {
+        if self.bytes.get(self.index..self.index + literal.len()) != Some(literal) {
+            bail!("connector invocation is invalid JSON");
+        }
+        self.index += literal.len();
+        Ok(())
     }
-    Ok(())
+
+    fn scan_number(&mut self) -> Result<()> {
+        self.consume(b'-');
+        match self.next() {
+            Some(b'0') => {
+                if self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
+                    bail!("connector invocation is invalid JSON");
+                }
+            }
+            Some(b'1'..=b'9') => {
+                while self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
+                    self.index += 1;
+                }
+            }
+            _ => bail!("connector invocation is invalid JSON"),
+        }
+        if self.consume(b'.') {
+            if !self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
+                bail!("connector invocation is invalid JSON");
+            }
+            while self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
+                self.index += 1;
+            }
+        }
+        if self.peek().is_some_and(|byte| matches!(byte, b'e' | b'E')) {
+            self.index += 1;
+            if self.peek().is_some_and(|byte| matches!(byte, b'+' | b'-')) {
+                self.index += 1;
+            }
+            if !self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
+                bail!("connector invocation is invalid JSON");
+            }
+            while self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
+                self.index += 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        self.skip_whitespace();
+        if self.index != self.bytes.len() {
+            bail!("connector invocation is invalid JSON");
+        }
+        Ok(())
+    }
+
+    fn skip_whitespace(&mut self) {
+        while self
+            .peek()
+            .is_some_and(|byte| matches!(byte, b' ' | b'\n' | b'\r' | b'\t'))
+        {
+            self.index += 1;
+        }
+    }
+
+    fn expect(&mut self, expected: u8) -> Result<()> {
+        if !self.consume(expected) {
+            bail!("connector invocation is invalid JSON");
+        }
+        Ok(())
+    }
+
+    fn consume(&mut self, expected: u8) -> bool {
+        if self.peek() == Some(expected) {
+            self.index += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn next(&mut self) -> Option<u8> {
+        let byte = self.peek()?;
+        self.index += 1;
+        Some(byte)
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.index).copied()
+    }
 }
 
 fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
@@ -820,6 +1028,75 @@ mod tests {
     }
 
     #[test]
+    fn legacy_guests_receive_the_historical_strict_payload() {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields, rename_all = "camelCase")]
+        struct StrictLegacyGuestInvocation {
+            action_id: String,
+            connector_id: String,
+            connector_version: String,
+            continuation: Value,
+            credential: Value,
+            input: Value,
+            protocol_version: String,
+            run_id: String,
+        }
+
+        let request = invocation_bytes("reference", "lookup", &"a".repeat(64), None, &[]);
+        let invocation: InvocationEnvelope = serde_json::from_slice(&request).unwrap();
+        let guest_request = guest_invocation_bytes(&invocation, &request).unwrap();
+        let strict: StrictLegacyGuestInvocation = serde_json::from_slice(&guest_request).unwrap();
+
+        assert_eq!(strict.action_id, "lookup");
+        assert_eq!(strict.connector_id, "reference");
+        assert_eq!(strict.connector_version, "1.0.0");
+        assert!(strict.continuation.is_null());
+        assert_eq!(strict.credential, serde_json::json!({}));
+        assert_eq!(strict.input, serde_json::json!({"domain": "example.com"}));
+        assert_eq!(strict.protocol_version, LEGACY_SANDBOX_PROTOCOL_VERSION);
+        assert_eq!(strict.run_id, "10000000-0000-4000-8000-000000000001");
+        let value: Value = serde_json::from_slice(&guest_request).unwrap();
+        assert!(value.get("expectedArtifactSha256").is_none());
+        assert!(value.get("expectedPublisherKeyIds").is_none());
+        assert!(value.get("expectedRegistrySha256").is_none());
+    }
+
+    #[test]
+    fn rejects_old_host_requests_without_expected_identity() {
+        let (runner, _) =
+            fixture_runner(r#"{"protocolVersion":"1.0","step":{"kind":"complete","output":null}}"#);
+        let old_host_request = br#"{"actionId":"lookup","connectorId":"reference","connectorVersion":"1.0.0","continuation":null,"credential":{},"input":{},"protocolVersion":"1.0","runId":"10000000-0000-4000-8000-000000000001"}"#;
+
+        let error = runner.execute(old_host_request).unwrap_err();
+        assert!(format!("{error:#}").contains("missing field"));
+    }
+
+    #[test]
+    fn current_guests_receive_the_identity_bound_payload() {
+        let mut value = invocation_value(
+            "reference",
+            "lookup",
+            &"a".repeat(64),
+            None,
+            &["publisher_a"],
+        );
+        value["protocolVersion"] = Value::String(SANDBOX_PROTOCOL_VERSION.into());
+        let request = serde_json::to_vec(&value).unwrap();
+        let invocation: InvocationEnvelope = serde_json::from_slice(&request).unwrap();
+        let guest_request = guest_invocation_bytes(&invocation, &request).unwrap();
+
+        assert!(matches!(guest_request, Cow::Borrowed(_)));
+        assert_eq!(guest_request.as_ref(), request);
+        let value: Value = serde_json::from_slice(&guest_request).unwrap();
+        assert_eq!(value["expectedArtifactSha256"], "a".repeat(64));
+        assert_eq!(
+            value["expectedPublisherKeyIds"],
+            serde_json::json!(["publisher_a"])
+        );
+        assert!(value.get("expectedRegistrySha256").is_some());
+    }
+
+    #[test]
     fn accepts_an_invocation_at_the_exact_input_limit() {
         let output = r#"{"protocolVersion":"1.0","step":{"kind":"complete","output":null}}"#;
         let (runner, artifact_sha256) = fixture_runner(output);
@@ -881,6 +1158,62 @@ mod tests {
                 "unexpected error: {error:#}"
             );
         }
+    }
+
+    #[test]
+    fn structural_scanner_counts_exact_limits_before_deserialization() {
+        let exact_array = repeated_array(MAX_INVOCATION_ARRAY_ENTRIES);
+        validate_invocation_json_structure(invocation_with_raw_input(&exact_array).as_bytes())
+            .unwrap();
+        let oversized_array = repeated_array(MAX_INVOCATION_ARRAY_ENTRIES + 1);
+        assert!(
+            validate_invocation_json_structure(
+                invocation_with_raw_input(&oversized_array).as_bytes()
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("too complex")
+        );
+
+        let exact_object = repeated_object(MAX_INVOCATION_OBJECT_ENTRIES);
+        validate_invocation_json_structure(invocation_with_raw_input(&exact_object).as_bytes())
+            .unwrap();
+        let oversized_object = repeated_object(MAX_INVOCATION_OBJECT_ENTRIES + 1);
+        assert!(
+            validate_invocation_json_structure(
+                invocation_with_raw_input(&oversized_object).as_bytes()
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("too complex")
+        );
+
+        let exact_nodes = nested_node_array(MAX_INVOCATION_VALUE_NODES);
+        validate_invocation_json_structure(invocation_with_raw_input(&exact_nodes).as_bytes())
+            .unwrap();
+        let oversized_nodes = nested_node_array(MAX_INVOCATION_VALUE_NODES + 1);
+        assert!(
+            validate_invocation_json_structure(
+                invocation_with_raw_input(&oversized_nodes).as_bytes()
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("too complex")
+        );
+    }
+
+    #[test]
+    fn structural_scanner_handles_utf8_escapes_and_string_delimiters() {
+        validate_invocation_json_structure(
+            r#"{"input":{"utf8":"coffee\u00e9 😀","quoted":"\\\"[{,}]\\\\"}}"#.as_bytes(),
+        )
+        .unwrap();
+        assert!(
+            validate_invocation_json_structure(b"{\"input\":\"\xf0\x28\x8c\x28\"}")
+                .unwrap_err()
+                .to_string()
+                .contains("invalid JSON")
+        );
     }
 
     #[test]
@@ -1206,6 +1539,86 @@ mod tests {
     }
 
     #[test]
+    fn table_element_limit_rejects_a_large_initial_table() {
+        let directory = TempDir::new().unwrap();
+        let artifact = format!(
+            "(module (table {} funcref) (memory (export \"memory\") 1) (func (export \"alloc\") (param i32) (result i32) i32.const 0) (func (export \"execute\") (param i32 i32) (result i64) i64.const 0))",
+            MAX_TABLE_ELEMENTS + 1
+        );
+        fs::write(directory.path().join("large-table.wat"), &artifact).unwrap();
+        let artifact_sha256 = hex::encode(Sha256::digest(artifact.as_bytes()));
+        let runner = ConnectorRunner::from_registry(
+            directory.path(),
+            RegistryFile {
+                connectors: vec![RegistryEntry {
+                    artifact: RegistryArtifact {
+                        path: PathBuf::from("large-table.wat"),
+                        sha256: artifact_sha256.clone(),
+                    },
+                    catalog: true,
+                    manifest: RegistryManifestIdentity {
+                        id: "reference".into(),
+                        version: "1.0.0".into(),
+                    },
+                }],
+            },
+            RunnerLimits::default(),
+        )
+        .unwrap();
+        let request = invocation_bytes("reference", "lookup", &artifact_sha256, None, &[]);
+
+        let error = runner.execute(&request).unwrap_err();
+        assert!(format!("{error:#}").contains("table"));
+    }
+
+    #[test]
+    fn table_element_limit_rejects_guest_growth() {
+        let output = r#"{"protocolVersion":"1.0","step":{"kind":"complete","output":null}}"#;
+        let directory = TempDir::new().unwrap();
+        let pointer = 4_096_u64;
+        let packed = (pointer << 32) | output.len() as u64;
+        let escaped = output.replace('\\', "\\\\").replace('"', "\\\"");
+        let artifact = format!(
+            r#"(module
+              (table 1 funcref)
+              (memory (export "memory") 1)
+              (func (export "alloc") (param i32) (result i32) i32.const 0)
+              (func (export "execute") (param i32 i32) (result i64)
+                ref.null func
+                i32.const {MAX_TABLE_ELEMENTS}
+                table.grow
+                i32.const -1
+                i32.ne
+                if unreachable end
+                i64.const {packed})
+              (data (i32.const {pointer}) "{escaped}"))"#
+        );
+        fs::write(directory.path().join("grow-table.wat"), &artifact).unwrap();
+        let artifact_sha256 = hex::encode(Sha256::digest(artifact.as_bytes()));
+        let runner = ConnectorRunner::from_registry(
+            directory.path(),
+            RegistryFile {
+                connectors: vec![RegistryEntry {
+                    artifact: RegistryArtifact {
+                        path: PathBuf::from("grow-table.wat"),
+                        sha256: artifact_sha256.clone(),
+                    },
+                    catalog: true,
+                    manifest: RegistryManifestIdentity {
+                        id: "reference".into(),
+                        version: "1.0.0".into(),
+                    },
+                }],
+            },
+            RunnerLimits::default(),
+        )
+        .unwrap();
+        let request = invocation_bytes("reference", "lookup", &artifact_sha256, None, &[]);
+
+        assert_eq!(runner.execute(&request).unwrap(), output.as_bytes());
+    }
+
+    #[test]
     fn table_limit_rejects_multiple_guest_tables() {
         let directory = TempDir::new().unwrap();
         let artifact = br#"(module (table 1 funcref) (table 1 funcref) (memory (export "memory") 1) (func (export "alloc") (param i32) (result i32) i32.const 0) (func (export "execute") (param i32 i32) (result i64) i64.const 0))"#;
@@ -1285,6 +1698,55 @@ mod tests {
         verify_request_signature(secret, &headers, &body, timestamp).unwrap();
         assert!(verify_request_signature(secret, &headers, b"changed", timestamp).is_err());
         assert!(verify_request_signature(secret, &headers, &body, timestamp + 61).is_err());
+    }
+
+    fn invocation_with_raw_input(input: &str) -> String {
+        format!(r#"{{"input":{input}}}"#)
+    }
+
+    fn repeated_array(entries: usize) -> String {
+        let mut value = String::with_capacity(entries.saturating_mul(5) + 2);
+        value.push('[');
+        for index in 0..entries {
+            if index > 0 {
+                value.push(',');
+            }
+            value.push_str("null");
+        }
+        value.push(']');
+        value
+    }
+
+    fn repeated_object(entries: usize) -> String {
+        let mut value = String::with_capacity(entries.saturating_mul(13) + 2);
+        value.push('{');
+        for index in 0..entries {
+            if index > 0 {
+                value.push(',');
+            }
+            value.push('"');
+            value.push_str(&index.to_string());
+            value.push_str("\":null");
+        }
+        value.push('}');
+        value
+    }
+
+    fn nested_node_array(nodes: usize) -> String {
+        assert!(nodes >= 3);
+        let child_arrays = (nodes - 1) / 2;
+        let mut value = String::with_capacity(child_arrays.saturating_mul(7) + 8);
+        value.push('[');
+        value.push_str(if nodes.is_multiple_of(2) {
+            "[null,null]"
+        } else {
+            "[null]"
+        });
+        for _ in 1..child_arrays {
+            value.push_str(",[null]");
+        }
+        value.push(']');
+        value
     }
 
     fn fixture_runner(output: &str) -> (ConnectorRunner, String) {
