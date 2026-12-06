@@ -1,0 +1,20 @@
+{
+  "allowedPaths": [
+    "SECURITY.md",
+    "deploy/helm/byok-grid/Chart.yaml",
+    "docs/PRODUCTION_READINESS.md",
+    "docs/evidence/0.1.0-production.json",
+    "docs/releases/v0.1.0.md",
+    "package-lock.json",
+    "package.json"
+  ],
+  "candidate": "dddbb9c97233de1e935969503aacdefbf551b8cf",
+  "dependencyChanges": 0,
+  "pullRequest": "https://github.com/mherzog4/byok-grid/pull/119",
+  "result": "pass",
+  "reviewedAt": "2026-12-06T21:55:27.875Z",
+  "reviewedHead": "caa0735",
+  "reviewer": "independent-release-review",
+  "runtimeChanges": 0,
+  "version": "0.1.0"
+}
