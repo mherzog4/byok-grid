@@ -30,10 +30,10 @@
   "stableVersion": "0.1.0",
   "unexpectedPaths": [],
   "unchangeableBlobIds": {
-    "SECURITY.md": "a31a11f8b1773aeaddba2d65592953750c6b20b7",
-    "deploy/helm/byok-grid/Chart.yaml": "dcd5b004392445e87d78eb737fac867e10ce37f0",
-    "docs/releases/v0.1.0.md": "ddf5d5901c9ebf1b9a9be76d74b3c36975bc6e95",
-    "package-lock.json": "49405f41342d75f884fc7f527424bfaaf1ff7380",
-    "package.json": "24778a53e5a4cf5cc45d5db0d676e3fa81e95184"
+    "SECURITY.md": "1137770acabe7a000e5ff3b482a3cd45a9197f95",
+    "deploy/helm/byok-grid/Chart.yaml": "a110ef340ad79642b87f0a4fe89d644be975e4b3",
+    "docs/releases/v0.1.0.md": "a54f30b0b0c88408e78430ae7f430635632524f1",
+    "package-lock.json": "f6cbcd58e982edc29acc776a53b1bd9a7ddcef39",
+    "package.json": "beacb2e11cbc7b874d7c3196336d76faa940c19f"
   }
 }
