@@ -4,6 +4,8 @@ export const CONNECTOR_PROTOCOL_VERSION = '1.2' as const;
 export const CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.1' as const;
 export const LEGACY_CONNECTOR_PROTOCOL_VERSION = '1.1' as const;
 export const LEGACY_CONNECTOR_SANDBOX_PROTOCOL_VERSION = '1.0' as const;
+export const MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES = 256 * 1_024;
+export const MAXIMUM_SANDBOX_INVOCATION_BYTES = 1_048_576;
 
 export type ConnectorProtocolVersion =
   typeof LEGACY_CONNECTOR_PROTOCOL_VERSION | typeof CONNECTOR_PROTOCOL_VERSION;
@@ -57,6 +59,11 @@ export type ConnectorJsonValue =
   | { [key: string]: ConnectorJsonValue };
 
 const connectorJsonSchema: z.ZodType<ConnectorJsonValue> = z.json();
+const sandboxContinuationStateSchema = connectorJsonSchema.refine(
+  (value) =>
+    jsonUtf8ByteLength(value) <= MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES,
+  `Sandbox continuation state cannot exceed ${MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES} bytes.`
+);
 
 const sandboxIdentifierSchema = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
 
@@ -73,7 +80,7 @@ export const sandboxConnectorInvocationSchema = z.strictObject({
   continuation: z
     .strictObject({
       response: sandboxHttpResponseSchema,
-      state: connectorJsonSchema,
+      state: sandboxContinuationStateSchema,
     })
     .nullable(),
   credential: z.record(z.string(), connectorJsonSchema),
@@ -99,6 +106,24 @@ export const sandboxConnectorInvocationSchema = z.strictObject({
 export type SandboxConnectorInvocation = z.infer<
   typeof sandboxConnectorInvocationSchema
 >;
+
+export function sandboxHttpContinuationFitsInvocation(
+  invocation: SandboxConnectorInvocation,
+  state: ConnectorJsonValue
+): boolean {
+  if (jsonUtf8ByteLength(state) > MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES) {
+    return false;
+  }
+  return (
+    jsonUtf8ByteLength({
+      ...invocation,
+      continuation: {
+        response: { bodyBase64: '', headers: {}, status: 100 },
+        state,
+      },
+    }) <= MAXIMUM_SANDBOX_INVOCATION_BYTES
+  );
+}
 
 const sandboxConnectorFailureCodeSchema = z.enum([
   'authentication',
@@ -138,7 +163,7 @@ const sandboxConnectorCompleteSchema = z.strictObject({
 const sandboxConnectorHttpStepSchema = z.strictObject({
   kind: z.literal('http_request'),
   request: sandboxConnectorHttpRequestSchema,
-  state: connectorJsonSchema,
+  state: sandboxContinuationStateSchema,
 });
 const legacySandboxConnectorStepSchema = z.discriminatedUnion('kind', [
   sandboxConnectorCompleteSchema,
@@ -168,6 +193,10 @@ export const sandboxConnectorResultSchema = z.discriminatedUnion(
 export type SandboxConnectorResult = z.infer<
   typeof sandboxConnectorResultSchema
 >;
+
+function jsonUtf8ByteLength(value: ConnectorJsonValue | object): number {
+  return new TextEncoder().encode(JSON.stringify(value)).byteLength;
+}
 
 export type ConnectorColumnInputField = Readonly<{
   description: string;

@@ -24,7 +24,13 @@ Built-in TypeScript connectors remain reviewed, trusted, and in-process.
 Administrator-installed community connectors use the versioned sandbox
 protocol and run in the optional Rust/Wasmtime sidecar. Sandbox protocol 1.1
 adds the terminal `unknown` failure code for ambiguous writes. Existing
-protocol 1.0 artifacts remain executable, but cannot emit that new code. A
+protocol 1.0 artifacts remain executable, but cannot emit that new code. The
+current worker-to-runner request must include the expected artifact, publisher,
+and registry identity. The runner validates that host-only identity before
+execution, then omits those fields from protocol 1.0 guest bytes so strict
+legacy artifacts receive their historical envelope. Protocol 1.1 guests receive
+the current identity-bound envelope. Compatibility applies to installed guest
+artifacts, not to old worker request envelopes that lack identity metadata. A
 protocol 1.1 manifest selects sandbox protocol 1.0; a protocol 1.2 manifest
 selects sandbox protocol 1.1. A deployment registry pairs a complete manifest
 with an artifact path and lowercase SHA-256 digest. The
@@ -43,9 +49,13 @@ The sidecar accepts only core WebAssembly modules with these exports:
 Modules with any import are rejected before installation. The guest therefore
 has no WASI environment, filesystem, clock, randomness, socket, DNS, logging,
 database, or host-function capability. Every invocation receives a fresh store
-with a 16 MiB default linear-memory ceiling, one instance/memory/table, a
-10-million fuel budget, and one MiB input/output bounds. Fuel deterministically
-interrupts non-terminating computation. The runner verifies the publisher-signed
+with a 16 MiB default linear-memory ceiling, one instance/memory/table, at most
+10,000 table elements, a 10-million fuel budget, and one MiB input/output bounds.
+Before Serde allocates the invocation graph, a streaming scanner enforces the
+32-level depth, 131,072-entry array, 65,536-entry object, and 262,144-node
+per-value limits. Post-parse checks retain the same limits as defense in depth.
+Fuel deterministically interrupts non-terminating computation. The runner
+verifies the publisher-signed
 registry and artifact digest on startup and authenticates worker RPC bodies with
 an exact-body HMAC-SHA256 and a 60-second replay window. Publisher trust and
 rotation are specified separately in ADR 0029. The worker records runner
@@ -59,8 +69,12 @@ containing an HTTPS request and JSON continuation state. The Node worker checks
 the request against the action's fixed host list, forbids user-info and
 nonstandard ports, removes hop-by-hop/proxy headers, disables redirects, limits
 headers and bodies, and performs the request through the existing DNS-pinned
-private-network-denying dispatcher. The bounded response is base64-encoded and
-returned to the next guest invocation. A default four-effect budget prevents
+private-network-denying dispatcher. Before the runner returns an HTTP effect, it
+canonical-serializes continuation state against the 256 KiB editable JSON
+contract and proves that the state plus the required response and host envelope
+fits the one MiB invocation limit. The SDK and worker enforce the same contract
+before egress. The bounded response is base64-encoded and returned to the next
+guest invocation. A default four-effect budget prevents
 one cell from amplifying into an unbounded number of provider calls. GET
 transport and upstream failures can be retried. For POST, PATCH, PUT, and
 DELETE, transport ambiguity, 429, 5xx, or a later runner RPC failure is a
