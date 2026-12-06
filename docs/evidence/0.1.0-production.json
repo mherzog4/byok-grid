@@ -1,8 +1,8 @@
 {
   "acceptance": {
-    "acceptedAt": "<pending-final-review>",
-    "operatorId": "<pending-final-review>",
-    "reference": "<pending-final-review>"
+    "acceptedAt": "2026-12-06T23:07:46.000Z",
+    "operatorId": "github:mherzog4",
+    "reference": "https://api.github.com/repos/mherzog4/byok-grid/issues/comments/7466737491"
   },
   "candidate": {
     "commit": "dddbb9c97233de1e935969503aacdefbf551b8cf",
@@ -11,11 +11,11 @@
   },
   "evidence": [
     {
-      "artifactSha256": "<pending-final-review>",
+      "artifactSha256": "786f6256b50dd7c97a2e5b10162f3b270c74909e80f66a79cb8925f83bd54176",
       "id": "candidate-source-equivalence",
       "markers": [],
-      "reference": "<pending-final-review>",
-      "verifiedAt": "<pending-final-review>"
+      "reference": "https://github.com/mherzog4/byok-grid/blob/afdc6b38d453cd3442eac95cfe33d169b6032dbd/docs/evidence/artifacts/v0.1.0/candidate-source-equivalence.json",
+      "verifiedAt": "2026-12-06T21:55:27.875Z"
     },
     {
       "artifactSha256": "e4e00b51fb77f344cb1ac011701cc46afdae81490e618c51cc581979573f6aa2",
