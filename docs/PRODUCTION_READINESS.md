@@ -4,23 +4,27 @@ This ledger separates repository evidence from environment-specific evidence.
 Passing the local and CI gates makes a release candidate reproducible; it does
 not by itself prove that a particular deployment is production-ready.
 
-RC.7 repository evidence review is pending final verification. Target candidate:
-`0.1.0-rc.7`. It follows immutable RC.6, whose Release workflow failed before
-publication because the analytics-projector image omitted the required
-`packages/connectors/catalog` runtime files. No RC.6 GitHub Release or release
-asset set was published; its signed tag and failed workflow history remain
-immutable. RC.7 includes the merged workflow-worker nested Effect closure and
-smoke fix from [#101](https://github.com/mherzog4/byok-grid/pull/101) and the
-shared connector catalog closure and smoke fix from
-[#103](https://github.com/mherzog4/byok-grid/pull/103). Fresh RC.7 tag-workflow,
-publication, and production evidence is pending. SQLite remains authoritative,
-and these repository changes do not replace the candidate-bound release,
-drain, backup/restore, security, or owner-acceptance evidence listed below.
+RC.8 repository evidence review is pending protected-branch verification. Target
+candidate: `0.1.0-rc.8`. It follows immutable RC.6, whose Release workflow
+failed before publication because the analytics-projector image omitted the
+required `packages/connectors/catalog` runtime files. No RC.6 GitHub Release or
+release asset set was published; its signed tag and failed workflow history
+remain immutable. RC.7 was then published successfully and remains immutable,
+but fresh stable verification found critical/high Rust dependency and unsafe
+deserialization blockers. RC.8 includes the connector-runner security fixes
+from [#106](https://github.com/mherzog4/byok-grid/pull/106): Wasmtime 48.0.11,
+Rust 1.95, bounded pre-deserialization JSON complexity, depth, and size, table
+element limits, legacy guest compatibility, continuation usability checks
+before egress, and RustSec gates plus Dependabot Cargo monitoring. Fresh RC.8
+tag-workflow, publication, and production evidence is pending. SQLite remains
+authoritative, and these repository changes do not replace the candidate-bound
+release, drain, backup/restore, security, or owner-acceptance evidence listed
+below.
 
 ## Repository and local-runtime evidence
 
 The following gates have repository or local-runtime evidence on the
-release-candidate working tree. They are not fresh RC.7 publication or
+release-candidate working tree. They are not fresh RC.8 publication or
 production evidence:
 
 - locked npm installation with the reviewed lifecycle-script allowlist;
@@ -48,9 +52,12 @@ production evidence:
   private IDs, reaches proxy-level rejections and compiled application
   responses, and joins generic 500 responses to one bounded structured log
   event without messages, stacks, URLs, payloads, credentials, or tenant data;
-- Rust connector-runner formatting, linting, tests, fail-fast Unix signal
-  registration, a real child-process `SIGTERM`, and production-image PID 1
-  evidence proving clean Axum shutdown as the unprivileged runtime user;
+- Rust connector-runner formatting, linting, tests, locked RustSec auditing,
+  bounded pre-deserialization JSON complexity/depth/size, one table with at
+  most 10,000 elements, legacy guest compatibility, continuation usability
+  checks before egress, fail-fast Unix signal registration, a real
+  child-process `SIGTERM`, and production-image PID 1 evidence proving clean
+  Axum shutdown as the unprivileged runtime user;
 - current-schema migration plus an N-1-to-current SQLite upgrade preserving
   tenant data, migration history, foreign keys, and integrity;
 - driver-level five-second local SQLite busy handling applied to every internal
@@ -245,7 +252,7 @@ remains blocked until all seven tags and digests are anonymously readable.
 ## Stable-release evidence still required
 
 Do not describe the current candidate as a stable production release until
-`0.1.0-rc.7` has dated evidence for the shipped default product:
+`0.1.0-rc.8` has dated evidence for the shipped default product:
 
 - a passing public tag workflow and independent verification of all seven
   digest-pinned images, chart, SDK package, checksums, SBOMs, provenance, and
