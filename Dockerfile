@@ -110,6 +110,8 @@ ENV PORT=3000
 
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --chown=node:node packages/connector-sdk/LICENSE ./licenses/connector-sdk-Apache-2.0.txt
+COPY --chown=node:node packages/connectors/LICENSE ./licenses/connectors-Apache-2.0.txt
 COPY --chown=node:node scripts/container/web-entrypoint.sh ./scripts/container/web-entrypoint.sh
 RUN mkdir -p /data && chown node:node /data && chmod 0555 ./scripts/container/web-entrypoint.sh
 
@@ -148,9 +150,11 @@ COPY --chown=node:node package.json package-lock.json tsconfig.base.json ./
 COPY --chown=node:node apps/workflow-worker/package.json apps/workflow-worker/package.json
 COPY --chown=node:node apps/workflow-worker/src apps/workflow-worker/src
 COPY --chown=node:node packages/connector-sdk/package.json packages/connector-sdk/package.json
+COPY --chown=node:node packages/connector-sdk/LICENSE packages/connector-sdk/LICENSE
 COPY --chown=node:node packages/connector-sdk/src packages/connector-sdk/src
 COPY --from=sdk-builder --chown=node:node /app/packages/connector-sdk/dist packages/connector-sdk/dist
 COPY --chown=node:node packages/connectors/package.json packages/connectors/package.json
+COPY --chown=node:node packages/connectors/LICENSE packages/connectors/LICENSE
 COPY --chown=node:node packages/connectors/src packages/connectors/src
 COPY --chown=node:node packages/connectors/catalog packages/connectors/catalog
 COPY --chown=node:node packages/db/package.json packages/db/package.json
