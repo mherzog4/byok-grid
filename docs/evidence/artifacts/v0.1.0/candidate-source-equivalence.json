@@ -9,12 +9,31 @@
     "package.json"
   ],
   "candidate": "dddbb9c97233de1e935969503aacdefbf551b8cf",
-  "dependencyChanges": 0,
+  "changeCounts": {
+    "dependencies": 0,
+    "deploymentTemplates": 0,
+    "runtime": 0,
+    "schema": 0,
+    "verifiers": 0,
+    "workflows": 0
+  },
+  "missingPaths": [],
+  "permittedPostReviewChanges": [
+    "docs/evidence/0.1.0-production.json: refresh source-equivalence and named-acceptance records only",
+    "docs/PRODUCTION_READINESS.md: reflect refreshed final review and acceptance only"
+  ],
   "pullRequest": "https://github.com/mherzog4/byok-grid/pull/119",
   "result": "pass",
-  "reviewedAt": "2026-12-06T21:55:27.875Z",
-  "reviewedHead": "caa0735",
+  "reviewBasisCommit": "dd0ed03",
+  "reviewedAt": "2026-12-06T23:31:11.879Z",
   "reviewer": "independent-release-review",
-  "runtimeChanges": 0,
-  "version": "0.1.0"
+  "stableVersion": "0.1.0",
+  "unexpectedPaths": [],
+  "unchangeableBlobIds": {
+    "SECURITY.md": "a31a11f8b1773aeaddba2d65592953750c6b20b7",
+    "deploy/helm/byok-grid/Chart.yaml": "dcd5b004392445e87d78eb737fac867e10ce37f0",
+    "docs/releases/v0.1.0.md": "ddf5d5901c9ebf1b9a9be76d74b3c36975bc6e95",
+    "package-lock.json": "49405f41342d75f884fc7f527424bfaaf1ff7380",
+    "package.json": "24778a53e5a4cf5cc45d5db0d676e3fa81e95184"
+  }
 }
