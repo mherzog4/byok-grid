@@ -23,12 +23,13 @@ Hatchet, remote libSQL, Kubernetes, public ingress, Airbyte, ClickHouse,
 community connectors, and the Alchemy marketing profile remain optional and are
 not default stable support claims.
 
-This draft intentionally leaves candidate-source equivalence and named owner
-acceptance as invalid `<pending-final-review>` placeholders. The production
-evidence verifier must fail until an independent review closes the exact
-candidate-to-stable seven-file diff and a named owner accepts all evidence. Do
-not merge, tag, or publish the stable release before those placeholders are
-replaced and both stable verifiers pass.
+Independent review confirmed source equivalence for the exact
+candidate-to-stable seven-file metadata-only diff, and named owner
+`github:mherzog4` accepted all retained evidence. Both stable verifiers pass,
+and the owner authorized finalization and merge of PR
+[`#119`](https://github.com/mherzog4/byok-grid/pull/119). This merge
+authorization does not authorize the immutable stable tag or publication;
+after merge, each requires separate explicit owner authorization.
 
 ## Repository and local-runtime evidence
 
@@ -274,16 +275,22 @@ The draft manifest retains the completed RC.9 universal evidence:
 - online SQLite backup, integrity verification, isolated restore, and digest
   equality.
 
-Two final-review records remain deliberately incomplete:
+Both final-review records are complete in
+[`docs/evidence/0.1.0-production.json`](evidence/0.1.0-production.json):
 
-- `candidate-source-equivalence` must retain the independent review of the exact
-  seven-file metadata-only diff from RC.9; and
-- `acceptance` must identify the named owner who accepts all retained evidence
-  after that review.
+- `candidate-source-equivalence` retains the independent review of the exact
+  seven-file metadata-only diff from RC.9 in the
+  [reviewed artifact](https://github.com/mherzog4/byok-grid/blob/afdc6b38d453cd3442eac95cfe33d169b6032dbd/docs/evidence/artifacts/v0.1.0/candidate-source-equivalence.json);
+  and
+- `acceptance` identifies named owner `github:mherzog4`, who accepted all
+  retained evidence after that review and authorized finalization and merge of
+  PR #119 in the
+  [acceptance record](https://api.github.com/repos/mherzog4/byok-grid/issues/comments/7466737491).
 
-The draft is expected to fail `release:verify-production-evidence` and
-`release:verify-version -- 0.1.0` only because those pending records are
-invalid. No stable tag, release, or deployment is authorized by this draft.
+`release:verify-production-evidence` and `release:verify-version -- 0.1.0`
+pass. Merge of PR #119 is authorized. The immutable stable tag and publication
+remain unauthorized until the owner gives separate explicit authorization
+after merge.
 
 ## Deployment-specific evidence
 
@@ -311,6 +318,9 @@ depend on that operator's hardware, traffic, and deployment choices.
 An RC can be published after its commit is reviewed, ordinary CI is green, and
 the tag workflow passes. Stable promotion additionally requires the universal
 evidence above, named post-evidence operator acceptance, and a passing schema-v2
-manifest under `PRODUCTION_EVIDENCE.md`. Optional deployment claims require
-their applicable runbooks but do not expand the default product gate. Never
-move or reuse a failed tag; fix the cause and issue a new prerelease version.
+manifest under `PRODUCTION_EVIDENCE.md`. Those requirements are complete for PR
+#119, and its merge is authorized. Creating the immutable stable tag and
+publishing the stable release remain separate post-merge actions that require
+separate explicit owner authorization. Optional deployment claims require their
+applicable runbooks but do not expand the default product gate. Never move or
+reuse a failed tag; fix the cause and issue a new prerelease version.
