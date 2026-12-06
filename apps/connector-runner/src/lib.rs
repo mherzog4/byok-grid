@@ -19,8 +19,12 @@ pub const MAX_RESULT_BYTES: usize = 1_048_576;
 pub const REGISTRY_SIGNATURE_CONTEXT: &[u8] = b"BYOK_GRID_CONNECTOR_REGISTRY_V1\0";
 // Keep untrusted JSON shallow enough for bounded validation and serde's recursive descent.
 const MAX_INVOCATION_JSON_DEPTH: usize = 32;
-const MAX_INVOCATION_CONTAINER_ENTRIES: usize = 256;
-const MAX_INVOCATION_VALUE_NODES: usize = 4_096;
+// Preserve the existing 256 KiB editable-cell contract while bounding allocation fan-out.
+const MAX_INVOCATION_ARRAY_ENTRIES: usize = 131_072;
+const MAX_INVOCATION_OBJECT_ENTRIES: usize = 65_536;
+const MAX_INVOCATION_VALUE_NODES: usize = 262_144;
+// Reserve room for the response wrapper added around guest continuation state.
+const HTTP_CONTINUATION_OVERHEAD_NODES: usize = 256;
 
 #[derive(Clone, Debug)]
 pub struct RegistryTrustPolicy {
@@ -606,44 +610,64 @@ fn validate_invocation(invocation: &InvocationEnvelope) -> Result<()> {
     {
         bail!("connector invocation contains invalid capability data");
     }
-    let mut value_nodes = 0;
     for value in [
         &invocation.input,
         &invocation.credential,
         &invocation.continuation,
     ] {
-        validate_invocation_value_complexity(value, &mut value_nodes)?;
+        validate_invocation_value_complexity(
+            value,
+            MAX_INVOCATION_JSON_DEPTH - 1,
+            MAX_INVOCATION_VALUE_NODES,
+        )?;
     }
     Ok(())
 }
 
-fn validate_invocation_value_complexity(value: &Value, nodes: &mut usize) -> Result<()> {
-    *nodes = nodes
-        .checked_add(1)
-        .context("connector invocation is too complex")?;
-    if *nodes > MAX_INVOCATION_VALUE_NODES {
-        bail!("connector invocation is too complex");
-    }
-    match value {
-        Value::Array(values) => {
-            if values.len() > MAX_INVOCATION_CONTAINER_ENTRIES {
-                bail!("connector invocation is too complex");
-            }
-            for value in values {
-                validate_invocation_value_complexity(value, nodes)?;
-            }
+fn validate_invocation_value_complexity(
+    value: &Value,
+    max_depth: usize,
+    max_nodes: usize,
+) -> Result<()> {
+    fn visit(
+        value: &Value,
+        depth: usize,
+        max_depth: usize,
+        max_nodes: usize,
+        nodes: &mut usize,
+    ) -> Result<()> {
+        if depth > max_depth {
+            bail!("connector invocation is too complex");
         }
-        Value::Object(values) => {
-            if values.len() > MAX_INVOCATION_CONTAINER_ENTRIES {
-                bail!("connector invocation is too complex");
-            }
-            for value in values.values() {
-                validate_invocation_value_complexity(value, nodes)?;
-            }
+        *nodes = nodes
+            .checked_add(1)
+            .context("connector invocation is too complex")?;
+        if *nodes > max_nodes {
+            bail!("connector invocation is too complex");
         }
-        _ => {}
+        match value {
+            Value::Array(values) => {
+                if values.len() > MAX_INVOCATION_ARRAY_ENTRIES {
+                    bail!("connector invocation is too complex");
+                }
+                for value in values {
+                    visit(value, depth + 1, max_depth, max_nodes, nodes)?;
+                }
+            }
+            Value::Object(values) => {
+                if values.len() > MAX_INVOCATION_OBJECT_ENTRIES {
+                    bail!("connector invocation is too complex");
+                }
+                for value in values.values() {
+                    visit(value, depth + 1, max_depth, max_nodes, nodes)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
     }
-    Ok(())
+
+    visit(value, 1, max_depth, max_nodes, &mut 0)
 }
 
 fn validate_result(output: &[u8], protocol_version: &str) -> Result<()> {
@@ -737,6 +761,11 @@ fn validate_http_step(step: &serde_json::Map<String, Value>) -> Result<()> {
     {
         bail!("connector HTTP request has an invalid body or headers");
     }
+    validate_invocation_value_complexity(
+        &step["state"],
+        MAX_INVOCATION_JSON_DEPTH - 2,
+        MAX_INVOCATION_VALUE_NODES - HTTP_CONTINUATION_OVERHEAD_NODES,
+    )?;
     Ok(())
 }
 
@@ -872,7 +901,7 @@ mod tests {
         );
 
         let mut large_array = invocation_value("reference", "lookup", &artifact_sha256, None, &[]);
-        large_array["input"] = Value::Array(vec![Value::Null; 257]);
+        large_array["input"] = Value::Array(vec![Value::Null; 131_073]);
         let error = runner
             .execute(&serde_json::to_vec(&large_array).unwrap())
             .unwrap_err();
@@ -880,8 +909,8 @@ mod tests {
 
         let mut large_map = invocation_value("reference", "lookup", &artifact_sha256, None, &[]);
         large_map["credential"] = Value::Object(
-            (0..257)
-                .map(|index| (format!("key_{index}"), Value::Null))
+            (0..65_537)
+                .map(|index| (format!("{index:x}"), Value::Null))
                 .collect(),
         );
         let error = runner
@@ -892,14 +921,21 @@ mod tests {
         let mut complex_value =
             invocation_value("reference", "lookup", &artifact_sha256, None, &[]);
         complex_value["input"] = Value::Array(
-            (0..256)
-                .map(|_| Value::Array(vec![Value::Null; 16]))
+            (0..16_384)
+                .map(|_| Value::Array(vec![Value::from(0); 16]))
                 .collect(),
         );
         let error = runner
             .execute(&serde_json::to_vec(&complex_value).unwrap())
             .unwrap_err();
         assert!(error.to_string().contains("too complex"));
+
+        let mut supported_large_value =
+            invocation_value("reference", "lookup", &artifact_sha256, None, &[]);
+        supported_large_value["input"] = Value::Array(vec![Value::Null; 257]);
+        runner
+            .execute(&serde_json::to_vec(&supported_large_value).unwrap())
+            .unwrap();
 
         let mut publisher_ids =
             invocation_value("reference", "lookup", &artifact_sha256, None, &[]);
@@ -912,6 +948,27 @@ mod tests {
             .execute(&serde_json::to_vec(&publisher_ids).unwrap())
             .unwrap_err();
         assert!(error.to_string().contains("invalid expected identity"));
+    }
+
+    #[test]
+    fn rejects_unusable_http_continuation_before_egress() {
+        let output = serde_json::to_vec(&serde_json::json!({
+            "protocolVersion": SANDBOX_PROTOCOL_VERSION,
+            "step": {
+                "kind": "http_request",
+                "request": {
+                    "bodyBase64": null,
+                    "headers": {},
+                    "method": "POST",
+                    "url": "https://example.com/write",
+                },
+                "state": vec![Value::Null; 131_073],
+            },
+        }))
+        .unwrap();
+
+        let error = validate_result(&output, SANDBOX_PROTOCOL_VERSION).unwrap_err();
+        assert!(error.to_string().contains("too complex"));
     }
 
     #[test]
