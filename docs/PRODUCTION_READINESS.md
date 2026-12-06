@@ -4,28 +4,32 @@ This ledger separates repository evidence from environment-specific evidence.
 Passing the local and CI gates makes a release candidate reproducible; it does
 not by itself prove that a particular deployment is production-ready.
 
-RC.8 repository evidence review is pending protected-branch verification. Target
-candidate: `0.1.0-rc.8`. It follows immutable RC.6, whose Release workflow
-failed before publication because the analytics-projector image omitted the
-required `packages/connectors/catalog` runtime files. No RC.6 GitHub Release or
-release asset set was published; its signed tag and failed workflow history
-remain immutable. RC.7 was then published successfully and remains immutable,
-but fresh stable verification found critical/high Rust dependency and unsafe
-deserialization blockers. RC.8 includes the connector-runner security fixes
-from [#106](https://github.com/mherzog4/byok-grid/pull/106): Wasmtime 48.0.11,
-Rust 1.95, bounded pre-deserialization JSON complexity, depth, and size, table
-element limits, legacy guest compatibility, continuation usability checks
-before egress, and RustSec gates plus Dependabot Cargo monitoring. Fresh RC.8
-tag-workflow, publication, and production evidence is pending. SQLite remains
-authoritative, and these repository changes do not replace the candidate-bound
-release, drain, backup/restore, security, or owner-acceptance evidence listed
-below.
+The stable `0.1.0` promotion is metadata-only from exact candidate
+`0.1.0-rc.8` commit `8d65d5fdfbaf0e96cad6306d145028da6fba6fdd`. The
+candidate tag, release assets, multi-architecture smoke, code and repository
+security state, release protection, default single-node drains, and SQLite
+backup/restore evidence are retained by immutable hashes and references in
+`docs/evidence/0.1.0-production.json`.
+
+The promotion changes no runtime, dependency, workflow, deployment template, or
+release-tool code. The supported default scope is the account-free Next.js
+application, SQLite-native workflow worker, and one authoritative local SQLite
+database on one node. Hatchet, remote libSQL, Kubernetes, public ingress,
+Airbyte, ClickHouse, community connectors, and the Alchemy marketing profile
+remain optional and are not stable support claims.
+
+This draft intentionally leaves candidate-source equivalence and named owner
+acceptance as invalid `<pending-final-review>` placeholders. The production
+evidence verifier must fail until an independent review closes the exact
+candidate-to-stable seven-file diff and a named owner accepts all evidence. Do
+not merge or tag the stable release before those placeholders are replaced and
+both stable verifiers pass.
 
 ## Repository and local-runtime evidence
 
-The following gates have repository or local-runtime evidence on the
-release-candidate working tree. They are not fresh RC.8 publication or
-production evidence:
+The following repository capabilities are present on the RC.8 candidate. The
+immutable universal release and runtime records summarized above are the
+promotion evidence; this longer list remains implementation context:
 
 - locked npm installation with the reviewed lifecycle-script allowlist;
 - dependency-free GitHub Actions policy verification before package install,
@@ -249,29 +253,29 @@ attestation, checksums, and release-file attestation. Version tags are created
 from digests only after the complete image matrix passes, and the GitHub Release
 remains blocked until all seven tags and digests are anonymously readable.
 
-## Stable-release evidence still required
+## Stable-promotion evidence status
 
-Do not describe the current candidate as a stable production release until
-`0.1.0-rc.8` has dated evidence for the shipped default product:
+The draft manifest retains the completed RC.8 universal evidence:
 
-- a passing public tag workflow and independent verification of all seven
-  digest-pinned images, chart, SDK package, checksums, SBOMs, provenance, and
-  attestations;
-- the release workflow's checksummed
-  `BYOK_GRID_RELEASE_IMAGE_SMOKE_VERIFIED` record for both published platforms;
-- the default SQLite-native workflow drain and compiled Next.js web drain,
-  retaining `BYOK_GRID_DRAIN_DRILL_PASSED`,
-  `BYOK_GRID_DRAIN_SIGNAL_COMPLETE`, and
-  `BYOK_GRID_WEB_DRAIN_DRILL_PASSED`;
+- code, CI, CodeQL, dependency-review, and repository security controls;
+- the checksummed fourteen-record multi-architecture image smoke;
+- the immutable six-asset release bundle and independent publication readback;
+- the signed candidate tag, immutable prerelease, protected version tags, exact
+  GHCR digest identities, and anonymous public image access;
+- the default SQLite-native workflow drain and compiled Next.js web drain; and
 - online SQLite backup, integrity verification, isolated restore, and digest
-  equality for the candidate database;
-- current required CI, CodeQL, dependency-review, and repository security
-  results;
-- `BYOK_GRID_RELEASE_TAG_PROTECTION_VERIFIED` for the signed tag, immutable
-  GitHub Release, protected version tags, exact GHCR digest identities, and
-  anonymous public image access; and
-- named owner acceptance after all evidence, plus the stable supported-version
-  policy in `SECURITY.md`.
+  equality.
+
+Two final-review records remain deliberately incomplete:
+
+- `candidate-source-equivalence` must retain the independent review of the exact
+  seven-file metadata-only diff from RC.8; and
+- `acceptance` must identify the named owner who accepts all retained evidence
+  after that review.
+
+The draft is expected to fail `release:verify-production-evidence` and
+`release:verify-version -- 0.1.0` until those records are complete. No stable
+tag or release is authorized by this draft.
 
 ## Deployment-specific evidence
 
