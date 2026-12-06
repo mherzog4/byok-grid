@@ -19,7 +19,7 @@ tokio = { version = "1.47.1", features = ["macros", "net", "rt-multi-thread", "s
 tower-http = { version = "0.6.6", features = ["limit", "trace"] }
 tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter", "fmt"] }
-wasmtime = { version = "=47.0.3", default-features = false, features = ["anyhow", "cranelift", "runtime", "std", "wat"] }
+wasmtime = { version = "=48.0.10", default-features = false, features = ["anyhow", "cranelift", "runtime", "std", "wat"] }
 wat = "1.240.0"
 
 [dev-dependencies]
