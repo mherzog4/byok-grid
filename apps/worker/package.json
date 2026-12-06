@@ -16,10 +16,10 @@
     "@byok-grid/db": "*",
     "@byok-grid/domain": "*",
     "@byok-grid/security": "*",
-    "@hatchet-dev/typescript-sdk": "1.28.1",
-    "drizzle-orm": "0.45.2",
-    "tsx": "4.23.1",
-    "undici": "8.12.2",
+    "@hatchet-dev/typescript-sdk": "1.49.2",
+    "drizzle-orm": "0.45.4",
+    "tsx": "4.23.15",
+    "undici": "8.14.0",
     "zod": "4.6.7"
   }
 }

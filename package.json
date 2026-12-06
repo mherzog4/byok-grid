@@ -82,8 +82,8 @@
   },
   "packageManager": "npm@12.0.2",
   "dependencies": {
-    "drizzle-orm": "0.45.2",
-    "postcss": "8.5.25",
+    "drizzle-orm": "0.45.4",
+    "postcss": "8.5.34",
     "sharp": "0.35.6"
   },
   "overrides": {
@@ -91,7 +91,7 @@
       "esbuild": "0.25.12"
     },
     "@grpc/grpc-js": "1.14.5",
-    "@effect/sql-d1": "4.1.7",
+    "@effect/sql-d1": "4.2.0",
     "axios": "1.20.0",
     "fast-uri": "3.1.9",
     "follow-redirects": "1.16.2",
@@ -111,15 +111,15 @@
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
-    "@effect/platform-bun": "4.1.7",
-    "@effect/platform-node": "4.1.7",
-    "@effect/sql-d1": "4.1.7",
-    "@types/node": "26.1.2",
+    "@effect/platform-bun": "4.2.0",
+    "@effect/platform-node": "4.2.0",
+    "@effect/sql-d1": "4.2.0",
+    "@types/node": "26.6.11",
     "alchemy": "2.0.0-beta.87",
-    "effect": "4.1.7",
-    "prettier": "3.9.6",
-    "tsx": "4.23.1",
-    "turbo": "2.10.8",
+    "effect": "4.2.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "turbo": "2.11.13",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   }
