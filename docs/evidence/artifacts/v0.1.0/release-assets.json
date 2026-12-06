@@ -13,8 +13,8 @@
     "marker": "BYOK_GRID_PUBLISHED_RELEASE_VERIFIED",
     "prerelease": true
   },
-  "release": "https://github.com/mherzog4/byok-grid/releases/tag/v0.1.0-rc.5",
-  "releaseRun": "https://github.com/mherzog4/byok-grid/actions/runs/32991173826",
-  "verifiedAt": "2026-08-28T18:09:27.000Z",
-  "version": "0.1.0-rc.5"
+  "release": "https://github.com/mherzog4/byok-grid/releases/tag/v0.1.0-rc.8",
+  "releaseRun": "https://github.com/mherzog4/byok-grid/actions/runs/47673220804",
+  "verifiedAt": "2026-12-06T18:06:44.670Z",
+  "version": "0.1.0-rc.8"
 }

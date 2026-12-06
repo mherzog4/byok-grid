@@ -1,20 +1,20 @@
 {
-  "candidate": "ab8ea6ace5f362bdca3054973f1052baeef5ed3f",
+  "candidate": "8d65d5fdfbaf0e96cad6306d145028da6fba6fdd",
   "markers": [
     "BYOK_GRID_DRAIN_DRILL_PASSED",
     "BYOK_GRID_DRAIN_SIGNAL_COMPLETE",
     "BYOK_GRID_WEB_DRAIN_DRILL_PASSED"
   ],
-  "verifiedAt": "2026-08-28T18:09:27.000Z",
-  "version": "0.1.0-rc.5",
+  "verifiedAt": "2026-12-06T17:49:02.422Z",
+  "version": "0.1.0-rc.8",
   "webDrain": {
     "exitCode": 143,
-    "listenerCloseMilliseconds": 2,
+    "listenerCloseMilliseconds": 32,
     "newConnectionsRejectedBeforeCompletion": true,
     "responseStatus": 200
   },
   "workflowDrain": {
-    "drainMilliseconds": 2048,
+    "drainMilliseconds": 3397,
     "rows": 500,
     "steps": 100,
     "workerRestartedHealthy": true

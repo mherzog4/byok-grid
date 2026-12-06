@@ -1,22 +1,51 @@
 {
   "backup": {
-    "migrationCount": 9,
-    "sha256": "e57c10cd47e3c9aea69f8e13200f230db1ceab913178f5bef3cb80e49a84d09b",
-    "sizeBytes": 929792,
-    "verifiedAt": "2026-08-26T16:35:34.489Z"
+    "migrationCount": 14,
+    "sha256": "26eabeb2c92fe0ac66457621f6407bce9167eef382aa063dcfad715a274ec96f",
+    "sizeBytes": 1019904,
+    "verifiedAt": "2026-12-06T17:49:10.483Z"
   },
-  "candidate": "ab8ea6ace5f362bdca3054973f1052baeef5ed3f",
+  "candidate": "8d65d5fdfbaf0e96cad6306d145028da6fba6fdd",
   "digestEquality": true,
   "independentVerification": {
-    "sha256": "e57c10cd47e3c9aea69f8e13200f230db1ceab913178f5bef3cb80e49a84d09b",
-    "verifiedAt": "2026-08-26T16:35:35.462Z"
+    "sha256": "26eabeb2c92fe0ac66457621f6407bce9167eef382aa063dcfad715a274ec96f",
+    "verifiedAt": "2026-12-06T17:49:14.103Z"
   },
   "liveWebAvailable": true,
-  "restore": {
-    "migrationCount": 9,
-    "sha256": "e57c10cd47e3c9aea69f8e13200f230db1ceab913178f5bef3cb80e49a84d09b",
-    "sizeBytes": 929792,
-    "verifiedAt": "2026-08-26T16:35:36.542Z"
+  "logicalDigest": {
+    "equal": true,
+    "logicalRowCount": 115,
+    "restoredSha256": "d029bf8e15e564f56ad4a48397e9dc4b4b1139c79062efb796a58684fa58baae",
+    "sourceSha256": "d029bf8e15e564f56ad4a48397e9dc4b4b1139c79062efb796a58684fa58baae",
+    "tableCount": 52
   },
-  "version": "0.1.0-rc.5"
+  "restore": {
+    "migrationCount": 14,
+    "sha256": "26eabeb2c92fe0ac66457621f6407bce9167eef382aa063dcfad715a274ec96f",
+    "sizeBytes": 1019904,
+    "verifiedAt": "2026-12-06T17:49:17.012Z"
+  },
+  "seededData": {
+    "cells": 15,
+    "columns": 3,
+    "dataTables": 1,
+    "rows": 5,
+    "users": 1,
+    "workspaceMembers": 1,
+    "workspaces": 1
+  },
+  "sourceChecks": {
+    "checkedAt": "2026-12-06T17:49:07.121Z",
+    "foreignKeyViolations": 0,
+    "integrityCheck": "ok",
+    "migrationCount": 14
+  },
+  "restoredChecks": {
+    "checkedAt": "2026-12-06T17:49:22.117Z",
+    "foreignKeyViolations": 0,
+    "integrityCheck": "ok",
+    "migrationCount": 14,
+    "migrationCliCompletedAt": "2026-12-06T17:49:20.404Z"
+  },
+  "version": "0.1.0-rc.8"
 }
