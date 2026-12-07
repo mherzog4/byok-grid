@@ -1,9 +1,9 @@
 # Support
 
-BYOK Grid is an early release candidate maintained as an open-source project.
-Community support is best effort; there is no guaranteed response time, service
-level agreement, hosted support contract, or promise that a particular provider
-or deployment topology is supported.
+BYOK Grid is maintained as an open-source project. Community support is best
+effort; there is no guaranteed response time, service level agreement, hosted
+support contract, or promise that a particular version, provider, or deployment
+topology is supported.
 
 ## Ask for help
 

@@ -4,24 +4,38 @@ This ledger separates repository evidence from environment-specific evidence.
 Passing the local and CI gates makes a release candidate reproducible; it does
 not by itself prove that a particular deployment is production-ready.
 
-RC.7 repository evidence review is pending final verification. Target candidate:
-`0.1.0-rc.7`. It follows immutable RC.6, whose Release workflow failed before
-publication because the analytics-projector image omitted the required
-`packages/connectors/catalog` runtime files. No RC.6 GitHub Release or release
-asset set was published; its signed tag and failed workflow history remain
-immutable. RC.7 includes the merged workflow-worker nested Effect closure and
-smoke fix from [#101](https://github.com/mherzog4/byok-grid/pull/101) and the
-shared connector catalog closure and smoke fix from
-[#103](https://github.com/mherzog4/byok-grid/pull/103). Fresh RC.7 tag-workflow,
-publication, and production evidence is pending. SQLite remains authoritative,
-and these repository changes do not replace the candidate-bound release,
-drain, backup/restore, security, or owner-acceptance evidence listed below.
+The stable `0.1.0` promotion is metadata-only from exact candidate
+`0.1.0-rc.9` commit `dddbb9c97233de1e935969503aacdefbf551b8cf`. The
+candidate tag, RC.9 release assets, multi-architecture smoke, code and
+repository security state, release protection, default single-node drains, and
+SQLite backup/restore results are retained by immutable hashes and references
+in `docs/evidence/0.1.0-production.json`.
+
+The RC.9 artifacts are promotion evidence only. They are not the stable
+deployment source. After stable publication, operators must use the future
+`v0.1.0` release assets and exact stable image digests.
+
+The promotion changes no runtime, dependency, workflow, database schema,
+deployment template, or release-tool code. The supported default scope is one
+node with a one-shot SQLite migrator, the account-free Next.js application, the
+SQLite-native workflow worker, and one authoritative local SQLite database.
+Hatchet, remote libSQL, Kubernetes, public ingress, Airbyte, ClickHouse,
+community connectors, and the Alchemy marketing profile remain optional and are
+not default stable support claims.
+
+Independent review confirmed source equivalence for the exact
+candidate-to-stable seven-file metadata-only diff, and named owner
+`github:mherzog4` accepted all retained evidence. Both stable verifiers pass,
+and the owner authorized finalization and merge of PR
+[`#119`](https://github.com/mherzog4/byok-grid/pull/119). This merge
+authorization does not authorize the immutable stable tag or publication;
+after merge, each requires separate explicit owner authorization.
 
 ## Repository and local-runtime evidence
 
-The following gates have repository or local-runtime evidence on the
-release-candidate working tree. They are not fresh RC.7 publication or
-production evidence:
+The following repository capabilities are present on the RC.9 candidate. The
+immutable universal release and runtime records summarized above are the
+promotion evidence; this longer list remains implementation context:
 
 - locked npm installation with the reviewed lifecycle-script allowlist;
 - dependency-free GitHub Actions policy verification before package install,
@@ -48,9 +62,12 @@ production evidence:
   private IDs, reaches proxy-level rejections and compiled application
   responses, and joins generic 500 responses to one bounded structured log
   event without messages, stacks, URLs, payloads, credentials, or tenant data;
-- Rust connector-runner formatting, linting, tests, fail-fast Unix signal
-  registration, a real child-process `SIGTERM`, and production-image PID 1
-  evidence proving clean Axum shutdown as the unprivileged runtime user;
+- Rust connector-runner formatting, linting, tests, locked RustSec auditing,
+  bounded pre-deserialization JSON complexity/depth/size, one table with at
+  most 10,000 elements, legacy guest compatibility, continuation usability
+  checks before egress, fail-fast Unix signal registration, a real
+  child-process `SIGTERM`, and production-image PID 1 evidence proving clean
+  Axum shutdown as the unprivileged runtime user;
 - current-schema migration plus an N-1-to-current SQLite upgrade preserving
   tenant data, migration history, foreign keys, and integrity;
 - driver-level five-second local SQLite busy handling applied to every internal
@@ -242,29 +259,38 @@ attestation, checksums, and release-file attestation. Version tags are created
 from digests only after the complete image matrix passes, and the GitHub Release
 remains blocked until all seven tags and digests are anonymously readable.
 
-## Stable-release evidence still required
+## Stable-promotion evidence status
 
-Do not describe the current candidate as a stable production release until
-`0.1.0-rc.7` has dated evidence for the shipped default product:
+The draft manifest retains the completed RC.9 universal evidence:
 
-- a passing public tag workflow and independent verification of all seven
-  digest-pinned images, chart, SDK package, checksums, SBOMs, provenance, and
-  attestations;
-- the release workflow's checksummed
-  `BYOK_GRID_RELEASE_IMAGE_SMOKE_VERIFIED` record for both published platforms;
+- code, CI, CodeQL, dependency-review, and repository security controls;
+- the checksummed fourteen-record multi-architecture image smoke from the RC.9
+  release;
+- the immutable six-asset RC.9 release bundle and independent publication
+  readback;
+- the signed RC.9 tag, immutable prerelease, protected version tags, exact GHCR
+  digest identities, and anonymous public image access;
 - the default SQLite-native workflow drain and compiled Next.js web drain,
-  retaining `BYOK_GRID_DRAIN_DRILL_PASSED`,
-  `BYOK_GRID_DRAIN_SIGNAL_COMPLETE`, and
-  `BYOK_GRID_WEB_DRAIN_DRILL_PASSED`;
+  including all three required structured markers; and
 - online SQLite backup, integrity verification, isolated restore, and digest
-  equality for the candidate database;
-- current required CI, CodeQL, dependency-review, and repository security
-  results;
-- `BYOK_GRID_RELEASE_TAG_PROTECTION_VERIFIED` for the signed tag, immutable
-  GitHub Release, protected version tags, exact GHCR digest identities, and
-  anonymous public image access; and
-- named owner acceptance after all evidence, plus the stable supported-version
-  policy in `SECURITY.md`.
+  equality.
+
+Both refreshed final-review records are complete in
+[`docs/evidence/0.1.0-production.json`](evidence/0.1.0-production.json):
+
+- `candidate-source-equivalence` retains the independent review of the exact
+  seven-file metadata-only diff from RC.9 in the
+  [reviewed artifact](https://github.com/mherzog4/byok-grid/blob/8b52343532861ca4d30c26e3c52c3841cb4e2b8d/docs/evidence/artifacts/v0.1.0/candidate-source-equivalence.json);
+  and
+- `acceptance` identifies named owner `github:mherzog4`, who accepted all
+  retained evidence after that review and authorized finalization and merge of
+  PR #119 in the
+  [acceptance record](https://api.github.com/repos/mherzog4/byok-grid/issues/comments/7468864505).
+
+`release:verify-production-evidence` and `release:verify-version -- 0.1.0`
+pass. Merge of PR #119 is authorized. The immutable stable tag and publication
+remain unauthorized until the owner gives separate explicit authorization
+after merge.
 
 ## Deployment-specific evidence
 
@@ -292,6 +318,9 @@ depend on that operator's hardware, traffic, and deployment choices.
 An RC can be published after its commit is reviewed, ordinary CI is green, and
 the tag workflow passes. Stable promotion additionally requires the universal
 evidence above, named post-evidence operator acceptance, and a passing schema-v2
-manifest under `PRODUCTION_EVIDENCE.md`. Optional deployment claims require
-their applicable runbooks but do not expand the default product gate. Never
-move or reuse a failed tag; fix the cause and issue a new prerelease version.
+manifest under `PRODUCTION_EVIDENCE.md`. Those requirements are complete for PR
+#119, and its merge is authorized. Creating the immutable stable tag and
+publishing the stable release remain separate post-merge actions that require
+separate explicit owner authorization. Optional deployment claims require their
+applicable runbooks but do not expand the default product gate. Never move or
+reuse a failed tag; fix the cause and issue a new prerelease version.
