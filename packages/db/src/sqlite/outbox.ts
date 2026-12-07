@@ -105,28 +105,30 @@ export async function completeSqliteOutboxEvent(
   input: { claimId: string; eventId: string; publishedAt?: Date }
 ): Promise<void> {
   assertClaimId(input.claimId);
-  const [completed] = await db
-    .update(outboxEvents)
-    .set({
-      dispatchClaimedAt: null,
-      dispatchClaimId: null,
-      dispatchLastError: null,
-      dispatchNextAttemptAt: null,
-      publishedAt: input.publishedAt ?? new Date(),
-    })
-    .where(
-      and(
-        eq(outboxEvents.id, input.eventId),
-        eq(outboxEvents.dispatchClaimId, input.claimId),
-        isNull(outboxEvents.publishedAt)
+  await withSqliteWriteTransaction(db, async (tx) => {
+    const [completed] = await tx
+      .update(outboxEvents)
+      .set({
+        dispatchClaimedAt: null,
+        dispatchClaimId: null,
+        dispatchLastError: null,
+        dispatchNextAttemptAt: null,
+        publishedAt: input.publishedAt ?? new Date(),
+      })
+      .where(
+        and(
+          eq(outboxEvents.id, input.eventId),
+          eq(outboxEvents.dispatchClaimId, input.claimId),
+          isNull(outboxEvents.publishedAt)
+        )
       )
-    )
-    .returning({ id: outboxEvents.id });
-  if (!completed) {
-    throw new SqliteOutboxClaimConflictError(
-      'The outbox dispatch lease expired before completion.'
-    );
-  }
+      .returning({ id: outboxEvents.id });
+    if (!completed) {
+      throw new SqliteOutboxClaimConflictError(
+        'The outbox dispatch lease expired before completion.'
+      );
+    }
+  });
 }
 
 export async function retrySqliteOutboxEvent(
@@ -139,27 +141,29 @@ export async function retrySqliteOutboxEvent(
   }
 ): Promise<void> {
   assertClaimId(input.claimId);
-  const [retried] = await db
-    .update(outboxEvents)
-    .set({
-      dispatchClaimedAt: null,
-      dispatchClaimId: null,
-      dispatchLastError: safeDispatchError(input.errorMessage),
-      dispatchNextAttemptAt: input.retryAt,
-    })
-    .where(
-      and(
-        eq(outboxEvents.id, input.eventId),
-        eq(outboxEvents.dispatchClaimId, input.claimId),
-        isNull(outboxEvents.publishedAt)
+  await withSqliteWriteTransaction(db, async (tx) => {
+    const [retried] = await tx
+      .update(outboxEvents)
+      .set({
+        dispatchClaimedAt: null,
+        dispatchClaimId: null,
+        dispatchLastError: safeDispatchError(input.errorMessage),
+        dispatchNextAttemptAt: input.retryAt,
+      })
+      .where(
+        and(
+          eq(outboxEvents.id, input.eventId),
+          eq(outboxEvents.dispatchClaimId, input.claimId),
+          isNull(outboxEvents.publishedAt)
+        )
       )
-    )
-    .returning({ id: outboxEvents.id });
-  if (!retried) {
-    throw new SqliteOutboxClaimConflictError(
-      'The outbox dispatch lease expired before retry scheduling.'
-    );
-  }
+      .returning({ id: outboxEvents.id });
+    if (!retried) {
+      throw new SqliteOutboxClaimConflictError(
+        'The outbox dispatch lease expired before retry scheduling.'
+      );
+    }
+  });
 }
 
 function dispatchEligibility(
