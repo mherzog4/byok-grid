@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-BYOK Grid has not published a stable release. Security fixes currently target
-the latest commit only.
+BYOK Grid supports the latest published `0.1.x` stable patch. Prereleases and
+older `0.1.x` patches are not separate supported lines. Security fixes target
+the latest stable patch and the current development branch.
 
 ## Reporting a vulnerability
 

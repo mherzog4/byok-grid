@@ -1,0 +1,73 @@
+{
+  "acceptance": {
+    "acceptedAt": "2026-12-07T01:25:55.000Z",
+    "operatorId": "github:mherzog4",
+    "reference": "https://api.github.com/repos/mherzog4/byok-grid/issues/comments/7468864505"
+  },
+  "candidate": {
+    "commit": "dddbb9c97233de1e935969503aacdefbf551b8cf",
+    "digestManifestSha256": "0097fad2c8752ea79dff4a84941e41f00765086dd20c5c2a4eb5c4e6cdcf1704",
+    "version": "0.1.0-rc.9"
+  },
+  "evidence": [
+    {
+      "artifactSha256": "7ac60f40c4182ce6b0881add4a0a378439a496ae2c52617f37cdec04260947e3",
+      "id": "candidate-source-equivalence",
+      "markers": [],
+      "reference": "https://github.com/mherzog4/byok-grid/blob/8b52343532861ca4d30c26e3c52c3841cb4e2b8d/docs/evidence/artifacts/v0.1.0/candidate-source-equivalence.json",
+      "verifiedAt": "2026-12-06T23:31:11.879Z"
+    },
+    {
+      "artifactSha256": "e4e00b51fb77f344cb1ac011701cc46afdae81490e618c51cc581979573f6aa2",
+      "id": "code-security",
+      "markers": [],
+      "reference": "https://github.com/mherzog4/byok-grid/blob/d7aac57bba34bec76fd159f2afcd28f07ff9fbd9/docs/evidence/artifacts/v0.1.0/code-security.json",
+      "verifiedAt": "2026-12-06T21:36:12.769Z"
+    },
+    {
+      "artifactSha256": "cce6f1295289cc396d8a12a7cf9dbcc802ead765907a032537a7baf5b59de7f8",
+      "id": "multi-architecture-smoke",
+      "markers": ["BYOK_GRID_RELEASE_IMAGE_SMOKE_VERIFIED"],
+      "reference": "https://github.com/mherzog4/byok-grid/releases/download/v0.1.0-rc.9/IMAGE_SMOKE.jsonl",
+      "verifiedAt": "2026-12-06T21:12:09.000Z"
+    },
+    {
+      "artifactSha256": "f64c9132eaa8366de1d15caa5b741220653f2893b66a7888cd26fe709ddc2170",
+      "id": "release-assets",
+      "markers": [
+        "BYOK_GRID_PUBLISHED_RELEASE_VERIFIED",
+        "BYOK_GRID_RELEASE_BUNDLE_VERIFIED"
+      ],
+      "reference": "https://github.com/mherzog4/byok-grid/blob/d7aac57bba34bec76fd159f2afcd28f07ff9fbd9/docs/evidence/artifacts/v0.1.0/release-assets.json",
+      "verifiedAt": "2026-12-06T21:36:12.769Z"
+    },
+    {
+      "artifactSha256": "73e750537b7626b15146250dce910390c6d73d9d5a1f56c3b4305ac0739f1fa0",
+      "id": "release-tag-protection",
+      "markers": ["BYOK_GRID_RELEASE_TAG_PROTECTION_VERIFIED"],
+      "reference": "https://github.com/mherzog4/byok-grid/blob/d7aac57bba34bec76fd159f2afcd28f07ff9fbd9/docs/evidence/artifacts/v0.1.0/release-tag-protection.json",
+      "verifiedAt": "2026-12-06T21:26:27.604Z"
+    },
+    {
+      "artifactSha256": "972db1b7282ef92f564df0a28396c8b8a11e1113df0433f12e54e55f511dc367",
+      "id": "single-node-runtime",
+      "markers": [
+        "BYOK_GRID_DRAIN_DRILL_PASSED",
+        "BYOK_GRID_DRAIN_SIGNAL_COMPLETE",
+        "BYOK_GRID_WEB_DRAIN_DRILL_PASSED"
+      ],
+      "reference": "https://github.com/mherzog4/byok-grid/blob/d7aac57bba34bec76fd159f2afcd28f07ff9fbd9/docs/evidence/artifacts/v0.1.0/single-node-runtime.json",
+      "verifiedAt": "2026-12-06T21:32:56.759Z"
+    },
+    {
+      "artifactSha256": "74c350894731e01eae179e7bb6c65f297d74b63d1ae4243d3d09e717110ccd0f",
+      "id": "sqlite-backup-restore",
+      "markers": [],
+      "reference": "https://github.com/mherzog4/byok-grid/blob/d7aac57bba34bec76fd159f2afcd28f07ff9fbd9/docs/evidence/artifacts/v0.1.0/sqlite-backup-restore.json",
+      "verifiedAt": "2026-12-06T21:33:14.460Z"
+    }
+  ],
+  "releaseVersion": "0.1.0",
+  "schemaVersion": 2,
+  "supportedOptionalAdapters": []
+}
