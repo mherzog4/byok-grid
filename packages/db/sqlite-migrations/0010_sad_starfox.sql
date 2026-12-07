@@ -1,0 +1,1 @@
+ALTER TABLE `worker_heartbeats` ADD `registry_sha256` text;

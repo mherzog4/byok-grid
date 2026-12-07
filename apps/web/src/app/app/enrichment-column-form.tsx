@@ -57,7 +57,7 @@ export function EnrichmentColumnForm({
   }
 
   return (
-    <section className="enrichment-config">
+    <section className="enrichment-config" id="http-column-form">
       <div className="credential-heading">
         <div>
           <p className="eyebrow">ENRICHMENT COLUMN</p>

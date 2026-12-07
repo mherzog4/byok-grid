@@ -66,6 +66,13 @@ export type OpenAICredential = z.infer<typeof openAICredentialSchema>;
 export type OpenAITextInput = z.infer<typeof openAITextInputSchema>;
 export type OpenAITextOutput = z.infer<typeof openAITextOutputSchema>;
 
+export class OpenAIProviderUnavailableError extends ConnectorError {
+  constructor(status: number) {
+    super('upstream', `OpenAI was unavailable with HTTP ${status}.`, false);
+    this.name = 'OpenAIProviderUnavailableError';
+  }
+}
+
 const generateTextAction: ConnectorAction<
   OpenAITextInput,
   OpenAITextOutput,
@@ -118,6 +125,7 @@ const generateTextAction: ConnectorAction<
   inputSchema: openAITextInputSchema,
   name: 'Generate Text',
   outputSchema: openAITextOutputSchema,
+  resultSemantics: { kind: 'always_match' },
   async execute({ context, credential, input }) {
     let response: Response;
     try {
@@ -140,11 +148,13 @@ const generateTextAction: ConnectorAction<
         signal: context.abortSignal,
       });
     } catch (error) {
-      if (error instanceof ConnectorError) throw error;
+      if (error instanceof ConnectorError && error.code === 'policy') {
+        throw error;
+      }
       throw new ConnectorError(
-        'transient',
-        'OpenAI could not be reached.',
-        true,
+        'unknown',
+        'The OpenAI response outcome is unknown after the connection failed.',
+        false,
         { cause: error }
       );
     }
@@ -203,7 +213,7 @@ export const openAIConnector = defineConnector({
   documentationUrl: 'https://developers.openai.com/api/docs/guides/text',
   id: 'openai',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.0.0',
+  version: '1.1.0',
 });
 
 function classifyOpenAIResponse(response: Response): void {
@@ -222,19 +232,15 @@ function classifyOpenAIResponse(response: Response): void {
       false
     );
   }
-  if (response.status === 429) {
+  if (response.status === 408 || response.status >= 500) {
     throw new ConnectorError(
-      'rate_limited',
-      'The OpenAI project reached a rate or usage limit.',
-      true
+      'unknown',
+      `The OpenAI response outcome is unknown after HTTP ${response.status}.`,
+      false
     );
   }
-  if (response.status === 408 || response.status === 409) {
-    throw new ConnectorError(
-      'transient',
-      `OpenAI returned HTTP ${response.status}.`,
-      true
-    );
+  if (response.status === 409 || response.status === 429) {
+    throw new OpenAIProviderUnavailableError(response.status);
   }
   if (response.status >= 400 && response.status < 500) {
     throw new ConnectorError(
@@ -246,7 +252,7 @@ function classifyOpenAIResponse(response: Response): void {
   throw new ConnectorError(
     'upstream',
     `OpenAI returned HTTP ${response.status}.`,
-    response.status >= 500
+    false
   );
 }
 

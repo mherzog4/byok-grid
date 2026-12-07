@@ -15,7 +15,6 @@ import { assertRemoteDrillPreconditions } from './remote-production-drill';
 import {
   CAPACITY_DRILL_CONFIRMATION,
   CAPACITY_WORKER_OBSERVATION_SCRIPT,
-  ProductionCapacityDrillError,
   assertCapacityCleanupState,
   assertCapacityThresholds,
   assertSameKubectlContext,
@@ -311,6 +310,7 @@ globalThis.fetch = async url => String(url).endsWith('/health')
       workspaceId: randomUUID(),
     };
     const runIds: string[] = [];
+    const historyUrls: URL[] = [];
     const targetTableId = randomUUID();
     const targetColumnId = randomUUID();
     const workflowId = randomUUID();
@@ -340,10 +340,22 @@ globalThis.fetch = async url => String(url).endsWith('/health')
         runIds.push(id);
         return Response.json({ id, status: 'queued' }, { status: 202 });
       }
-      if (url.endsWith('/runs') && method === 'GET') {
-        return Response.json(
-          runIds.map((id) => ({ id, status: 'succeeded', steps: [] }))
-        );
+      if (new URL(url).pathname.endsWith('/runs') && method === 'GET') {
+        const historyUrl = new URL(url);
+        historyUrls.push(historyUrl);
+        if (historyUrls.length === 1) {
+          return Response.json({ nextCursor: null, runs: [] });
+        }
+        if (!historyUrl.searchParams.has('cursor')) {
+          return Response.json({
+            nextCursor: 'page-2',
+            runs: [{ id: randomUUID(), status: 'succeeded', steps: [] }],
+          });
+        }
+        return Response.json({
+          nextCursor: null,
+          runs: runIds.map((id) => ({ id, status: 'succeeded', steps: [] })),
+        });
       }
       if (url.includes('/cells/') && method === 'PUT') {
         return Response.json({ version: 2 });
@@ -373,6 +385,16 @@ globalThis.fetch = async url => String(url).endsWith('/health')
     expect(measured.write.count).toBe(4);
     expect(measured.workflowEnqueue.count).toBe(2);
     expect(measured.workflowCompletion.count).toBe(2);
+    expect(
+      historyUrls.map((url) => ({
+        cursor: url.searchParams.get('cursor'),
+        limit: url.searchParams.get('limit'),
+      }))
+    ).toEqual([
+      { cursor: null, limit: '100' },
+      { cursor: null, limit: '100' },
+      { cursor: 'page-2', limit: '100' },
+    ]);
   });
 
   it('redacts credentials and endpoints from CLI validation failures', () => {

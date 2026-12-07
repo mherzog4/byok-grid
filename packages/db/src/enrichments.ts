@@ -1,19 +1,27 @@
 import {
+  getBuiltInConnectorManifest,
+  getRollbackCompatibleConnectorIdentity,
+} from '@byok-grid/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+import {
   connectorActionColumnConfigurationSchema,
   httpEnrichmentColumnConfigurationSchema,
   httpWaterfallColumnConfigurationSchema,
   type CellRunInput,
+  type CellValue,
   type ConnectorRunMode,
   type ConnectorActionInputBinding,
 } from '@byok-grid/domain';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+import { deserializeCellValue } from './cell-values';
 import type { Database } from './client';
 import { requireConnectorExecutionAllowed } from './connector-revocations';
 import {
   cellRuns,
   cells,
   columnDependencies,
+  connectorColumnPins,
   columns,
   credentials,
   dataTables,
@@ -44,33 +52,67 @@ export async function createConnectorActionColumn(
   db: Database,
   input: EnrichmentScope & {
     actionId: string;
+    allowedHosts?: readonly string[];
     artifactSha256?: string | null;
     connectorId: string;
     connectorVersion?: string;
     credentialId: string | null;
     inputBindings: Readonly<Record<string, ConnectorActionInputBinding>>;
+    manifestSha256?: string | null;
     name: string;
     outputValueType: 'boolean' | 'json' | 'number' | 'text';
     publisherKeyIds?: readonly string[];
     registrySha256?: string | null;
-    protocolVersion: '1.0' | '1.1';
+    protocolVersion: '1.0' | '1.1' | '1.2';
     runMode?: ConnectorRunMode;
   }
 ) {
   const configuration = connectorActionColumnConfigurationSchema.parse({
     actionId: input.actionId,
+    allowedHosts: input.allowedHosts,
     artifactSha256: input.artifactSha256,
     connectorId: input.connectorId,
     connectorVersion: input.connectorVersion ?? '1.0.0',
     credentialId: input.credentialId,
     inputBindings: input.inputBindings,
     kind: 'connector_action',
+    manifestSha256: input.manifestSha256,
     outputValueType: input.outputValueType,
     protocolVersion: input.protocolVersion,
     publisherKeyIds: input.publisherKeyIds,
     registrySha256: input.registrySha256,
     runMode: input.runMode,
   });
+  const rollbackIdentity = getRollbackCompatibleConnectorIdentity({
+    id: configuration.connectorId,
+    protocolVersion: configuration.protocolVersion,
+    version: configuration.connectorVersion,
+  });
+  if (!rollbackIdentity) {
+    throw new EnrichmentValidationError(
+      `Connector ${configuration.connectorId}@${configuration.connectorVersion} cannot be created during the rollback-safe release window.`
+    );
+  }
+  const rollbackIsBuiltIn = Boolean(
+    getBuiltInConnectorManifest(
+      configuration.connectorId,
+      rollbackIdentity.version
+    )
+  );
+  const persistedConfiguration = {
+    actionId: configuration.actionId,
+    artifactSha256: rollbackIsBuiltIn ? null : configuration.artifactSha256,
+    connectorId: configuration.connectorId,
+    connectorVersion: rollbackIdentity.version,
+    credentialId: configuration.credentialId,
+    inputBindings: configuration.inputBindings,
+    kind: configuration.kind,
+    outputValueType: configuration.outputValueType,
+    protocolVersion: rollbackIdentity.protocolVersion,
+    publisherKeyIds: rollbackIsBuiltIn ? [] : configuration.publisherKeyIds,
+    registrySha256: rollbackIsBuiltIn ? null : configuration.registrySha256,
+    runMode: configuration.runMode,
+  };
   const name = input.name.trim();
   if (!name || name.length > 120) {
     throw new EnrichmentValidationError(
@@ -150,7 +192,7 @@ export async function createConnectorActionColumn(
     const [created] = await tx
       .insert(columns)
       .values({
-        configuration,
+        configuration: persistedConfiguration,
         kind: 'connector',
         name,
         position: `z-${Date.now()}-${crypto.randomUUID()}`,
@@ -168,6 +210,18 @@ export async function createConnectorActionColumn(
     if (!created) {
       throw new Error('The connector column could not be created.');
     }
+    await tx.insert(connectorColumnPins).values({
+      allowedHosts: configuration.allowedHosts,
+      artifactSha256: configuration.artifactSha256,
+      columnId: created.id,
+      connectorVersion: configuration.connectorVersion,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+      publisherKeyIds: configuration.publisherKeyIds,
+      registrySha256: configuration.registrySha256,
+      tableId: input.tableId,
+      workspaceId: input.workspaceId,
+    });
 
     if (sourceColumnIds.length > 0) {
       await tx.insert(columnDependencies).values(
@@ -326,9 +380,12 @@ export async function createHttpEnrichmentColumn(
   const configuration = httpEnrichmentColumnConfigurationSchema.parse({
     actionId: 'request',
     baseUrl: input.baseUrl,
-    connectorId: 'http',
+    connectorId: builtInHttpConnectorIdentity.connectorId,
+    connectorVersion: builtInHttpConnectorIdentity.connectorVersion,
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
+    manifestSha256: builtInHttpConnectorIdentity.manifestSha256,
+    protocolVersion: builtInHttpConnectorIdentity.protocolVersion,
     queryParameter: input.queryParameter,
     runMode: input.runMode,
   });
@@ -399,7 +456,15 @@ export async function createHttpEnrichmentColumn(
     const [created] = await tx
       .insert(columns)
       .values({
-        configuration,
+        configuration: {
+          actionId: configuration.actionId,
+          baseUrl: configuration.baseUrl,
+          connectorId: configuration.connectorId,
+          credentialId: configuration.credentialId,
+          inputColumnId: configuration.inputColumnId,
+          queryParameter: configuration.queryParameter,
+          runMode: configuration.runMode,
+        },
         kind: 'connector',
         name,
         position: `z-${Date.now()}-${crypto.randomUUID()}`,
@@ -417,6 +482,18 @@ export async function createHttpEnrichmentColumn(
     if (!created)
       throw new Error('The enrichment column could not be created.');
 
+    await tx.insert(connectorColumnPins).values({
+      allowedHosts: [url.hostname.toLowerCase()],
+      artifactSha256: null,
+      columnId: created.id,
+      connectorVersion: configuration.connectorVersion,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+      publisherKeyIds: [],
+      registrySha256: null,
+      tableId: input.tableId,
+      workspaceId: input.workspaceId,
+    });
     await tx.insert(columnDependencies).values({
       columnId: created.id,
       dependsOnColumnId: sourceColumn.id,
@@ -561,6 +638,34 @@ async function queueEnrichmentCellRunForConfiguration(
     );
   }
 
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      artifactSha256: connectorColumnPins.artifactSha256,
+      connectorVersion: connectorColumnPins.connectorVersion,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+      publisherKeyIds: connectorColumnPins.publisherKeyIds,
+      registrySha256: connectorColumnPins.registrySha256,
+    })
+    .from(connectorColumnPins)
+    .where(
+      and(
+        eq(connectorColumnPins.columnId, input.columnId),
+        eq(connectorColumnPins.tableId, input.tableId),
+        eq(connectorColumnPins.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  const connectorVersion =
+    pin?.connectorVersion ?? configuration.data.connectorVersion;
+  await requireConnectorExecutionAllowed(tx, input.workspaceId, {
+    artifactSha256: pin?.artifactSha256 ?? null,
+    connectorId: configuration.data.connectorId,
+    connectorVersion,
+    publisherKeyIds: pin?.publisherKeyIds ?? [],
+  });
+
   if (configuration.data.credentialId) {
     const [credential] = await tx
       .select({ id: credentials.id })
@@ -622,13 +727,19 @@ async function queueEnrichmentCellRunForConfiguration(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.data.actionId,
-    allowedHosts: [requestUrl.hostname.toLowerCase()],
+    allowedHosts: pin?.allowedHosts ?? [requestUrl.hostname.toLowerCase()],
+    artifactSha256: pin?.artifactSha256 ?? null,
+    protocolVersion: pin?.protocolVersion ?? configuration.data.protocolVersion,
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
+    connectorVersion,
     credentialId: configuration.data.credentialId,
     id: runId,
     input: requestInput,
     inputFingerprint,
+    manifestSha256: pin?.manifestSha256 ?? configuration.data.manifestSha256,
+    publisherKeyIds: pin?.publisherKeyIds ?? [],
+    registrySha256: pin?.registrySha256 ?? null,
     workspaceId: input.workspaceId,
   });
   await tx.insert(outboxEvents).values({
@@ -651,11 +762,31 @@ async function queueConnectorActionRun(
     typeof connectorActionColumnConfigurationSchema.parse
   >
 ): Promise<{ cellId: string; runId: string; status: 'queued' }> {
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      artifactSha256: connectorColumnPins.artifactSha256,
+      connectorVersion: connectorColumnPins.connectorVersion,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+      publisherKeyIds: connectorColumnPins.publisherKeyIds,
+      registrySha256: connectorColumnPins.registrySha256,
+    })
+    .from(connectorColumnPins)
+    .where(
+      and(
+        eq(connectorColumnPins.columnId, input.columnId),
+        eq(connectorColumnPins.tableId, input.tableId),
+        eq(connectorColumnPins.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  const identity = pin ?? configuration;
   await requireConnectorExecutionAllowed(tx, input.workspaceId, {
-    artifactSha256: configuration.artifactSha256,
+    artifactSha256: identity.artifactSha256,
     connectorId: configuration.connectorId,
-    connectorVersion: configuration.connectorVersion,
-    publisherKeyIds: configuration.publisherKeyIds,
+    connectorVersion: identity.connectorVersion,
+    publisherKeyIds: identity.publisherKeyIds,
   });
   if (configuration.credentialId) {
     const [credential] = await tx
@@ -736,17 +867,19 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
-    allowedHosts: [],
-    artifactSha256: configuration.artifactSha256,
+    allowedHosts: identity.allowedHosts,
+    artifactSha256: identity.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
-    connectorVersion: configuration.connectorVersion,
+    connectorVersion: identity.connectorVersion,
     credentialId: configuration.credentialId,
     id: runId,
     input: actionInput,
     inputFingerprint,
-    publisherKeyIds: configuration.publisherKeyIds,
-    registrySha256: configuration.registrySha256,
+    manifestSha256: identity.manifestSha256,
+    protocolVersion: identity.protocolVersion,
+    publisherKeyIds: identity.publisherKeyIds,
+    registrySha256: identity.registrySha256,
     workspaceId: input.workspaceId,
   });
   await tx.insert(outboxEvents).values({
@@ -843,6 +976,7 @@ async function queueHttpWaterfallRun(
   };
   await tx.insert(cellRuns).values({
     actionId: 'execute',
+    protocolVersion: '1.1',
     allowedHosts: [
       ...new Set(
         providers.map((provider) =>
@@ -955,19 +1089,12 @@ function serializeSourceValue(cell: typeof cells.$inferSelect): string {
   }
 }
 
-function readSourceCellValue(cell: typeof cells.$inferSelect): unknown {
-  switch (cell.valueType) {
-    case 'text':
-      return cell.valueText ?? '';
-    case 'number':
-      return Number(cell.valueNumber);
-    case 'boolean':
-      return cell.valueBoolean;
-    case 'timestamp':
-      return cell.valueTimestamp?.toISOString() ?? null;
-    case 'json':
-      return cell.valueJson;
-    case 'empty':
-      throw new EnrichmentValidationError('The source cell is empty.');
+function readSourceCellValue(
+  cell: typeof cells.$inferSelect
+): CellValue['value'] {
+  const value = deserializeCellValue(cell);
+  if (value.type === 'empty') {
+    throw new EnrichmentValidationError('The source cell is empty.');
   }
+  return value.value;
 }

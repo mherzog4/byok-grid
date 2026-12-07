@@ -12,8 +12,8 @@ registry entry binds four things:
 
 - `artifact.path`: a path relative to the registry directory;
 - `artifact.sha256`: the reviewed lowercase SHA-256 digest;
-- `manifest`: protocol 1.1 catalog, action, host, input, output, and credential
-  metadata; and
+- `manifest`: protocol 1.2 catalog, action, host, input, output, result, and
+  credential metadata; and
 - `credentialForm`: a declarative form or `null` when no credential is needed.
 
 `catalog: true` exposes one version of a connector to new columns. Older
@@ -149,13 +149,20 @@ values to enter logs or API responses.
 The core-Wasm module exports `memory`, `alloc(i32) -> i32`, and
 `execute(i32, i32) -> i64`. `execute` returns the output pointer in the high 32
 bits and length in the low 32 bits. The JSON input and output envelopes are
-defined by sandbox protocol 1.0 in `@byok-grid/connector-sdk`.
+defined by sandbox protocol 1.1 in `@byok-grid/connector-sdk`. Existing
+protocol 1.1 manifests and sandbox protocol 1.0 artifacts remain supported;
+they keep their original versions and receive the legacy `always_match`
+manifest default.
 
 The module must import nothing. To call a provider, return an `http_request`
 step whose HTTPS hostname appears in that action's fixed host policy. The worker
 performs the request through DNS-pinned egress, then reinvokes the guest with a
 bounded response and the guest's JSON continuation state. The default action
-budget is four HTTP effects.
+budget is four HTTP effects. A non-GET effect has no enforced idempotency
+contract. Transport ambiguity, 429, 5xx, or runner failure after such an effect
+is recorded as a terminal unknown outcome and is not repeated automatically.
+Guest failure text is discarded and replaced with platform-owned messages
+before persistence or logging.
 
 ## Runtime shutdown
 

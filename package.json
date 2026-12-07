@@ -1,6 +1,6 @@
 {
   "name": "byok-grid",
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0",
   "private": true,
   "description": "Open-source, BYOK data enrichment workflows in a collaborative grid.",
   "license": "AGPL-3.0-only",
@@ -9,10 +9,17 @@
     "packages/*"
   ],
   "scripts": {
+    "alchemy:deploy": "alchemy deploy --config deploy/alchemy/alchemy.run.ts --detailed",
+    "alchemy:destroy": "alchemy destroy --config deploy/alchemy/alchemy.run.ts",
+    "alchemy:dev": "alchemy dev --config deploy/alchemy/alchemy.run.ts",
+    "alchemy:plan": "alchemy plan --no-input --config deploy/alchemy/alchemy.run.ts --detailed",
+    "alchemy:typecheck": "tsc --noEmit -p deploy/alchemy/tsconfig.json",
     "benchmark:grid": "npm run benchmark:grid --workspace=@byok-grid/db",
     "build": "turbo run build",
     "ci:verify-community": "node scripts/verify-community-health.mjs",
     "ci:verify-workflows": "node scripts/verify-workflows.mjs",
+    "connector:catalog:check": "npm run build --workspace=@byok-grid/connector-sdk && tsx scripts/connector-catalog.ts check",
+    "connector:catalog:generate": "npm run build --workspace=@byok-grid/connector-sdk && tsx scripts/connector-catalog.ts generate",
     "connector:keygen": "tsx packages/connectors/src/registry-signing-cli.ts keygen",
     "connector:sign-registry": "tsx packages/connectors/src/registry-signing-cli.ts sign",
     "db:backup": "npm run db:backup --workspace=@byok-grid/db --",
@@ -47,6 +54,7 @@
     "self-host:up": "docker compose --profile app up --build -d",
     "lint": "turbo run lint",
     "lint:connector-runner": "cargo clippy --locked --all-targets -- -D warnings",
+    "marketing:verify-static": "node scripts/verify-marketing-static-export.mjs",
     "pack:connector-sdk": "node scripts/verify-connector-sdk-package.mjs",
     "release:matrix": "node scripts/verify-release-version.mjs --matrix",
     "release:collect-native-smoke": "node scripts/collect-native-image-smoke.mjs",
@@ -64,7 +72,7 @@
     "release:verify-published": "node scripts/verify-published-release.mjs",
     "release:verify-protection": "node scripts/verify-release-protection.mjs",
     "release:verify-version": "node scripts/verify-release-version.mjs",
-    "test": "npm run ci:verify-community && npm run test:release-tools && turbo run test",
+    "test": "npm run ci:verify-community && npm run connector:catalog:check && npm run test:release-tools && turbo run test",
     "test:connector-runner": "cargo test --locked --package byok-grid-connector-runner",
     "test:release-tools": "node --test scripts/*.test.mjs",
     "typecheck": "turbo run typecheck"
@@ -76,13 +84,19 @@
   "dependencies": {
     "drizzle-orm": "0.45.2",
     "postcss": "8.5.25",
-    "sharp": "0.35.3"
+    "sharp": "0.35.6"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     },
-    "next@16.2.12": {
+    "@grpc/grpc-js": "1.14.5",
+    "@effect/sql-d1": "4.1.7",
+    "axios": "1.20.0",
+    "fast-uri": "3.1.9",
+    "follow-redirects": "1.16.2",
+    "source-map-js": "1.2.2",
+    "next@16.5.0": {
       "postcss": "$postcss",
       "sharp": "$sharp"
     }
@@ -92,14 +106,21 @@
     "esbuild": true,
     "fsevents": false,
     "protobufjs": false,
-    "unrs-resolver": true
+    "unrs-resolver": true,
+    "workerd": false
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@effect/platform-bun": "4.1.7",
+    "@effect/platform-node": "4.1.7",
+    "@effect/sql-d1": "4.1.7",
     "@types/node": "26.1.2",
+    "alchemy": "2.0.0-beta.87",
+    "effect": "4.1.7",
     "prettier": "3.9.6",
     "tsx": "4.23.1",
     "turbo": "2.10.8",
     "typescript": "6.0.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   }
 }

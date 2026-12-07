@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
-ARG NODE_IMAGE=node:24.19.0-slim@sha256:cd84903a12dbd26b46f1f3b8144a2568c41c5d37ddd0c7a80a34c7a19786b35f
-ARG RUST_IMAGE=rust:1.94.0-slim-bookworm@sha256:a86cada82e36ebd7a9bffed7548792c55a952fdb20718eea9278a936bcb76e62
-ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
+ARG NODE_IMAGE=node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+ARG RUST_IMAGE=rust:1.95.0-slim-bookworm@sha256:d7482085ff5b415f84dba5647ae71606650bdef00db7aeb69f4b3d170c3e4082
+ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 FROM ${RUST_IMAGE} AS connector-runner-builder
 WORKDIR /app
@@ -16,6 +16,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
   cp /app/target/release/byok-grid-connector-runner /tmp/connector-runner
 
 FROM ${DEBIAN_IMAGE} AS connector-runner
+RUN apt-get update && \
+  apt-get install --only-upgrade --yes --no-install-recommends \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && \
+  rm -rf /var/lib/apt/lists/*
 COPY --from=connector-runner-builder /tmp/connector-runner /usr/local/bin/connector-runner
 
 ENV CONNECTOR_RUNNER_LISTEN=0.0.0.0:4319
@@ -47,7 +51,11 @@ RUN --mount=type=cache,target=/root/.npm \
 # Production entrypoints execute Node directly. Keep npm available to builders,
 # but remove its global dependency tree from every Node runtime image.
 FROM ${NODE_IMAGE} AS node-runtime
-RUN rm -rf /usr/local/lib/node_modules/npm && \
+RUN apt-get update && \
+  apt-get install --only-upgrade --yes --no-install-recommends \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && \
+  rm -rf /var/lib/apt/lists/* && \
+  rm -rf /usr/local/lib/node_modules/npm && \
   rm -f /usr/local/bin/npm /usr/local/bin/npx
 
 FROM dependencies AS sdk-builder
@@ -102,6 +110,8 @@ ENV PORT=3000
 
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --chown=node:node packages/connector-sdk/LICENSE ./licenses/connector-sdk-Apache-2.0.txt
+COPY --chown=node:node packages/connectors/LICENSE ./licenses/connectors-Apache-2.0.txt
 COPY --chown=node:node scripts/container/web-entrypoint.sh ./scripts/container/web-entrypoint.sh
 RUN mkdir -p /data && chown node:node /data && chmod 0555 ./scripts/container/web-entrypoint.sh
 
@@ -140,10 +150,13 @@ COPY --chown=node:node package.json package-lock.json tsconfig.base.json ./
 COPY --chown=node:node apps/workflow-worker/package.json apps/workflow-worker/package.json
 COPY --chown=node:node apps/workflow-worker/src apps/workflow-worker/src
 COPY --chown=node:node packages/connector-sdk/package.json packages/connector-sdk/package.json
+COPY --chown=node:node packages/connector-sdk/LICENSE packages/connector-sdk/LICENSE
 COPY --chown=node:node packages/connector-sdk/src packages/connector-sdk/src
 COPY --from=sdk-builder --chown=node:node /app/packages/connector-sdk/dist packages/connector-sdk/dist
 COPY --chown=node:node packages/connectors/package.json packages/connectors/package.json
+COPY --chown=node:node packages/connectors/LICENSE packages/connectors/LICENSE
 COPY --chown=node:node packages/connectors/src packages/connectors/src
+COPY --chown=node:node packages/connectors/catalog packages/connectors/catalog
 COPY --chown=node:node packages/db/package.json packages/db/package.json
 COPY --chown=node:node packages/db/src packages/db/src
 COPY --chown=node:node packages/db/sqlite-migrations packages/db/sqlite-migrations
@@ -161,6 +174,7 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 
 FROM worker-runtime AS workflow-worker
+COPY --from=worker-dependencies --chown=node:node /app/apps/workflow-worker/node_modules ./apps/workflow-worker/node_modules
 ENTRYPOINT ["./scripts/container/workflow-worker-entrypoint.sh"]
 CMD ["node", "--import", "tsx", "apps/workflow-worker/src/index.ts"]
 

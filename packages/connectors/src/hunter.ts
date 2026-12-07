@@ -3,7 +3,6 @@ import {
   ConnectorError,
   defineConnector,
   type ConnectorAction,
-  type ConnectorExecutionContext,
 } from '@byok-grid/connector-sdk';
 import { z } from 'zod';
 
@@ -75,10 +74,24 @@ const domainSearchAction: ConnectorAction<
       required: true,
       source: 'column',
     },
+    {
+      defaultValue: 10,
+      description: 'Maximum number of email results to return for each domain.',
+      key: 'limit',
+      label: 'Result limit',
+      required: true,
+      source: 'literal',
+      valueType: 'number',
+    },
   ],
   inputSchema: hunterDomainSearchInputSchema,
   name: 'Domain Search',
   outputSchema: hunterDomainSearchOutputSchema,
+  resultSemantics: {
+    itemsPath: ['data', 'emails'],
+    kind: 'collection',
+    totalCountPath: ['meta', 'results'],
+  },
   async execute({ context, credential, input }) {
     const url = new URL('https://api.hunter.io/v2/domain-search');
     url.searchParams.set('domain', input.domain.toLowerCase());
@@ -124,7 +137,7 @@ export const hunterConnector = defineConnector({
   documentationUrl: 'https://hunter.io/api-documentation/v2',
   id: 'hunter',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.0.0',
+  version: '1.2.0',
 });
 
 function classifyHunterResponse(response: Response): void {
