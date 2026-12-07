@@ -19,7 +19,7 @@ function verify(cwd) {
   });
 }
 
-test('allows ordinary changes after the first stable release', (t) => {
+test('allows post-stable changes but re-verifies a stable tag at HEAD', (t) => {
   const fixture = mkdtempSync(join(tmpdir(), 'byok-grid-post-stable-'));
   t.after(() => rmSync(fixture, { force: true, recursive: true }));
 
@@ -45,8 +45,8 @@ test('allows ordinary changes after the first stable release', (t) => {
     `${postStable.stdout}\n${postStable.stderr}`
   );
 
-  git(fixture, 'tag', '--delete', 'v0.1.0');
-  const promotion = verify(fixture);
-  assert.equal(promotion.status, 1);
-  assert.match(promotion.stderr, /outside the release-only allowlist/u);
+  git(fixture, 'tag', '--force', 'v0.1.0');
+  const taggedHead = verify(fixture);
+  assert.equal(taggedHead.status, 1);
+  assert.match(taggedHead.stderr, /outside the release-only allowlist/u);
 });
