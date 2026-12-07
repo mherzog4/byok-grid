@@ -318,9 +318,10 @@ describe('production evidence verifier', () => {
     );
   });
 
-  it('remains a mandatory stable-only branch of release verification', () => {
+  it('remains mandatory during the first stable promotion', () => {
     const source = readFileSync('scripts/verify-release-version.mjs', 'utf8');
-    assert.match(source, /if \(expectedPrerelease === 'false'\)/u);
+    assert.match(source, /expectedPrerelease === 'false'/u);
+    assert.match(source, /!isPostStableCommit\(requestedVersion\)/u);
     assert.match(source, /verifyStableProductionEvidence\(requestedVersion\)/u);
     assert.match(source, /docs\/evidence\/\$\{version\}-production\.json/u);
     assert.match(source, /merge-base', '--is-ancestor'/u);

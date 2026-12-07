@@ -117,7 +117,7 @@ try {
   throw error;
 }
 
-if (expectedPrerelease === 'false') {
+if (expectedPrerelease === 'false' && !isPostStableCommit(requestedVersion)) {
   verifyStableProductionEvidence(requestedVersion);
 }
 
@@ -671,6 +671,26 @@ function currentCommit() {
     }).trim();
   } catch {
     fail('The stable release commit could not be resolved.');
+  }
+}
+
+function isPostStableCommit(version) {
+  const releaseCommit = currentCommit();
+  try {
+    const stableCommit = execFileSync(
+      'git',
+      ['rev-parse', '--verify', `refs/tags/v${version}^{commit}`],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    ).trim();
+    if (stableCommit === releaseCommit) return false;
+    execFileSync(
+      'git',
+      ['merge-base', '--is-ancestor', stableCommit, releaseCommit],
+      { stdio: 'ignore' }
+    );
+    return true;
+  } catch {
+    return false;
   }
 }
 
