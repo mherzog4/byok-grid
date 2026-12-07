@@ -29,6 +29,10 @@ test('allows post-stable changes but re-verifies a stable tag at HEAD', (t) => {
     join(repository, 'scripts/verify-release-version.mjs'),
     join(fixture, 'scripts/verify-release-version.mjs')
   );
+  copyFileSync(
+    join(repository, '.github/workflows/release.yml'),
+    join(fixture, '.github/workflows/release.yml')
+  );
   git(fixture, 'config', 'user.name', 'Release verifier test');
   git(fixture, 'config', 'user.email', 'release-verifier@example.test');
   writeFileSync(
