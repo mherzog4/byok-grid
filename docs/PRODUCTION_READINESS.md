@@ -275,17 +275,17 @@ The draft manifest retains the completed RC.9 universal evidence:
 - online SQLite backup, integrity verification, isolated restore, and digest
   equality.
 
-Both final-review records are complete in
+Both refreshed final-review records are complete in
 [`docs/evidence/0.1.0-production.json`](evidence/0.1.0-production.json):
 
 - `candidate-source-equivalence` retains the independent review of the exact
   seven-file metadata-only diff from RC.9 in the
-  [reviewed artifact](https://github.com/mherzog4/byok-grid/blob/afdc6b38d453cd3442eac95cfe33d169b6032dbd/docs/evidence/artifacts/v0.1.0/candidate-source-equivalence.json);
+  [reviewed artifact](https://github.com/mherzog4/byok-grid/blob/8b52343532861ca4d30c26e3c52c3841cb4e2b8d/docs/evidence/artifacts/v0.1.0/candidate-source-equivalence.json);
   and
 - `acceptance` identifies named owner `github:mherzog4`, who accepted all
   retained evidence after that review and authorized finalization and merge of
   PR #119 in the
-  [acceptance record](https://api.github.com/repos/mherzog4/byok-grid/issues/comments/7466737491).
+  [acceptance record](https://api.github.com/repos/mherzog4/byok-grid/issues/comments/7468864505).
 
 `release:verify-production-evidence` and `release:verify-version -- 0.1.0`
 pass. Merge of PR #119 is authorized. The immutable stable tag and publication
