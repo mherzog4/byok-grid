@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
+import {
+  openSqliteDatabase,
+  type SqliteDatabaseHandle,
+  withSqliteWriteTransaction,
+} from './client';
 import { migrateSqliteDatabase } from './migrate';
 import {
   claimSqliteOutboxEvents,
@@ -124,6 +128,33 @@ describe('SQLite outbox dispatch leases', () => {
       dispatchLastError: null,
       publishedAt: retryAt,
     });
+  });
+
+  it('settles an event after a concurrent local write transaction', async () => {
+    const eventId = (await insertEvents(handle, workspaceId, 1))[0];
+    if (!eventId) throw new Error('Expected one outbox event.');
+    await claimSqliteOutboxEvents(handle.db, {
+      claimId: 'worker-a',
+      now,
+    });
+    const transactionStarted = deferred();
+    const releaseTransaction = deferred();
+    const blockingTransaction = withSqliteWriteTransaction(
+      handle.db,
+      async () => {
+        transactionStarted.resolve();
+        await releaseTransaction.promise;
+      }
+    );
+    await transactionStarted.promise;
+
+    const completion = completeSqliteOutboxEvent(handle.db, {
+      claimId: 'worker-a',
+      eventId,
+      publishedAt: now,
+    });
+    releaseTransaction.resolve();
+    await Promise.all([blockingTransaction, completion]);
   });
 
   it('leases only the event types owned by a specialized dispatcher', async () => {
@@ -280,6 +311,14 @@ async function insertEvents(
     }))
   );
   return ids;
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
 }
 
 function removeDatabase(databasePath: string): void {
