@@ -131,7 +131,8 @@ RUN npm uninstall postgres drizzle-kit --workspace=@byok-grid/db --ignore-script
   test ! -e /app/node_modules/postgres && \
   test ! -e /app/node_modules/drizzle-kit && \
   test ! -e /app/node_modules/@esbuild-kit/core-utils && \
-  test ! -e /app/node_modules/@esbuild-kit/esm-loader
+  test ! -e /app/node_modules/@esbuild-kit/esm-loader && \
+  mkdir -p /app/apps/workflow-worker/node_modules
 
 FROM node-runtime AS worker-runtime
 WORKDIR /app
