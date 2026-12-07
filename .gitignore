@@ -1,12 +1,14 @@
 # Dependencies and build output
 node_modules/
 .next/
+out/
 dist/
 coverage/
 .turbo/
 /target/
 
 # Local runtime state
+.alchemy/
 .data/
 backups/
 *.sqlite

@@ -34,7 +34,13 @@ connector catalog. The worker uses the corresponding trusted definition to
 execute an action.
 
 Protocol 1.1 lets each input field declare either a row-varying column binding
-or a column-wide JSON literal. Column configurations store connector and action
+or a column-wide JSON literal. Protocol 1.2 adds required result semantics to
+the strict manifest so the worker can distinguish matches, no matches, and
+partial collections without inferring provider-specific output. Protocol 1.1
+manifests remain readable and default omitted result semantics to
+`always_match`; they retain protocol version 1.1 in stored evidence.
+
+Column configurations store connector and action
 IDs, protocol version, credential ID, and both binding kinds. Queuing a cell
 freezes the resolved values into a durable run and writes the outbox event
 atomically. It never copies decrypted credentials into the run or workflow
@@ -82,3 +88,12 @@ hold provider credentials.
   non-retryable upstream contract error rather than storing unvalidated data.
 - Protocol 1.0 column configurations remain readable, but literals require
   protocol 1.1 so an old deployment cannot silently reinterpret their shape.
+- Protocol 1.1 manifests remain readable with their legacy result default.
+  New built-ins and manifests use protocol 1.2 and must declare result
+  semantics explicitly.
+- During an N-1 rollback-safe release window, a new column stores the previous
+  executable built-in identity in its rollback-readable configuration and the
+  current identity in `connector_column_pins`. Column creation is blocked when
+  no previous worker can execute that connector version. This currently blocks
+  catalog-based HubSpot action columns; HubSpot source and writeback features
+  remain available through their existing adapters.

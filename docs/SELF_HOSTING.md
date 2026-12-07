@@ -74,7 +74,7 @@ docker build --target maintenance -t byok-grid-maintenance .
 docker build --target connector-runner -t byok-grid-connector-runner .
 ```
 
-The Dockerfile uses a digest-pinned Node 24.19 image, the repository-declared
+The Dockerfile uses a digest-pinned Node 24.23.0 image, the repository-declared
 npm 12.0.2 installer, and `npm ci` against the committed lockfile. The web
 runtime consumes Next.js standalone output instead of a complete monorepo
 dependency tree. The worker deliberately retains the TypeScript workspace

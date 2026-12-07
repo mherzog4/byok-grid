@@ -13,6 +13,18 @@ function context(fetch: typeof globalThis.fetch) {
 }
 
 describe('Hunter connector', () => {
+  it('exposes the result limit as a literal manifest input', () => {
+    expect(hunterConnector.actions.domain_search.inputFields).toContainEqual({
+      defaultValue: 10,
+      description: 'Maximum number of email results to return for each domain.',
+      key: 'limit',
+      label: 'Result limit',
+      required: true,
+      source: 'literal',
+      valueType: 'number',
+    });
+  });
+
   it('injects the API key at execution time and validates the response', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (request) => {
       const url = new URL(String(request));

@@ -1,43 +1,59 @@
 'use client';
 
 import type {
+  ConnectorCapability,
   ConnectorLiteralInputField,
-  ConnectorManifest,
 } from '@byok-grid/connectors';
 import type {
   SqliteCredentialMetadata,
   SqliteGridSnapshot,
 } from '@byok-grid/db';
+import type { ConnectorActionReadiness } from '@/lib/connector-readiness';
 import { type FormEvent, useState } from 'react';
 
 export function ConnectorColumnForm({
   columns,
   connectors,
   credentials,
+  readiness,
   tableId,
   workspaceId,
 }: {
   columns: SqliteGridSnapshot['columns'];
-  connectors: readonly ConnectorManifest[];
+  connectors: readonly ConnectorCapability[];
   credentials: SqliteCredentialMetadata[];
+  readiness: ConnectorActionReadiness[];
   tableId: string;
   workspaceId: string;
 }) {
-  const actions = connectors
-    .filter((connector) => connector.id !== 'http')
-    .flatMap((connector) =>
-      connector.actions.map((action) => ({ action, connector }))
-    );
+  const actions = connectors.flatMap((connector) =>
+    connector.actions.map((action) => ({
+      action,
+      connector,
+      unsupportedReason: connectorUnsupportedReason(connector.id),
+    }))
+  );
+  const initialAction =
+    actions.find(({ unsupportedReason }) => !unsupportedReason) ?? actions[0];
   const [selection, setSelection] = useState(
-    actions[0] ? `${actions[0].connector.id}:${actions[0].action.id}` : ''
+    initialAction
+      ? `${initialAction.connector.id}:${initialAction.action.id}`
+      : ''
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const selected =
     actions.find(
       ({ action, connector }) => `${connector.id}:${action.id}` === selection
-    ) ?? actions[0];
+    ) ?? initialAction;
   const sourceColumns = columns.filter((column) => column.kind !== 'function');
+  const selectedReadiness = selected
+    ? readiness.find(
+        (item) =>
+          item.connectorId === selected.connector.id &&
+          item.actionId === selected.action.id
+      )
+    : undefined;
   const activeCredentials = selected
     ? credentials.filter(
         (credential) =>
@@ -48,7 +64,7 @@ export function ConnectorColumnForm({
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || selected.unsupportedReason) return;
     const data = new FormData(event.currentTarget);
     const credentialId = String(data.get('credentialId') ?? '');
 
@@ -118,16 +134,31 @@ export function ConnectorColumnForm({
             onChange={(event) => setSelection(event.target.value)}
             value={selection}
           >
-            {actions.map(({ action, connector }) => (
+            {actions.map(({ action, connector, unsupportedReason }) => (
               <option
+                disabled={Boolean(unsupportedReason)}
                 key={`${connector.id}:${action.id}`}
                 value={`${connector.id}:${action.id}`}
               >
                 {connector.displayName} · {action.name}
+                {unsupportedReason ? ` — ${unsupportedReason}` : ''}
               </option>
             ))}
           </select>
+          <span className="field-hint">
+            {selected.connector.id}@{selected.connector.version} · protocol{' '}
+            {selected.connector.protocolVersion} · output{' '}
+            {selected.action.cellOutput.valueType} ·{' '}
+            {resultSemanticsLabel(selected.action.resultSemantics)} · manifest{' '}
+            {selected.connector.manifestSha256.slice(0, 12)}…
+          </span>
         </label>
+        {actions.some(({ connector }) => connector.id === 'http') ? (
+          <p className="field-hint">
+            Generic HTTP uses its dedicated safe lookup configuration.{' '}
+            <a href="#http-column-form">Configure Generic HTTP</a>.
+          </p>
+        ) : null}
         <label>
           Result column name
           <input
@@ -212,6 +243,19 @@ export function ConnectorColumnForm({
           </span>
         </label>
         <div className="enrichment-submit">
+          {selectedReadiness && !selectedReadiness.ready ? (
+            <p className="field-hint" data-status="warning">
+              Readiness:{' '}
+              {selectedReadiness.reasons.map(readinessLabel).join('; ')}.
+            </p>
+          ) : (
+            <p className="field-hint" data-status="active">
+              Readiness: configured for execution.
+            </p>
+          )}
+          {selected.unsupportedReason ? (
+            <p className="form-error">{selected.unsupportedReason}</p>
+          ) : null}
           {activeCredentials.length === 0 &&
           selected.connector.credentialRequired ? (
             <p className="form-error">
@@ -227,6 +271,7 @@ export function ConnectorColumnForm({
             className="primary-action"
             disabled={
               pending ||
+              Boolean(selected.unsupportedReason) ||
               (selected.connector.credentialRequired &&
                 activeCredentials.length === 0)
             }
@@ -238,6 +283,30 @@ export function ConnectorColumnForm({
       </form>
     </section>
   );
+}
+
+function resultSemanticsLabel(
+  semantics: ConnectorCapability['actions'][number]['resultSemantics']
+): string {
+  return semantics.kind === 'collection'
+    ? 'collection-aware result'
+    : 'always-match result';
+}
+
+function readinessLabel(
+  reason: ConnectorActionReadiness['reasons'][number]
+): string {
+  return reason.replaceAll('_', ' ');
+}
+
+function connectorUnsupportedReason(connectorId: string): string | null {
+  if (connectorId === 'http') {
+    return 'Use the HTTPS lookup form for HTTP columns.';
+  }
+  if (connectorId === 'hubspot') {
+    return 'Creation is blocked until this connector has a previous executable release for safe rollback.';
+  }
+  return null;
 }
 
 function parseLiteralValue(

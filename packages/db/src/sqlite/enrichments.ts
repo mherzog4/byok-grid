@@ -1,4 +1,9 @@
 import {
+  getBuiltInConnectorManifest,
+  getRollbackCompatibleConnectorIdentity,
+} from '@byok-grid/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+import {
   connectorActionColumnConfigurationSchema,
   hasWorkspacePermission,
   httpEnrichmentColumnConfigurationSchema,
@@ -19,7 +24,10 @@ import {
   type SqliteTransaction,
   withSqliteWriteTransaction,
 } from './client';
-import { serializeSqliteCellValue } from './cell-values';
+import {
+  deserializeSqliteCellValue,
+  serializeSqliteCellValue,
+} from './cell-values';
 import { requireSqliteConnectorExecutionAllowed } from './connector-revocations';
 import { recomputeDependentSqliteFormulasForRow } from './formulas';
 import { recordSqliteRowMutationAndMaybeQueueSettlement } from './row-mutations';
@@ -27,6 +35,7 @@ import {
   cellRuns,
   cells,
   columnDependencies,
+  connectorColumnPins,
   columns,
   credentials,
   dataTables,
@@ -58,14 +67,16 @@ export async function createSqliteConnectorActionColumn(
   db: SqliteDatabase,
   input: EnrichmentScope & {
     actionId: string;
+    allowedHosts?: readonly string[];
     artifactSha256?: string | null;
     connectorId: string;
     connectorVersion?: string;
     credentialId: string | null;
     inputBindings: Readonly<Record<string, ConnectorActionInputBinding>>;
+    manifestSha256?: string | null;
     name: string;
     outputValueType: 'boolean' | 'json' | 'number' | 'text';
-    protocolVersion: '1.0' | '1.1';
+    protocolVersion: '1.0' | '1.1' | '1.2';
     publisherKeyIds?: readonly string[];
     registrySha256?: string | null;
     runMode?: ConnectorRunMode;
@@ -73,18 +84,50 @@ export async function createSqliteConnectorActionColumn(
 ) {
   const configuration = connectorActionColumnConfigurationSchema.parse({
     actionId: input.actionId,
+    allowedHosts: input.allowedHosts,
     artifactSha256: input.artifactSha256,
     connectorId: input.connectorId,
     connectorVersion: input.connectorVersion ?? '1.0.0',
     credentialId: input.credentialId,
     inputBindings: input.inputBindings,
     kind: 'connector_action',
+    manifestSha256: input.manifestSha256,
     outputValueType: input.outputValueType,
     protocolVersion: input.protocolVersion,
     publisherKeyIds: input.publisherKeyIds,
     registrySha256: input.registrySha256,
     runMode: input.runMode,
   });
+  const rollbackIdentity = getRollbackCompatibleConnectorIdentity({
+    id: configuration.connectorId,
+    protocolVersion: configuration.protocolVersion,
+    version: configuration.connectorVersion,
+  });
+  if (!rollbackIdentity) {
+    throw new SqliteEnrichmentValidationError(
+      `Connector ${configuration.connectorId}@${configuration.connectorVersion} cannot be created during the rollback-safe release window.`
+    );
+  }
+  const rollbackIsBuiltIn = Boolean(
+    getBuiltInConnectorManifest(
+      configuration.connectorId,
+      rollbackIdentity.version
+    )
+  );
+  const persistedConfiguration = {
+    actionId: configuration.actionId,
+    artifactSha256: rollbackIsBuiltIn ? null : configuration.artifactSha256,
+    connectorId: configuration.connectorId,
+    connectorVersion: rollbackIdentity.version,
+    credentialId: configuration.credentialId,
+    inputBindings: configuration.inputBindings,
+    kind: configuration.kind,
+    outputValueType: configuration.outputValueType,
+    protocolVersion: rollbackIdentity.protocolVersion,
+    publisherKeyIds: rollbackIsBuiltIn ? [] : configuration.publisherKeyIds,
+    registrySha256: rollbackIsBuiltIn ? null : configuration.registrySha256,
+    runMode: configuration.runMode,
+  };
   const name = input.name.trim();
   if (!name || name.length > 120) {
     throw new SqliteEnrichmentValidationError(
@@ -181,7 +224,7 @@ export async function createSqliteConnectorActionColumn(
     const [created] = await tx
       .insert(columns)
       .values({
-        configuration,
+        configuration: persistedConfiguration,
         kind: 'connector',
         name,
         position,
@@ -197,6 +240,18 @@ export async function createSqliteConnectorActionColumn(
         valueType: columns.valueType,
       });
     if (!created) throw new Error('The connector column could not be created.');
+    await tx.insert(connectorColumnPins).values({
+      allowedHosts: configuration.allowedHosts,
+      artifactSha256: configuration.artifactSha256,
+      columnId: created.id,
+      connectorVersion: configuration.connectorVersion,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+      publisherKeyIds: configuration.publisherKeyIds,
+      registrySha256: configuration.registrySha256,
+      tableId: input.tableId,
+      workspaceId: input.workspaceId,
+    });
     if (sourceColumnIds.length > 0) {
       await tx.insert(columnDependencies).values(
         sourceColumnIds.map((sourceColumnId) => ({
@@ -225,15 +280,36 @@ export async function createSqliteHttpEnrichmentColumn(
   const configuration = httpEnrichmentColumnConfigurationSchema.parse({
     actionId: 'request',
     baseUrl: input.baseUrl,
-    connectorId: 'http',
+    connectorId: builtInHttpConnectorIdentity.connectorId,
+    connectorVersion: builtInHttpConnectorIdentity.connectorVersion,
     credentialId: input.credentialId,
     inputColumnId: input.inputColumnId,
+    manifestSha256: builtInHttpConnectorIdentity.manifestSha256,
+    protocolVersion: builtInHttpConnectorIdentity.protocolVersion,
     queryParameter: input.queryParameter,
     runMode: input.runMode,
   });
   assertCredentialFreeHttpsUrl(configuration.baseUrl, 'Enrichment endpoints');
+  const url = new URL(configuration.baseUrl);
   return createSqliteHttpColumn(db, {
-    configuration,
+    configuration: {
+      actionId: configuration.actionId,
+      baseUrl: configuration.baseUrl,
+      connectorId: configuration.connectorId,
+      credentialId: configuration.credentialId,
+      inputColumnId: configuration.inputColumnId,
+      queryParameter: configuration.queryParameter,
+      runMode: configuration.runMode,
+    },
+    connectorPin: {
+      allowedHosts: [url.hostname.toLowerCase()],
+      artifactSha256: null,
+      connectorVersion: configuration.connectorVersion,
+      manifestSha256: configuration.manifestSha256,
+      protocolVersion: configuration.protocolVersion,
+      publisherKeyIds: [],
+      registrySha256: null,
+    },
     credentialIds: configuration.credentialId
       ? [configuration.credentialId]
       : [],
@@ -298,6 +374,15 @@ async function createSqliteHttpColumn(
   db: SqliteDatabase,
   input: EnrichmentScope & {
     configuration: Readonly<Record<string, unknown>>;
+    connectorPin?: Readonly<{
+      allowedHosts: readonly string[];
+      artifactSha256: string | null;
+      connectorVersion: string;
+      manifestSha256: string | null;
+      protocolVersion: '1.0' | '1.1' | '1.2';
+      publisherKeyIds: readonly string[];
+      registrySha256: string | null;
+    }>;
     credentialIds: readonly string[];
     errorLabel: 'enrichment' | 'waterfall';
     inputColumnId: string;
@@ -398,6 +483,14 @@ async function createSqliteHttpColumn(
         valueType: columns.valueType,
       });
     if (!created) throw new Error('The HTTP column could not be created.');
+    if (input.connectorPin) {
+      await tx.insert(connectorColumnPins).values({
+        ...input.connectorPin,
+        columnId: created.id,
+        tableId: input.tableId,
+        workspaceId: input.workspaceId,
+      });
+    }
     await tx.insert(columnDependencies).values({
       columnId: created.id,
       dependsOnColumnId: sourceColumn.id,
@@ -586,8 +679,14 @@ export async function markSqliteCellRunSucceeded(
   db: SqliteDatabase,
   input: CellRunInput & {
     connectorId: string;
+    outcome: 'match' | 'no_match' | 'partial';
     output: unknown;
     value: CellValue;
+    verifiedCommunityIdentity: Readonly<{
+      artifactSha256: string;
+      publisherKeyIds: readonly string[];
+      registrySha256: string | null;
+    }> | null;
   }
 ): Promise<void> {
   await withSqliteWriteTransaction(db, async (tx) => {
@@ -604,13 +703,44 @@ export async function markSqliteCellRunSucceeded(
       .limit(1);
     if (!target)
       throw new SqliteEnrichmentAccessError('The target cell is missing.');
+    const [run] = await tx
+      .select({ attempt: cellRuns.attempt })
+      .from(cellRuns)
+      .where(runScope(input))
+      .limit(1);
+    if (!run) throw new SqliteEnrichmentAccessError('The cell run is missing.');
+    const providerUsage = providerUsageForRun(
+      input.connectorId,
+      input.output,
+      run.attempt
+    );
     const [completed] = await tx
       .update(cellRuns)
       .set({
         errorCode: null,
         errorMessage: null,
+        evidence: {
+          limitations: providerUsage ? [] : ['provider_usage_unavailable'],
+          usage: providerUsage
+            ? {
+                kind: providerUsage.kind,
+                providerUnits: providerUsage.count,
+              }
+            : null,
+          verifiedCommunityIdentity: input.verifiedCommunityIdentity
+            ? {
+                ...input.verifiedCommunityIdentity,
+                publisherKeyIds: [
+                  ...input.verifiedCommunityIdentity.publisherKeyIds,
+                ],
+              }
+            : null,
+          version: 1,
+        },
         finishedAt: now,
+        observedAt: now,
         output: input.output,
+        resultOutcome: input.outcome,
         status: 'succeeded',
         updatedAt: now,
       })
@@ -640,13 +770,12 @@ export async function markSqliteCellRunSucceeded(
       tableId: target.tableId,
       workspaceId: input.workspaceId,
     });
-    const providerUnits = providerUnitsForRun(input.connectorId, input.output);
-    if (providerUnits) {
+    if (providerUsage) {
       await tx
         .insert(usageLedger)
         .values({
           connectorId: input.connectorId,
-          providerUnits,
+          providerUnits: providerUsage.serialized,
           runId: input.runId,
           workspaceId: input.workspaceId,
         })
@@ -660,7 +789,17 @@ export async function setSqliteCellRunFailure(
   input: CellRunInput & {
     errorCode: string;
     errorMessage: string;
+    outcome:
+      | 'provider_unavailable'
+      | 'retryable_failure'
+      | 'terminal_failure'
+      | 'unknown';
     retrying: boolean;
+    verifiedCommunityIdentity: Readonly<{
+      artifactSha256: string;
+      publisherKeyIds: readonly string[];
+      registrySha256: string | null;
+    }> | null;
   }
 ): Promise<void> {
   await withSqliteWriteTransaction(db, async (tx) => {
@@ -680,7 +819,22 @@ export async function setSqliteCellRunFailure(
       .set({
         errorCode: safeError(input.errorCode, 80),
         errorMessage: safeError(input.errorMessage, 500),
+        evidence: {
+          limitations: ['provider_usage_unavailable'],
+          usage: null,
+          verifiedCommunityIdentity: input.verifiedCommunityIdentity
+            ? {
+                ...input.verifiedCommunityIdentity,
+                publisherKeyIds: [
+                  ...input.verifiedCommunityIdentity.publisherKeyIds,
+                ],
+              }
+            : null,
+          version: 1,
+        },
         finishedAt: input.retrying ? null : now,
+        observedAt: now,
+        resultOutcome: input.outcome,
         status: input.retrying ? 'queued' : 'failed',
         updatedAt: now,
       })
@@ -770,11 +924,31 @@ async function queueConnectorActionRun(
       'The enrichment column configuration is invalid.'
     );
   }
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      artifactSha256: connectorColumnPins.artifactSha256,
+      connectorVersion: connectorColumnPins.connectorVersion,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+      publisherKeyIds: connectorColumnPins.publisherKeyIds,
+      registrySha256: connectorColumnPins.registrySha256,
+    })
+    .from(connectorColumnPins)
+    .where(
+      and(
+        eq(connectorColumnPins.columnId, input.columnId),
+        eq(connectorColumnPins.tableId, input.tableId),
+        eq(connectorColumnPins.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  const identity = pin ?? configuration.data;
   await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
-    artifactSha256: configuration.data.artifactSha256,
+    artifactSha256: identity.artifactSha256,
     connectorId: configuration.data.connectorId,
-    connectorVersion: configuration.data.connectorVersion,
-    publisherKeyIds: configuration.data.publisherKeyIds,
+    connectorVersion: identity.connectorVersion,
+    publisherKeyIds: identity.publisherKeyIds,
   });
   if (configuration.data.credentialId) {
     const [credential] = await tx
@@ -851,17 +1025,19 @@ async function queueConnectorActionRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.data.actionId,
-    allowedHosts: [],
-    artifactSha256: configuration.data.artifactSha256,
+    allowedHosts: identity.allowedHosts,
+    artifactSha256: identity.artifactSha256,
     cellId: targetCell.id,
     connectorId: configuration.data.connectorId,
-    connectorVersion: configuration.data.connectorVersion,
+    connectorVersion: identity.connectorVersion,
     credentialId: configuration.data.credentialId,
     id: input.runId,
     input: actionInput,
     inputFingerprint,
-    publisherKeyIds: configuration.data.publisherKeyIds,
-    registrySha256: configuration.data.registrySha256,
+    manifestSha256: identity.manifestSha256,
+    protocolVersion: identity.protocolVersion,
+    publisherKeyIds: identity.publisherKeyIds,
+    registrySha256: identity.registrySha256,
     workspaceId: input.workspaceId,
   });
   if (input.dispatch) {
@@ -887,6 +1063,33 @@ async function queueSqliteHttpRun(
     typeof httpEnrichmentColumnConfigurationSchema.parse
   >
 ): Promise<CellRunInput> {
+  const [pin] = await tx
+    .select({
+      allowedHosts: connectorColumnPins.allowedHosts,
+      artifactSha256: connectorColumnPins.artifactSha256,
+      connectorVersion: connectorColumnPins.connectorVersion,
+      manifestSha256: connectorColumnPins.manifestSha256,
+      protocolVersion: connectorColumnPins.protocolVersion,
+      publisherKeyIds: connectorColumnPins.publisherKeyIds,
+      registrySha256: connectorColumnPins.registrySha256,
+    })
+    .from(connectorColumnPins)
+    .where(
+      and(
+        eq(connectorColumnPins.columnId, input.columnId),
+        eq(connectorColumnPins.tableId, input.tableId),
+        eq(connectorColumnPins.workspaceId, input.workspaceId)
+      )
+    )
+    .limit(1);
+  const connectorVersion =
+    pin?.connectorVersion ?? configuration.connectorVersion;
+  await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
+    artifactSha256: pin?.artifactSha256 ?? null,
+    connectorId: configuration.connectorId,
+    connectorVersion,
+    publisherKeyIds: pin?.publisherKeyIds ?? [],
+  });
   if (configuration.credentialId) {
     const [credential] = await tx
       .select({ id: credentials.id })
@@ -931,13 +1134,19 @@ async function queueSqliteHttpRun(
   };
   await tx.insert(cellRuns).values({
     actionId: configuration.actionId,
-    allowedHosts: [requestUrl.hostname.toLowerCase()],
+    allowedHosts: pin?.allowedHosts ?? [requestUrl.hostname.toLowerCase()],
+    artifactSha256: pin?.artifactSha256 ?? null,
+    protocolVersion: pin?.protocolVersion ?? configuration.protocolVersion,
     cellId: targetCell.id,
     connectorId: configuration.connectorId,
+    connectorVersion,
     credentialId: configuration.credentialId,
     id: input.runId,
     input: requestInput,
     inputFingerprint,
+    manifestSha256: pin?.manifestSha256 ?? configuration.manifestSha256,
+    publisherKeyIds: pin?.publisherKeyIds ?? [],
+    registrySha256: pin?.registrySha256 ?? null,
     workspaceId: input.workspaceId,
   });
   if (input.dispatch) await insertCellRunOutboxEvent(tx, durableInput);
@@ -1014,6 +1223,7 @@ async function queueSqliteHttpWaterfallRun(
   };
   await tx.insert(cellRuns).values({
     actionId: 'execute',
+    protocolVersion: '1.1',
     allowedHosts: [
       ...new Set(
         providers.map((provider) =>
@@ -1217,21 +1427,14 @@ function deterministicCellRunId(input: {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function readSourceCellValue(cell: typeof cells.$inferSelect): unknown {
-  switch (cell.valueType) {
-    case 'text':
-      return cell.valueText ?? '';
-    case 'number':
-      return cell.valueNumber ?? 0;
-    case 'boolean':
-      return cell.valueBoolean ?? false;
-    case 'timestamp':
-      return cell.valueTimestamp?.toISOString() ?? null;
-    case 'json':
-      return cell.valueJson;
-    case 'empty':
-      throw new SqliteEnrichmentValidationError('The source cell is empty.');
+function readSourceCellValue(
+  cell: typeof cells.$inferSelect
+): CellValue['value'] {
+  const value = deserializeSqliteCellValue(cell);
+  if (value.type === 'empty') {
+    throw new SqliteEnrichmentValidationError('The source cell is empty.');
   }
+  return value.value;
 }
 
 function serializeSourceCellValue(cell: typeof cells.$inferSelect): string {
@@ -1257,14 +1460,47 @@ function runScope(input: CellRunInput) {
   )!;
 }
 
-function providerUnitsForRun(
+function providerUsageForRun(
   connectorId: string,
-  output: unknown
-): string | null {
-  if (connectorId !== 'openai' || !output || typeof output !== 'object')
+  output: unknown,
+  attempt: number
+): {
+  readonly count: number;
+  readonly kind: 'request_attempt_count' | 'token_count';
+  readonly serialized: string;
+} | null {
+  if (!output || typeof output !== 'object' || Array.isArray(output))
     return null;
-  const usage = (output as { usage?: unknown }).usage;
-  return usage && typeof usage === 'object' ? JSON.stringify(usage) : null;
+  const record = output as Readonly<Record<string, unknown>>;
+  if (connectorId === 'openai') {
+    const usage = record.usage;
+    if (!usage || typeof usage !== 'object' || Array.isArray(usage))
+      return null;
+    const totalTokens = (usage as Readonly<Record<string, unknown>>)
+      .totalTokens;
+    if (
+      typeof totalTokens !== 'number' ||
+      !Number.isInteger(totalTokens) ||
+      totalTokens < 0
+    ) {
+      return null;
+    }
+    return {
+      count: totalTokens,
+      kind: 'token_count',
+      serialized: JSON.stringify(usage),
+    };
+  }
+  if (connectorId === 'hunter') {
+    const meta = record.meta;
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+    return {
+      count: attempt,
+      kind: 'request_attempt_count',
+      serialized: JSON.stringify({ requestAttempts: attempt }),
+    };
+  }
+  return null;
 }
 
 function safeError(value: string, maximum: number): string {

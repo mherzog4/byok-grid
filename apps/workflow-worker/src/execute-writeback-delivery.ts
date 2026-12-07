@@ -58,7 +58,7 @@ export async function executeSqliteWritebackDelivery(
         },
         credential,
         credentialSchema: hubSpotCredentialSchema,
-        input: { properties: payload.properties, recordId: payload.recordId },
+        input: { properties: payload.properties, record_id: payload.recordId },
       });
       await Promise.all([
         markSqliteWritebackDeliverySucceeded(workflowDb, {
@@ -85,7 +85,7 @@ export async function executeSqliteWritebackDelivery(
       responseStatus: failure.responseStatus,
       retrying,
     });
-    if (!failure.retryable) throw new NonRetryableError(failure.message);
+    if (!retrying) throw new NonRetryableError(failure.message);
     throw new Error(failure.message, { cause: error });
   }
 }
@@ -180,6 +180,6 @@ function classifyFailure(error: unknown) {
     code: 'internal',
     message: 'The writeback delivery failed unexpectedly.',
     responseStatus: null,
-    retryable: true,
+    retryable: false,
   };
 }

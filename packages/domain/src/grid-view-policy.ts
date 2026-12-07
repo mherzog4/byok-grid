@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CellValueType } from './cell-values';
+import type { CellValue, CellValueType } from './cell-values';
 
 export const MAXIMUM_SAVED_GRID_VIEWS_PER_TABLE = 50;
 export const MAXIMUM_GRID_VIEW_FILTERS = 12;
@@ -80,6 +80,25 @@ export interface GridViewFilterGroup {
   children: ReadonlyArray<GridViewFilterNode>;
   combinator: 'and' | 'or';
 }
+
+/** Cell execution status available to local grid filter evaluation. */
+export type GridViewFilterCellStatus = Extract<
+  GridViewFilter,
+  { operator: 'status_is' }
+>['value'];
+
+/** Portable cell data required to evaluate a grid filter without persistence. */
+export interface GridViewFilterCell {
+  /** Current cell execution status. */
+  readonly status: GridViewFilterCellStatus;
+  /** Current portable cell value. */
+  readonly value: CellValue;
+}
+
+/** Cells keyed by portable column ID for local grid filter evaluation. */
+export type GridViewFilterCells = Readonly<
+  Record<string, GridViewFilterCell | undefined>
+>;
 
 const recursiveGridViewFilterGroupSchema: z.ZodType<GridViewFilterGroup> =
   z.lazy(() =>
@@ -206,4 +225,71 @@ export function gridViewFilterAcceptsValueType(
     expectedType === 'status' ||
     expectedType === valueType
   );
+}
+
+/**
+ * Evaluates a canonical grid filter tree with the same value semantics as the
+ * SQLite grid query adapter.
+ */
+export function matchesGridViewFilterTree(
+  filterTree: GridViewFilterGroup,
+  cells: GridViewFilterCells
+): boolean {
+  if (filterTree.children.length === 0) return true;
+  const results = filterTree.children.map((child) =>
+    isGridViewFilterGroup(child)
+      ? matchesGridViewFilterTree(child, cells)
+      : matchesGridViewFilter(child, cells[child.columnId])
+  );
+  return filterTree.combinator === 'and'
+    ? results.every(Boolean)
+    : results.some(Boolean);
+}
+
+function matchesGridViewFilter(
+  filter: GridViewFilter,
+  cell: GridViewFilterCell | undefined
+): boolean {
+  switch (filter.operator) {
+    case 'is_empty':
+      return cell === undefined || cell.value.type === 'empty';
+    case 'is_not_empty':
+      return cell !== undefined && cell.value.type !== 'empty';
+    case 'text_contains':
+      return (
+        cell?.value.type === 'text' &&
+        sqliteLower(cell.value.value).includes(sqliteLower(filter.value))
+      );
+    case 'text_equals':
+      return (
+        cell?.value.type === 'text' &&
+        sqliteLower(cell.value.value) === sqliteLower(filter.value)
+      );
+    case 'number_equals':
+      return cell?.value.type === 'number' && cell.value.value === filter.value;
+    case 'number_gt':
+      return cell?.value.type === 'number' && cell.value.value > filter.value;
+    case 'number_lt':
+      return cell?.value.type === 'number' && cell.value.value < filter.value;
+    case 'boolean_is':
+      return (
+        cell?.value.type === 'boolean' && cell.value.value === filter.value
+      );
+    case 'timestamp_after':
+      return (
+        cell?.value.type === 'timestamp' &&
+        Date.parse(cell.value.value) > Date.parse(filter.value)
+      );
+    case 'timestamp_before':
+      return (
+        cell?.value.type === 'timestamp' &&
+        Date.parse(cell.value.value) < Date.parse(filter.value)
+      );
+    case 'status_is':
+      return cell?.status === filter.value;
+  }
+}
+
+function sqliteLower(value: string): string {
+  return value.replace(/[A-Z]/gu, (character) => character.toLowerCase());
 }

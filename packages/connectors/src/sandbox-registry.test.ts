@@ -80,6 +80,21 @@ describe('sandbox connector registry', () => {
     expect(result[0]?.manifest.id).toBe('community_lookup');
   });
 
+  it('adds backward-compatible result semantics to old community manifests', () => {
+    const result = parseSandboxConnectorRegistry({
+      connectors: [
+        {
+          artifact: { path: './lookup.wasm', sha256: 'a'.repeat(64) },
+          credentialForm,
+          manifest,
+        },
+      ],
+    });
+    expect(result[0]?.manifest.actions[0]?.resultSemantics).toEqual({
+      kind: 'always_match',
+    });
+  });
+
   it('loads the documented reference registry with bounded schemas', () => {
     const registry = loadSandboxConnectorRegistry(
       resolve(

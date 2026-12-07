@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@byok-grid/connectors": "*",
     "@byok-grid/domain": "*",
     "@byok-grid/security": "*",
     "@libsql/client": "^0.17.4",

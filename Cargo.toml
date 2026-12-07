@@ -5,4 +5,4 @@ resolver = "2"
 [workspace.package]
 edition = "2024"
 license = "AGPL-3.0-only"
-rust-version = "1.94"
+rust-version = "1.95"

@@ -6,8 +6,9 @@ workflows with credentials supplied by each workspace.
 
 ## Current status
 
-This is a release-candidate hardening build, not yet a stable production
-release. It currently includes:
+BYOK Grid publishes versioned releases. See each release note for its exact
+status; supported stable versions and security support are defined in
+[SECURITY.md](SECURITY.md). The project currently includes:
 
 - a fork-first, single-user local workspace that opens directly without signup,
   sign-in, sessions, email delivery, or an account service;
@@ -309,8 +310,9 @@ See [the production capacity drill](docs/PRODUCTION_CAPACITY_DRILL.md) for a
 declared HTTPS, remote-libSQL, and workflow concurrency envelope with
 operator-owned latency and contention thresholds.
 See [the stable production evidence contract](docs/PRODUCTION_EVIDENCE.md) for
-the versioned external-gate manifest, candidate-source binding, observation
-window, rollback proof, and named operator acceptance required by stable tags.
+the schema-v2 stable gate: candidate-source binding, evidence for the current
+default topology, named operator acceptance after all evidence, no fixed
+observation wait, and deployment-specific runbooks only for claimed topologies.
 See [the multi-architecture image smoke guide](docs/MULTI_ARCH_IMAGE_SMOKE.md)
 for digest-bound `amd64`/`arm64` entrypoint execution and retained release
 evidence.
@@ -354,8 +356,10 @@ from which their workspace command runs.
 
 The public marketing website is an independent, static-first Next.js workspace
 with no database or product secrets. Run `npm run dev:marketing` and open
-<http://localhost:3001>. Its Vercel setup and isolation boundary are documented
-in [`docs/MARKETING_SITE.md`](docs/MARKETING_SITE.md).
+<http://localhost:3001>. Its hosting and isolation boundary are documented in
+[`docs/MARKETING_SITE.md`](docs/MARKETING_SITE.md). The optional, manual Alchemy
+Cloudflare static profile is documented in
+[`docs/ALCHEMY_CLOUDFLARE.md`](docs/ALCHEMY_CLOUDFLARE.md).
 
 To evaluate the built web and workflow-worker images, run
 `npm run self-host:up`. No scheduler service or token is required by the

@@ -123,6 +123,26 @@ test('rejects unsupported manual CodeQL builds for Rust matrix entries', () => {
   assert.match(result.issues.join('\n'), /Rust must use build-mode none/u);
 });
 
+test('requires pinned RustSec audit gates without broad ignores', () => {
+  const gated = `${validWorkflow}      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo --locked audit --deny warnings
+`;
+  assert.deepEqual(verifyWorkflowSource(gated, 'ci.yml').issues, []);
+
+  const missing = verifyWorkflowSource(validWorkflow, 'security.yml');
+  assert.match(missing.issues.join('\n'), /pinned cargo-audit 0\.23\.0/u);
+  assert.match(missing.issues.join('\n'), /deny vulnerability/u);
+
+  const ignored = verifyWorkflowSource(
+    gated.replace(
+      'cargo --locked audit --deny warnings',
+      'cargo --locked audit --deny warnings --ignore RUSTSEC-2000-0001'
+    ),
+    'release.yml'
+  );
+  assert.match(ignored.issues.join('\n'), /ignores require policy review/u);
+});
+
 test('accepts no-build CodeQL mode for Rust matrix entries', () => {
   const workflow = `${validWorkflow}
   codeql:

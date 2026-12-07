@@ -1,5 +1,6 @@
 export {
   executeSandboxConnector,
+  observeSandboxRunnerHealth,
   sandboxEffectBudget,
   signSandboxRunnerRequest,
   type SandboxConnectorExecution,

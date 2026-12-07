@@ -130,6 +130,61 @@ describe('HTTP connector', () => {
     expect(cancelled).toHaveBeenCalledOnce();
   });
 
+  it('does not retry an unknown write outcome after a connection failure', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      throw new Error('connection lost');
+    });
+
+    await expect(
+      executeAction({
+        action: httpConnector.actions.request,
+        context: context(fetch),
+        credential: { type: 'none' },
+        credentialSchema: httpConnector.credentialSchema,
+        input: {
+          body: { company: 'example' },
+          method: 'POST',
+          url: 'https://api.example.com/company',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+  });
+
+  it('does not retry ambiguous POST rate limits or server failures', async () => {
+    for (const status of [429, 503]) {
+      await expect(
+        executeAction({
+          action: httpConnector.actions.request,
+          context: context(async () => new Response(null, { status })),
+          credential: { type: 'none' },
+          credentialSchema: httpConnector.credentialSchema,
+          input: {
+            body: { company: 'example' },
+            method: 'POST',
+            url: 'https://api.example.com/company',
+          },
+        })
+      ).rejects.toMatchObject({ code: 'unknown', retryable: false });
+    }
+  });
+
+  it('keeps GET rate limits and server failures retryable', async () => {
+    for (const [status, code] of [
+      [429, 'rate_limited'],
+      [503, 'upstream'],
+    ] as const) {
+      await expect(
+        executeAction({
+          action: httpConnector.actions.request,
+          context: context(async () => new Response(null, { status })),
+          credential: { type: 'none' },
+          credentialSchema: httpConnector.credentialSchema,
+          input: { method: 'GET', url: 'https://api.example.com/company' },
+        })
+      ).rejects.toMatchObject({ code, retryable: true });
+    }
+  });
+
   it('treats other provider 4xx responses as non-retryable input failures', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () =>
       Promise.resolve(new Response('bad request', { status: 400 }))

@@ -1,8 +1,10 @@
 import { readApiJsonBody } from '@/lib/request-body';
 import {
   getConnectorManifest,
+  getRollbackCompatibleConnectorIdentity,
   getSandboxConnector,
   loadSandboxConnectorRegistry,
+  projectConnectorCapability,
   type ConnectorInputField,
 } from '@byok-grid/connectors';
 import { createSqliteConnectorActionColumn } from '@byok-grid/db';
@@ -62,6 +64,20 @@ export async function POST(request: Request, context: RouteContext) {
       { status: 422 }
     );
   }
+  if (
+    !getRollbackCompatibleConnectorIdentity({
+      id: manifest.id,
+      protocolVersion: manifest.protocolVersion,
+      version: manifest.version,
+    })
+  ) {
+    return Response.json(
+      {
+        error: `${manifest.displayName} cannot create rollback-safe columns until a previous executable release exists.`,
+      },
+      { status: 422 }
+    );
+  }
   const sandboxConnector = getSandboxConnector(
     manifest.id,
     manifest.version,
@@ -98,8 +114,11 @@ export async function POST(request: Request, context: RouteContext) {
     return Response.json(
       await createSqliteConnectorActionColumn(sqliteDb, {
         ...parsed.data,
+        allowedHosts:
+          action.hostPolicy.kind === 'fixed' ? action.hostPolicy.hosts : [],
         artifactSha256: sandboxConnector?.artifact.sha256 ?? null,
         connectorVersion: manifest.version,
+        manifestSha256: projectConnectorCapability(manifest).manifestSha256,
         outputValueType: action.cellOutput.valueType,
         protocolVersion: manifest.protocolVersion,
         publisherKeyIds: sandboxConnector?.publisherKeyIds ?? [],

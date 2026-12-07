@@ -10,6 +10,7 @@ import { egressDispatcher } from './egress';
 import { hatchet } from './hatchet';
 import { dispatchOutbox } from './outbox-dispatcher';
 import { scheduleSources } from './source-scheduler';
+import { recordWorkerHeartbeats } from './worker-heartbeat';
 
 const worker = await hatchet.worker('byok-grid-worker', {
   slots: 25,
@@ -28,11 +29,12 @@ const worker = await hatchet.worker('byok-grid-worker', {
 const dispatcherController = new AbortController();
 const dispatcher = dispatchOutbox(dispatcherController.signal);
 const sourceScheduler = scheduleSources(dispatcherController.signal);
+const heartbeat = recordWorkerHeartbeats(dispatcherController.signal);
 
 try {
   await worker.start();
 } finally {
   dispatcherController.abort();
-  await Promise.all([dispatcher, sourceScheduler]);
+  await Promise.all([dispatcher, heartbeat, sourceScheduler]);
   await egressDispatcher.close();
 }

@@ -28,6 +28,7 @@ describe('SQLite schema parity', () => {
     expect([...sqliteTables.keys()].sort()).toEqual(
       [
         ...postgresTables.keys(),
+        'template_installations',
         'workflow_runs',
         'workflow_step_runs',
         'workflow_versions',

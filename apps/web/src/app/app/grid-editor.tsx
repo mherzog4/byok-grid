@@ -17,15 +17,31 @@ import {
   type CellValue,
   type EditableInputValueType,
 } from '@byok-grid/domain';
+import type { RedactedRunEvidence } from '@byok-grid/security';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  appendGridPage,
+  findUnconsumedGridRowFocus,
+  focusedGridRowLocation,
+  gridRowFocusRequest,
+  upsertGridRow,
+  type GridRowFocusRequest,
+} from './grid-focused-row';
+
+type RunHistoryPage = {
+  nextCursor: string | null;
+  runs: RedactedRunEvidence[];
+};
 
 export function GridEditor({
+  focusedRowId,
   initial,
   webhookDestinations,
   writebackDestinations,
 }: {
+  focusedRowId: string | undefined;
   initial: GridSnapshot;
   webhookDestinations: SqliteWebhookDestinationSummary[];
   writebackDestinations: SqliteWritebackDestinationSummary[];
@@ -37,8 +53,25 @@ export function GridEditor({
   const [loadingMore, setLoadingMore] = useState(false);
   const [searchDraft, setSearchDraft] = useState(initial.searchQuery ?? '');
   const [searching, setSearching] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<
+    GridRowFocusRequest | undefined
+  >(() =>
+    gridRowFocusRequest({
+      kind: 'link_target',
+      rowId: focusedRowId,
+      tableId: initial.table.id,
+    })
+  );
+  const [focusedRow, setFocusedRow] = useState<
+    GridSnapshot['rows'][number] | undefined
+  >(() => initial.rows.find((row) => row.id === focusedRowId));
   const [runningCell, setRunningCell] = useState<string>();
   const [savingCell, setSavingCell] = useState<string>();
+  const [historyCell, setHistoryCell] = useState<string>();
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState<string>();
+  const [runHistories, setRunHistories] = useState<
+    Record<string, RunHistoryPage>
+  >({});
   const activeWebhookDestinations = webhookDestinations.filter(
     (destination) => destination.status === 'active'
   );
@@ -67,6 +100,14 @@ export function GridEditor({
   const [startingBulk, setStartingBulk] = useState(false);
   const [cancellingBulk, setCancellingBulk] = useState(false);
   const gridScrollRef = useRef<HTMLElement>(null);
+  const focusedRowRef = useRef<HTMLDivElement>(null);
+  const focusedRowDetailRef = useRef<HTMLElement>(null);
+  const focusRequestRef = useRef(focusRequest);
+  const consumedFocusTargetRef = useRef<string | undefined>(undefined);
+  const bulkColumn = snapshot.columns.find(
+    (column) => column.id === bulkColumnId
+  );
+  const bulkReadiness = bulkColumn?.readiness;
 
   useEffect(() => {
     setSnapshot(initial);
@@ -74,7 +115,61 @@ export function GridEditor({
     setBulkPreview(undefined);
   }, [initial]);
 
+  useEffect(() => {
+    const nextRequest = gridRowFocusRequest({
+      kind: 'link_target',
+      rowId: focusedRowId,
+      tableId: initial.table.id,
+    });
+    focusRequestRef.current = nextRequest;
+    setFocusRequest(nextRequest);
+    setFocusedRow(initial.rows.find((row) => row.id === focusedRowId));
+  }, [focusedRowId, initial.rows, initial.table.id]);
+
   const baseUrl = `/api/workspaces/${snapshot.workspaceId}/tables/${snapshot.table.id}`;
+  const activeFocusRequest =
+    focusRequest?.tableId === snapshot.table.id ? focusRequest : undefined;
+  const activeFocusedRowId = activeFocusRequest?.rowId;
+  const focusedRowLocation = focusedGridRowLocation(
+    activeFocusRequest,
+    snapshot
+  );
+
+  useEffect(() => {
+    if (!activeFocusedRowId || !focusRequest) return;
+    const pageRow = snapshot.rows.find((row) => row.id === activeFocusedRowId);
+    if (pageRow) {
+      setFocusedRow(pageRow);
+      return;
+    }
+    if (focusedRow?.id === activeFocusedRowId) return;
+    const controller = new AbortController();
+    const target = focusRequest.target;
+    void fetch(`${baseUrl}/rows/${activeFocusedRowId}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error('The linked row could not be loaded.');
+        return (await response.json()) as GridSnapshot['rows'][number];
+      })
+      .then((row) => {
+        if (focusRequestRef.current?.target === target) setFocusedRow(row);
+      })
+      .catch((cause) => {
+        if (
+          focusRequestRef.current?.target === target &&
+          !(cause instanceof DOMException && cause.name === 'AbortError')
+        ) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'The linked row could not be loaded.'
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [activeFocusedRowId, baseUrl, focusRequest, focusedRow, snapshot.rows]);
   const hasOutboundActions =
     activeWebhookDestinations.length > 0 ||
     activeWritebackDestinations.length > 0;
@@ -92,6 +187,41 @@ export function GridEditor({
     getScrollElement: () => gridScrollRef.current,
     overscan: 10,
   });
+
+  useEffect(() => {
+    if (!focusRequest) {
+      consumedFocusTargetRef.current = undefined;
+      return;
+    }
+    const pendingFocus = findUnconsumedGridRowFocus(
+      focusRequest,
+      consumedFocusTargetRef.current,
+      snapshot.rows,
+      focusedRow
+    );
+    if (!pendingFocus) return;
+    if (pendingFocus.kind === 'detail') {
+      focusedRowDetailRef.current?.focus();
+      consumedFocusTargetRef.current = pendingFocus.target;
+      return;
+    }
+    rowVirtualizer.scrollToIndex(pendingFocus.index, { align: 'center' });
+    let frame = 0;
+    let remainingFrames = 5;
+    const focusWhenMounted = () => {
+      if (focusedRowRef.current) {
+        focusedRowRef.current.focus();
+        consumedFocusTargetRef.current = pendingFocus.target;
+        return;
+      }
+      remainingFrames -= 1;
+      if (remainingFrames > 0) {
+        frame = requestAnimationFrame(focusWhenMounted);
+      }
+    };
+    frame = requestAnimationFrame(focusWhenMounted);
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, focusedRow, rowVirtualizer, snapshot.rows]);
 
   async function addRow() {
     setAddingRow(true);
@@ -198,6 +328,75 @@ export function GridEditor({
       setError(cause instanceof Error ? cause.message : 'The request failed.');
     } finally {
       setRunningCell(undefined);
+    }
+  }
+
+  async function loadRunHistory(rowId: string, columnId: string) {
+    const cellKey = `${rowId}:${columnId}`;
+    if (historyCell === cellKey) {
+      setHistoryCell(undefined);
+      return;
+    }
+    setHistoryCell(cellKey);
+    if (runHistories[cellKey]) return;
+    setError(undefined);
+    try {
+      const response = await fetch(
+        `${baseUrl}/rows/${rowId}/columns/${columnId}/runs`,
+        { cache: 'no-store' }
+      );
+      const body = (await response.json()) as Partial<RunHistoryPage> & {
+        error?: string;
+      };
+      if (!response.ok || !body.runs || body.nextCursor === undefined) {
+        throw new Error(body.error ?? 'Run history could not be loaded.');
+      }
+      const page = { nextCursor: body.nextCursor, runs: body.runs };
+      setRunHistories((current) => ({ ...current, [cellKey]: page }));
+    } catch (cause) {
+      setHistoryCell(undefined);
+      setError(cause instanceof Error ? cause.message : 'The request failed.');
+    }
+  }
+
+  async function loadMoreRunHistory(rowId: string, columnId: string) {
+    const cellKey = `${rowId}:${columnId}`;
+    const history = runHistories[cellKey];
+    if (!history?.nextCursor) return;
+    setLoadingMoreHistory(cellKey);
+    setError(undefined);
+    try {
+      const query = new URLSearchParams({ cursor: history.nextCursor });
+      const response = await fetch(
+        `${baseUrl}/rows/${rowId}/columns/${columnId}/runs?${query}`,
+        { cache: 'no-store' }
+      );
+      const body = (await response.json()) as Partial<RunHistoryPage> & {
+        error?: string;
+      };
+      if (!response.ok || !body.runs || body.nextCursor === undefined) {
+        throw new Error(body.error ?? 'More run history could not be loaded.');
+      }
+      const page = { nextCursor: body.nextCursor, runs: body.runs };
+      setRunHistories((current) => {
+        const currentHistory = current[cellKey];
+        if (!currentHistory) return current;
+        const runIds = new Set(currentHistory.runs.map((run) => run.runId));
+        return {
+          ...current,
+          [cellKey]: {
+            nextCursor: page.nextCursor,
+            runs: [
+              ...currentHistory.runs,
+              ...page.runs.filter((run) => !runIds.has(run.runId)),
+            ],
+          },
+        };
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The request failed.');
+    } finally {
+      setLoadingMoreHistory(undefined);
     }
   }
 
@@ -362,7 +561,7 @@ export function GridEditor({
     const latest = (await response.json()) as GridSnapshot['rows'][number];
     setSnapshot((current) => ({
       ...current,
-      rows: current.rows.map((row) => (row.id === rowId ? latest : row)),
+      rows: upsertGridRow(current.rows, latest),
     }));
     return latest;
   }
@@ -381,18 +580,11 @@ export function GridEditor({
       const response = await fetch(`${baseUrl}?${query.toString()}`);
       if (!response.ok) throw new Error('More rows could not be loaded.');
       const nextPage = (await response.json()) as GridSnapshot;
-      setSnapshot((current) => {
-        const existingIds = new Set(current.rows.map((row) => row.id));
-        return {
-          ...current,
-          columns: nextPage.columns,
-          pageInfo: nextPage.pageInfo,
-          rows: [
-            ...current.rows,
-            ...nextPage.rows.filter((row) => !existingIds.has(row.id)),
-          ],
-        };
-      });
+      setSnapshot((current) => ({
+        ...current,
+        columns: nextPage.columns,
+        ...appendGridPage(current.rows, nextPage),
+      }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The request failed.');
     } finally {
@@ -430,18 +622,56 @@ export function GridEditor({
         throw new Error(body.error ?? 'The table could not be searched.');
       }
 
+      const nextFocusRequest = gridRowFocusRequest({
+        kind: 'selection_changed',
+      });
+      focusRequestRef.current = nextFocusRequest;
+      consumedFocusTargetRef.current = undefined;
+      setFocusRequest(nextFocusRequest);
+      setFocusedRow(undefined);
       setSnapshot(body);
       setSearchDraft(body.searchQuery ?? '');
       const pageUrl = new URL(window.location.href);
       if (body.searchQuery)
         pageUrl.searchParams.set('search', body.searchQuery);
       else pageUrl.searchParams.delete('search');
+      pageUrl.searchParams.delete('row');
       window.history.replaceState(null, '', pageUrl);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The request failed.');
     } finally {
       setSearching(false);
     }
+  }
+
+  function clearFocusedRow() {
+    focusRequestRef.current = undefined;
+    consumedFocusTargetRef.current = undefined;
+    setFocusRequest(undefined);
+    setFocusedRow(undefined);
+    const pageUrl = new URL(window.location.href);
+    pageUrl.searchParams.delete('row');
+    window.history.replaceState(null, '', pageUrl);
+  }
+
+  function focusCurrentPageRow() {
+    if (!activeFocusedRowId) return;
+    const index = snapshot.rows.findIndex(
+      (row) => row.id === activeFocusedRowId
+    );
+    if (index === -1) return;
+    rowVirtualizer.scrollToIndex(index, { align: 'center' });
+    requestAnimationFrame(() => focusedRowRef.current?.focus());
+  }
+
+  function focusedRowAllRowsHref(): string | undefined {
+    if (!activeFocusedRowId) return undefined;
+    const query = new URLSearchParams({
+      row: activeFocusedRowId,
+      table: snapshot.table.id,
+      workspace: snapshot.workspaceId,
+    });
+    return `/app?${query}`;
   }
 
   function exportUrl(): string {
@@ -612,8 +842,21 @@ export function GridEditor({
                   <option value="all">Rerun completed</option>
                 </select>
               </label>
+              {bulkReadiness && !bulkReadiness.ready ? (
+                <span
+                  className="field-hint"
+                  data-status="warning"
+                  role="status"
+                >
+                  Run blocked: {readinessReasonsLabel(bulkReadiness.reasons)}.
+                </span>
+              ) : null}
               <button
-                disabled={previewingBulk || startingBulk}
+                disabled={
+                  previewingBulk ||
+                  startingBulk ||
+                  (bulkReadiness !== undefined && !bulkReadiness.ready)
+                }
                 onClick={() => void previewBulkRun()}
                 type="button"
               >
@@ -675,6 +918,55 @@ export function GridEditor({
         <p className="grid-notice" role="status">
           {deliveryNotice}
         </p>
+      ) : null}
+
+      {activeFocusedRowId ? (
+        <section
+          aria-label={`Focused row ${activeFocusedRowId}`}
+          className="focused-row-detail"
+          ref={focusedRowDetailRef}
+          tabIndex={-1}
+        >
+          <div>
+            <p className="eyebrow">FOCUSED ROW</p>
+            <strong>{activeFocusedRowId}</strong>
+            <p role="status">
+              {focusedRowLocation === 'current_page'
+                ? 'This row is in the current results.'
+                : focusedRowLocation === 'outside_current_results'
+                  ? 'This row is outside the current search or saved-view results.'
+                  : 'This row is outside the current loaded page. The ordered page remains unchanged.'}
+            </p>
+          </div>
+          {focusedRow?.id === activeFocusedRowId ? (
+            <dl>
+              {snapshot.columns.map((column) => (
+                <div key={column.id}>
+                  <dt>{column.name}</dt>
+                  <dd>
+                    {formatCellValue(focusedRow.cells[column.id]?.value) ||
+                      'Empty'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p>Loading linked row…</p>
+          )}
+          <div className="focused-row-actions">
+            {focusedRowLocation === 'current_page' ? (
+              <button onClick={focusCurrentPageRow} type="button">
+                Go to row in results
+              </button>
+            ) : null}
+            {focusedRowLocation === 'outside_current_results' ? (
+              <a href={focusedRowAllRowsHref()}>Show row in all rows</a>
+            ) : null}
+            <button onClick={clearFocusedRow} type="button">
+              Clear row focus
+            </button>
+          </div>
+        </section>
       ) : null}
 
       {bulkPreview ? (
@@ -803,6 +1095,15 @@ export function GridEditor({
                 <small>{formatColumnType(column.valueType)}</small>
               ) : null}
               {column.runMode === 'on_change' ? <small>Auto</small> : null}
+              {column.readiness && !column.readiness.ready ? (
+                <small
+                  data-status="warning"
+                  id={`column-readiness-${column.id}`}
+                  role="status"
+                >
+                  Run blocked: {readinessReasonsLabel(column.readiness.reasons)}
+                </small>
+              ) : null}
             </span>
           ))}
           {hasOutboundActions ? <span>Outbound</span> : null}
@@ -838,15 +1139,28 @@ export function GridEditor({
               const rowIndex = virtualRow.index;
               return (
                 <div
-                  className="editable-grid-row virtual-grid-row"
+                  aria-label={
+                    row.id === activeFocusedRowId
+                      ? `Focused row ${rowIndex + 1} in ${snapshot.table.name}`
+                      : undefined
+                  }
+                  className={`editable-grid-row virtual-grid-row${
+                    row.id === activeFocusedRowId ? ' focused-row' : ''
+                  }`}
                   data-index={virtualRow.index}
                   key={virtualRow.key}
-                  ref={rowVirtualizer.measureElement}
+                  ref={(element) => {
+                    rowVirtualizer.measureElement(element);
+                    if (row.id === activeFocusedRowId) {
+                      focusedRowRef.current = element;
+                    }
+                  }}
                   style={{
                     gridTemplateColumns,
                     minWidth: minimumGridWidth,
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
+                  tabIndex={row.id === activeFocusedRowId ? -1 : undefined}
                 >
                   <span className="row-number">{rowIndex + 1}</span>
                   {snapshot.columns.map((column) => {
@@ -863,16 +1177,78 @@ export function GridEditor({
                             <code title={connectorValue}>{connectorValue}</code>
                           ) : null}
                           <button
+                            aria-describedby={
+                              column.readiness && !column.readiness.ready
+                                ? `column-readiness-${column.id}`
+                                : undefined
+                            }
                             disabled={
                               runningCell === cellKey ||
                               cell?.status === 'queued' ||
-                              cell?.status === 'running'
+                              cell?.status === 'running' ||
+                              (column.readiness !== undefined &&
+                                !column.readiness.ready)
                             }
                             onClick={() => void runCell(row.id, column.id)}
                             type="button"
                           >
                             {runningCell === cellKey ? 'Waiting…' : 'Run'}
                           </button>
+                          <button
+                            onClick={() =>
+                              void loadRunHistory(row.id, column.id)
+                            }
+                            type="button"
+                          >
+                            {historyCell === cellKey
+                              ? 'Hide history'
+                              : 'History'}
+                          </button>
+                          {historyCell === cellKey ? (
+                            <div
+                              aria-busy={loadingMoreHistory === cellKey}
+                              className="connector-run-history"
+                            >
+                              {(runHistories[cellKey]?.runs ?? []).length ===
+                              0 ? (
+                                <span>No recorded runs.</span>
+                              ) : (
+                                runHistories[cellKey]?.runs.map((run) => (
+                                  <article key={run.runId}>
+                                    <strong>{runOutcomeLabel(run)}</strong>
+                                    <span>
+                                      {run.connectorId}@{run.connectorVersion} ·
+                                      attempt {run.attempt}
+                                    </span>
+                                    {run.errorCode ? (
+                                      <code>{run.errorCode}</code>
+                                    ) : null}
+                                    {run.limitations.length > 0 ? (
+                                      <span>{run.limitations.join(', ')}</span>
+                                    ) : null}
+                                    <a
+                                      href={`${baseUrl}/rows/${row.id}/columns/${column.id}/runs/${run.runId}/evidence`}
+                                    >
+                                      Download evidence
+                                    </a>
+                                  </article>
+                                ))
+                              )}
+                              {runHistories[cellKey]?.nextCursor ? (
+                                <button
+                                  disabled={loadingMoreHistory === cellKey}
+                                  onClick={() =>
+                                    void loadMoreRunHistory(row.id, column.id)
+                                  }
+                                  type="button"
+                                >
+                                  {loadingMoreHistory === cellKey
+                                    ? 'Loading more…'
+                                    : 'Load more'}
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
                       );
                     }
@@ -1053,6 +1429,15 @@ function formatColumnType(valueType: CellValue['type']): string {
     case 'text':
       return 'Text';
   }
+}
+
+function readinessReasonsLabel(reasons: readonly string[]): string {
+  return reasons.map((reason) => reason.replaceAll('_', ' ')).join('; ');
+}
+
+function runOutcomeLabel(run: RedactedRunEvidence): string {
+  if (run.outcome) return run.outcome.replaceAll('_', ' ');
+  return run.status === 'succeeded' ? 'legacy outcome unavailable' : run.status;
 }
 
 interface BulkRunProgress {
