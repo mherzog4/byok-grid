@@ -323,6 +323,10 @@ describe('multi-architecture release image smoke', () => {
       assert.equal(missingCatalogResult.stdout, '');
 
       const dockerfile = readFileSync('Dockerfile', 'utf8');
+      assert.match(
+        dockerStage(dockerfile, 'worker-dependencies'),
+        /npm prune --omit=dev[\s\S]*npm uninstall[\s\S]*mkdir -p \/app\/apps\/workflow-worker\/node_modules/u
+      );
       const workflowWorkerModulesCopy =
         /COPY --from=worker-dependencies --chown=node:node \/app\/apps\/workflow-worker\/node_modules \.\/apps\/workflow-worker\/node_modules/u;
       assert.match(
