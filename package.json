@@ -92,7 +92,7 @@
     },
     "@grpc/grpc-js": "1.14.5",
     "@effect/sql-d1": "4.2.0",
-    "axios": "1.20.0",
+    "axios": "1.23.0",
     "fast-uri": "3.1.9",
     "follow-redirects": "1.16.2",
     "source-map-js": "1.2.2",
