@@ -80,9 +80,9 @@ call. A run over the limit fails with a non-retryable `policy` error. Periods
 start at 00:00 UTC. Budgets apply in the SQLite runtime (`apps/workflow-worker`).
 
 - Each retry counts as one more request.
-- A waterfall run counts under `http_waterfall`. An `http` budget also stops
-  waterfall runs when it is used up, but waterfall requests do not add to the
-  `http` count.
+- A waterfall run counts under `http_waterfall`. Each provider request of the
+  waterfall also counts under `http`, so an `http` budget stops waterfall runs
+  too.
 - A revoked AI connector cannot answer **Ask this table** questions, also when
   the question was queued before the revocation.
 

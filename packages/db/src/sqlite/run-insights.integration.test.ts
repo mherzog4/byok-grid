@@ -302,6 +302,32 @@ describe('SQLite run insights', () => {
     ).rejects.toBeInstanceOf(SqliteEnrichmentConditionNotMetError);
     const afterCondition = await getSqliteWaterfallInsights(handle.db, { ...scope, columnId: waterfall.id });
     expect(afterCondition.currentOrder).toEqual([b, a]);
+
+    // 25 waterfall runs with 2 provider attempts each = 50 HTTP requests.
+    await setSqliteProviderBudget(handle.db, {
+      connectorId: 'http',
+      maxRequests: 50,
+      maxTokens: null,
+      period: 'day',
+      userId,
+      workspaceId,
+    });
+    const spend = await listSqliteProviderSpend(handle.db, { userId, workspaceId });
+    expect(spend.find((item) => item.connectorId === 'http')?.requests).toBe(50);
+    expect(
+      await checkSqliteProviderBudget(handle.db, { connectorId: 'http', workspaceId })
+    ).toBeNull();
+    await setSqliteProviderBudget(handle.db, {
+      connectorId: 'http',
+      maxRequests: 49,
+      maxTokens: null,
+      period: 'day',
+      userId,
+      workspaceId,
+    });
+    expect(
+      await checkSqliteProviderBudget(handle.db, { connectorId: 'http', workspaceId })
+    ).toMatch(/request budget/);
     await expect(
       updateSqliteColumnSettings(handle.db, {
         ...scope,

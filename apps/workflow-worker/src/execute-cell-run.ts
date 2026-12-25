@@ -63,9 +63,10 @@ export async function executeSqliteCellRun(
         publisherKeyIds: execution.run.publisherKeyIds,
       }
     );
-    // A waterfall makes HTTP requests, so an `http` budget also stops it.
-    // ponytail: waterfall attempts do not add to `http` spend; they count
-    // under `http_waterfall`. Parse attempts per provider if that matters.
+    // A waterfall makes HTTP requests: its attempts count toward `http`
+    // spend, and the running waterfall run counts as one, so `>` stays correct.
+    // ponytail: checked once per run, so one waterfall run can pass the `http`
+    // limit by up to (providers - 1) requests; check per attempt if that matters.
     const budgetConnectorIds =
       execution.run.connectorId === 'http_waterfall'
         ? ['http_waterfall', 'http']

@@ -811,6 +811,25 @@ async function measureSpend(
         gte(cellRuns.startedAt, since)
       )
     );
+  // Waterfall provider calls are HTTP requests: count each recorded attempt
+  // against `http`, and at least one for a run that is still running.
+  let waterfallHttpRequests = 0;
+  if (input.connectorId === 'http') {
+    const waterfallRuns = await db
+      .select({ output: cellRuns.output })
+      .from(cellRuns)
+      .where(
+        and(
+          eq(cellRuns.workspaceId, input.workspaceId),
+          eq(cellRuns.connectorId, 'http_waterfall'),
+          gte(cellRuns.startedAt, since)
+        )
+      );
+    for (const run of waterfallRuns) {
+      const attempts = (run.output as { attempts?: unknown } | null)?.attempts;
+      waterfallHttpRequests += Array.isArray(attempts) ? Math.max(1, attempts.length) : 1;
+    }
+  }
   // "Ask this table" questions spend on the same provider budget.
   const questions = await db
     .select({ tokens: assistantQuestions.totalTokens })
@@ -825,7 +844,9 @@ async function measureSpend(
   return {
     // Each retry is a separate provider request.
     requests:
-      runs.reduce((sum, run) => sum + Math.max(1, run.attempt), 0) + questions.length,
+      runs.reduce((sum, run) => sum + Math.max(1, run.attempt), 0) +
+      questions.length +
+      waterfallHttpRequests,
     tokens:
       runs.reduce((sum, run) => sum + readTotalTokens(run.units), 0) +
       questions.reduce((sum, question) => sum + (question.tokens ?? 0), 0),
