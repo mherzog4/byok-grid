@@ -1,6 +1,7 @@
 'use client';
 
 import type { SqliteCredentialMetadata } from '@byok-grid/db';
+import { isLlmTextConnector } from '@byok-grid/domain';
 import { type FormEvent, useState } from 'react';
 import {
   readDeclarativeCredential,
@@ -43,7 +44,7 @@ export function CredentialPanel({
     const value = String(data.get('value') ?? '');
     const secret = selectedConnector?.credentialFields
       ? readDeclarativeCredential(selectedConnector.credentialFields, data)
-      : connectorId === 'hunter' || connectorId === 'openai'
+      : connectorId === 'hunter' || isLlmTextConnector(connectorId)
         ? { apiKey: value }
         : connectorId === 'hubspot'
           ? { accessToken: value }

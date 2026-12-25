@@ -10,10 +10,12 @@ import {
   guardedEgressFetch,
   httpConnector,
   loadSandboxConnectorRegistry,
+  localModelEgressFetch,
 } from '@byok-grid/connectors';
 import {
   cellRuns,
   cells,
+  checkSqliteProviderBudget,
   credentials,
   markSqliteCellRunRunning,
   markSqliteCellRunSucceeded,
@@ -61,6 +63,11 @@ export async function executeSqliteCellRun(
         publisherKeyIds: execution.run.publisherKeyIds,
       }
     );
+    const budgetBlock = await checkSqliteProviderBudget(workflowDb, {
+      connectorId: execution.run.connectorId,
+      workspaceId: input.workspaceId,
+    });
+    if (budgetBlock) throw new ConnectorError('policy', budgetBlock, false);
     let output: unknown;
     let value: Parameters<typeof markSqliteCellRunSucceeded>[1]['value'];
     if (execution.run.connectorId === 'http_waterfall') {
@@ -100,7 +107,11 @@ export async function executeSqliteCellRun(
                   : execution.run.allowedHosts
                 ).map((host) => host.toLowerCase())
               ),
-              fetch: guardedEgressFetch,
+              // Only the operator-configured local model may reach a private address.
+              fetch:
+                execution.run.connectorId === 'local_model' && localModelEgressFetch
+                  ? localModelEgressFetch
+                  : guardedEgressFetch,
               idempotencyKey: execution.run.id,
               maxResponseBytes: 1_048_576,
             },

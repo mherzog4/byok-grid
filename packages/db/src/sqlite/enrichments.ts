@@ -11,6 +11,9 @@ import {
   type ConnectorActionInputBinding,
   type ConnectorRunMode,
   type WorkflowRowBatch,
+  isLlmTextConnector,
+  evaluateRunCondition,
+  runConditionSchema,
 } from '@byok-grid/domain';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
@@ -40,6 +43,28 @@ import type { CellValue } from '@byok-grid/domain';
 export class SqliteEnrichmentAccessError extends Error {}
 export class SqliteEnrichmentConflictError extends Error {}
 export class SqliteEnrichmentValidationError extends Error {}
+/** The column's run condition is false for this row: nothing is queued or spent. */
+export class SqliteEnrichmentConditionNotMetError extends SqliteEnrichmentValidationError {}
+
+function cellConditionText(
+  cell: typeof cells.$inferSelect | undefined
+): string | null {
+  if (!cell) return null;
+  switch (cell.valueType) {
+    case 'empty':
+      return null;
+    case 'text':
+      return cell.valueText;
+    case 'number':
+      return cell.valueNumber === null ? null : String(cell.valueNumber);
+    case 'boolean':
+      return cell.valueBoolean === null ? null : String(cell.valueBoolean);
+    case 'timestamp':
+      return cell.valueTimestamp?.toISOString() ?? null;
+    case 'json':
+      return cell.valueJson === null ? null : JSON.stringify(cell.valueJson);
+  }
+}
 
 interface EnrichmentScope {
   tableId: string;
@@ -751,6 +776,33 @@ async function queueConnectorActionRun(
       'The enrichment cell is unavailable.'
     );
   }
+  // One gate for every enrichment kind: a false condition queues and spends nothing.
+  const runCondition = runConditionSchema
+    .nullable()
+    .safeParse(
+      (target.configuration as { runCondition?: unknown }).runCondition ?? null
+    );
+  if (runCondition.success && runCondition.data) {
+    const [conditionCell] = await tx
+      .select()
+      .from(cells)
+      .where(
+        and(
+          eq(cells.rowId, input.rowId),
+          eq(cells.columnId, runCondition.data.columnId),
+          eq(cells.tableId, input.tableId),
+          eq(cells.workspaceId, input.workspaceId)
+        )
+      )
+      .limit(1);
+    if (
+      !evaluateRunCondition(runCondition.data, cellConditionText(conditionCell))
+    ) {
+      throw new SqliteEnrichmentConditionNotMetError(
+        'The column run condition is not met for this row.'
+      );
+    }
+  }
   const waterfallConfiguration =
     httpWaterfallColumnConfigurationSchema.safeParse(target.configuration);
   if (waterfallConfiguration.success) {
@@ -1261,7 +1313,7 @@ function providerUnitsForRun(
   connectorId: string,
   output: unknown
 ): string | null {
-  if (connectorId !== 'openai' || !output || typeof output !== 'object')
+  if (!isLlmTextConnector(connectorId) || !output || typeof output !== 'object')
     return null;
   const usage = (output as { usage?: unknown }).usage;
   return usage && typeof usage === 'object' ? JSON.stringify(usage) : null;

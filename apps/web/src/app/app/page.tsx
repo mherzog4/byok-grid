@@ -8,8 +8,15 @@ import {
   listSqliteUserWorkspaces,
   listSqliteWebhookDestinations,
   listSqliteWritebackDestinations,
+  listSqliteArchivedTableColumns,
+  listSqliteArchivedWorkspaceTables,
+  listSqliteCsvImports,
+  listSqliteConnectorInstalls,
+  listSqliteProviderSpend,
+  listSqliteSavedGridViews,
   listSqliteWorkflows,
   listSqliteWorkspaceTables,
+  previewSqliteWorkspacePurge,
 } from '@byok-grid/db';
 import {
   listConnectorManifests,
@@ -29,11 +36,30 @@ import { WorkflowPanel } from './workflow-panel';
 import { WebhookPanel } from './webhook-panel';
 import { WritebackPanel } from './writeback-panel';
 import { WorkspaceSwitcher } from './workspace-switcher';
+import { CsvImportPanel } from './csv-import-panel';
+import { EnrichmentColumnForm } from './enrichment-column-form';
+import { FormulaColumnForm } from './formula-column-form';
+import { SavedViewPanel } from './saved-view-panel';
+import { SchemaLifecyclePanel } from './schema-lifecycle-panel';
+import { WaterfallColumnForm } from './waterfall-column-form';
+import { WorkspacePurgePanel } from './workspace-purge-panel';
+import { appPanels, resolveAppPanel } from './app-panels';
+import { InsightsPanel } from './insights-panel';
+import { ColumnSettingsForm } from './column-settings-form';
+import { AssistantPanel } from './assistant-panel';
+import { MarketplacePanel } from './marketplace-panel';
 
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ table?: string; workspace?: string }>;
+  searchParams: Promise<{
+    connector?: string;
+    edit?: string;
+    panel?: string;
+    table?: string;
+    view?: string;
+    workspace?: string;
+  }>;
 }) {
   const user = await getLocalOwner();
 
@@ -53,6 +79,13 @@ export default async function AppPage({
   });
   const table = tables.find((item) => item.id === requested.table) ?? tables[0];
   if (!table) throw new Error('The workspace does not have a starter table.');
+  const panel = resolveAppPanel(requested.panel);
+  const tableScope = {
+    tableId: table.id,
+    userId: user.id,
+    workspaceId: workspace.id,
+  };
+  const workspaceScope = { userId: user.id, workspaceId: workspace.id };
   const [
     credentials,
     grid,
@@ -62,15 +95,19 @@ export default async function AppPage({
     webhookDestinations,
     writebackDestinations,
     workflows,
+    csvImports,
+    savedViews,
+    archivedColumns,
+    archivedTables,
+    purgePreview,
+    providerSpend,
   ] = await Promise.all([
     listSqliteCredentialMetadata(sqliteDb, {
       userId: user.id,
       workspaceId: workspace.id,
     }),
-    getSqliteGridSnapshot(sqliteDb, {
-      tableId: table.id,
-      userId: user.id,
-      workspaceId: workspace.id,
+    getSqliteGridSnapshot(sqliteDb, tableScope, {
+      viewId: requested.view ?? null,
     }),
     listSqliteIngestionEndpoints(sqliteDb, {
       tableId: table.id,
@@ -96,15 +133,35 @@ export default async function AppPage({
       userId: user.id,
       workspaceId: workspace.id,
     }),
-    listSqliteWorkflows(sqliteDb, {
-      userId: user.id,
-      workspaceId: workspace.id,
-    }),
+    listSqliteWorkflows(sqliteDb, workspaceScope),
+    listSqliteCsvImports(sqliteDb, tableScope),
+    listSqliteSavedGridViews(sqliteDb, tableScope),
+    // ponytail: schema-manager-only lists; viewers get an empty archive tab.
+    listSqliteArchivedTableColumns(sqliteDb, tableScope).catch(() => []),
+    listSqliteArchivedWorkspaceTables(sqliteDb, workspaceScope).catch(
+      () => []
+    ),
+    panel === 'settings'
+      ? previewSqliteWorkspacePurge(sqliteDb, workspaceScope).catch(
+          () => null
+        )
+      : null,
+    panel === 'insights'
+      ? listSqliteProviderSpend(sqliteDb, workspaceScope)
+      : [],
   ]);
   const sandboxConnectors = loadSandboxConnectorRegistry();
-  const connectors = listConnectorManifests(sandboxConnectors);
   const installedConnectors =
     summarizeInstalledSandboxConnectors(sandboxConnectors);
+  const workspaceInstalls = await listSqliteConnectorInstalls(sqliteDb, {
+    userId: user.id,
+    workspaceId: workspace.id,
+  }).catch(() => [] as string[]);
+  const communityIds = new Set(installedConnectors.map((connector) => connector.id));
+  // Community connectors appear only after a workspace admin installs them.
+  const connectors = listConnectorManifests(sandboxConnectors).filter(
+    (connector) => !communityIds.has(connector.id) || workspaceInstalls.includes(connector.id)
+  );
   const credentialConnectors = [
     ...builtInCredentialConnectors,
     ...sandboxConnectors.flatMap((connector) =>
@@ -121,98 +178,270 @@ export default async function AppPage({
     ),
   ];
 
+  const panelHref = (id: string) => {
+    const query = new URLSearchParams({
+      panel: id,
+      table: table.id,
+      workspace: workspace.id,
+    });
+    if (grid.activeView) query.set('view', grid.activeView.id);
+    return `/app?${query.toString()}`;
+  };
+
   return (
-    <main className="app-page sqlite-app-page">
-      <header className="app-header">
-        <div className="brand-mark">B</div>
-        <div>
-          <p className="eyebrow">SQLITE WORKSPACE</p>
-          <h1>{workspace.name}</h1>
-          <WorkspaceSwitcher
-            currentWorkspaceId={workspace.id}
-            workspaces={workspaces}
+    <main className="app-page sqlite-app-page app-shell">
+      <aside aria-label="Workspace navigation" className="app-sidebar">
+        <header className="app-sidebar-header">
+          <div className="brand-mark">B</div>
+          <div>
+            <p className="eyebrow">LOCAL WORKSPACE</p>
+            <h1>{workspace.name}</h1>
+          </div>
+        </header>
+        <WorkspaceSwitcher
+          currentWorkspaceId={workspace.id}
+          workspaces={workspaces}
+        />
+        <nav aria-label="Tables" className="app-sidebar-section">
+          <p className="eyebrow">TABLES</p>
+          <ul>
+            {tables.map((item) => (
+              <li key={item.id}>
+                <a
+                  aria-current={item.id === table.id ? 'page' : undefined}
+                  href={`/app?workspace=${encodeURIComponent(workspace.id)}&table=${encodeURIComponent(item.id)}`}
+                >
+                  {item.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-label="Tools" className="app-sidebar-section">
+          <p className="eyebrow">TOOLS</p>
+          <ul>
+            {appPanels.map((item) => (
+              <li key={item.id}>
+                <a
+                  aria-current={item.id === panel ? 'page' : undefined}
+                  href={panelHref(item.id)}
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+
+      <section aria-label="Table" className="app-main">
+        <TableManager
+          currentTable={table}
+          tables={tables}
+          workspaceId={workspace.id}
+        />
+        <SavedViewPanel
+          activeViewId={grid.activeView?.id ?? null}
+          columns={grid.columns}
+          tableId={table.id}
+          views={savedViews}
+          workspaceId={workspace.id}
+        />
+        <GridEditor
+          initial={grid}
+          webhookDestinations={webhookDestinations}
+          writebackDestinations={writebackDestinations}
+        />
+      </section>
+
+      <aside
+        aria-label={appPanels.find((item) => item.id === panel)?.label}
+        className="app-rail"
+      >
+        {panel === 'columns' && (
+          <>
+            <details className="column-catalog" open={!requested.connector}>
+              <summary>Column catalog</summary>
+              <p className="muted">
+                Install more community connectors in Keys and connectors →
+                Marketplace.
+              </p>
+              <ul>
+                {connectors
+                  .filter((connector) => connector.id !== 'http')
+                  .flatMap((connector) =>
+                    connector.actions.map((action) => (
+                      <li key={`${connector.id}:${action.id}`}>
+                        <a
+                          href={`/app?workspace=${encodeURIComponent(workspace.id)}&table=${encodeURIComponent(table.id)}&panel=columns&connector=${encodeURIComponent(`${connector.id}:${action.id}`)}`}
+                        >
+                          <strong>{connector.displayName}</strong> · {action.name}
+                        </a>
+                        <small>
+                          {(() => {
+                            const community = installedConnectors.find(
+                              (item) => item.id === connector.id
+                            );
+                            return community
+                              ? `Community v${community.version} · ${
+                                  community.publisherKeyIds.length
+                                    ? `signed by ${community.publisherKeyIds.join(', ')}`
+                                    : 'unsigned'
+                                } · sha ${community.artifactSha256.slice(0, 12)}`
+                              : 'Built in';
+                          })()}
+                          {' · '}
+                          {connector.credentialRequired ? 'Needs a key' : 'No key needed'}
+                          {' · '}
+                          {action.description}
+                        </small>
+                      </li>
+                    ))
+                  )}
+              </ul>
+            </details>
+            <ColumnSettingsForm
+              columns={grid.columns}
+              initialColumnId={requested.edit}
+              key={requested.edit ?? 'none'}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <ConnectorColumnForm
+              columns={grid.columns}
+              connectors={connectors}
+              initialSelection={requested.connector}
+              key={requested.connector ?? 'default'}
+              credentials={credentials}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <FormulaColumnForm
+              columns={grid.columns}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <EnrichmentColumnForm
+              columns={grid.columns}
+              credentials={credentials}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <WaterfallColumnForm
+              columns={grid.columns}
+              credentials={credentials}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+          </>
+        )}
+        {panel === 'assistant' && (
+          <AssistantPanel
+            credentials={credentials}
+            localModelAvailable={connectors.some((connector) => connector.id === 'local_model')}
+            tableId={table.id}
+            workspaceId={workspace.id}
           />
-        </div>
-        <div className="account-actions">
-          <span>Local workspace</span>
-        </div>
-      </header>
-
-      <TableManager
-        currentTable={table}
-        tables={tables}
-        workspaceId={workspace.id}
-      />
-
-      <GridEditor
-        initial={grid}
-        webhookDestinations={webhookDestinations}
-        writebackDestinations={writebackDestinations}
-      />
-
-      <CredentialPanel
-        connectors={credentialConnectors}
-        initial={credentials}
-        workspaceId={workspace.id}
-      />
-
-      <ConnectorColumnForm
-        columns={grid.columns}
-        connectors={connectors}
-        credentials={credentials}
-        tableId={table.id}
-        workspaceId={workspace.id}
-      />
-
-      <ConnectorTrustPanel
-        initialRevocations={revocations}
-        installed={installedConnectors}
-        workspaceId={workspace.id}
-      />
-
-      <WebhookPanel
-        credentials={credentials}
-        initial={webhookDestinations}
-        tableId={table.id}
-        workspaceId={workspace.id}
-      />
-
-      <SourcePanel
-        credentials={credentials}
-        initial={sources}
-        tableId={table.id}
-        workspaceId={workspace.id}
-      />
-
-      <IngestionPanel
-        initial={ingestionEndpoints}
-        tableId={table.id}
-        workspaceId={workspace.id}
-      />
-
-      <WritebackPanel
-        columns={grid.columns}
-        credentials={credentials}
-        initial={writebackDestinations}
-        tableId={table.id}
-        workspaceId={workspace.id}
-      />
-
-      <WorkflowPanel
-        initialWorkflows={workflows}
-        resources={{
-          columns: grid.columns.map((column) => ({
-            id: column.id,
-            kind: column.kind,
-            name: column.name,
-            tableId: table.id,
-          })),
-          tables,
-          webhookDestinations,
-        }}
-        tables={tables}
-        workspaceId={workspace.id}
-      />
+        )}
+        {panel === 'insights' && (
+          <InsightsPanel
+            columns={grid.columns}
+            initialSpend={providerSpend}
+            tableId={table.id}
+            workspaceId={workspace.id}
+          />
+        )}
+        {panel === 'import' && (
+          <>
+            <CsvImportPanel
+              initial={csvImports}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <SourcePanel
+              credentials={credentials}
+              initial={sources}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <IngestionPanel
+              initial={ingestionEndpoints}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+          </>
+        )}
+        {panel === 'destinations' && (
+          <>
+            <WritebackPanel
+              columns={grid.columns}
+              credentials={credentials}
+              initial={writebackDestinations}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+            <WebhookPanel
+              credentials={credentials}
+              initial={webhookDestinations}
+              tableId={table.id}
+              workspaceId={workspace.id}
+            />
+          </>
+        )}
+        {panel === 'automations' && (
+          <WorkflowPanel
+            initialWorkflows={workflows}
+            resources={{
+              columns: grid.columns.map((column) => ({
+                id: column.id,
+                kind: column.kind,
+                name: column.name,
+                tableId: table.id,
+              })),
+              tables,
+              webhookDestinations,
+            }}
+            tables={tables}
+            workspaceId={workspace.id}
+          />
+        )}
+        {panel === 'connections' && (
+          <>
+            <CredentialPanel
+              connectors={credentialConnectors}
+              initial={credentials}
+              workspaceId={workspace.id}
+            />
+            <MarketplacePanel
+              available={installedConnectors.filter((connector) => connector.catalog)}
+              initialInstalled={workspaceInstalls}
+              workspaceId={workspace.id}
+            />
+            <ConnectorTrustPanel
+              initialRevocations={revocations}
+              installed={installedConnectors}
+              workspaceId={workspace.id}
+            />
+          </>
+        )}
+        {panel === 'settings' && (
+          <>
+            <SchemaLifecyclePanel
+              archivedColumns={archivedColumns}
+              archivedTables={archivedTables}
+              columns={grid.columns}
+              currentTable={table}
+              workspaceId={workspace.id}
+            />
+            {purgePreview && (
+              <WorkspacePurgePanel
+                initial={purgePreview}
+                workspaceId={workspace.id}
+              />
+            )}
+          </>
+        )}
+      </aside>
     </main>
   );
 }
@@ -220,6 +449,8 @@ export default async function AppPage({
 const builtInCredentialConnectors = [
   { credentialName: 'API key', displayName: 'Hunter', id: 'hunter' },
   { credentialName: 'API key', displayName: 'OpenAI', id: 'openai' },
+  { credentialName: 'API key', displayName: 'Anthropic', id: 'anthropic' },
+  { credentialName: 'API key', displayName: 'OpenRouter', id: 'openrouter' },
   { credentialName: 'Access token', displayName: 'HubSpot', id: 'hubspot' },
   {
     credentialName: 'HTTP credential',

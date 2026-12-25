@@ -8,6 +8,14 @@ import { httpConnector } from './http';
 import { hubSpotConnector } from './hubspot';
 import { hunterConnector } from './hunter';
 import { openAIConnector } from './openai';
+import { anthropicConnector } from './anthropic';
+import { demoConnector } from './demo';
+import { openRouterConnector } from './openrouter';
+import {
+  createLocalModelConnector,
+  createLocalModelEgressFetch,
+  readLocalModelBaseUrl,
+} from './local-model';
 import { webhookSigningCredentialSchema } from './webhook';
 import {
   loadSandboxConnectorRegistry,
@@ -29,6 +37,25 @@ export {
 } from './hubspot';
 export { hunterConnector, hunterCredentialSchema } from './hunter';
 export { openAIConnector, openAICredentialSchema } from './openai';
+export { anthropicConnector, anthropicCredentialSchema } from './anthropic';
+export { demoConnector } from './demo';
+export { openRouterConnector, openRouterCredentialSchema } from './openrouter';
+export { llmTextOutputSchema, type LlmTextOutput } from './llm-text';
+export {
+  createLocalModelConnector,
+  createLocalModelEgressFetch,
+  readLocalModelBaseUrl,
+} from './local-model';
+
+// ponytail: read once at startup; restart the web and worker after changing it.
+const localModelBaseUrl = readLocalModelBaseUrl();
+const localModelConnector = localModelBaseUrl
+  ? createLocalModelConnector(localModelBaseUrl)
+  : null;
+/** Present only when the operator configured BYOK_GRID_LOCAL_MODEL_URL. */
+export const localModelEgressFetch = localModelBaseUrl
+  ? createLocalModelEgressFetch(localModelBaseUrl)
+  : null;
 export {
   webhookSigningCredentialSchema,
   type WebhookSigningCredential,
@@ -61,7 +88,13 @@ export const builtInConnectorManifests: readonly ConnectorManifest[] = [
   createConnectorManifest(httpConnector),
   createConnectorManifest(hunterConnector),
   createConnectorManifest(openAIConnector),
+  createConnectorManifest(anthropicConnector),
+  createConnectorManifest(openRouterConnector),
+  createConnectorManifest(demoConnector),
+  ...(localModelConnector ? [createConnectorManifest(localModelConnector)] : []),
 ];
+
+const llmTextConnectors = [openAIConnector, anthropicConnector, openRouterConnector] as const;
 
 export function getBuiltInConnectorManifest(
   connectorId: string
@@ -117,8 +150,8 @@ export function getBuiltInCredentialSchema(connectorId: string) {
     return hunterConnector.credentialSchema;
   if (connectorId === hubSpotConnector.id)
     return hubSpotConnector.credentialSchema;
-  if (connectorId === openAIConnector.id)
-    return openAIConnector.credentialSchema;
+  const llm = llmTextConnectors.find((connector) => connector.id === connectorId);
+  if (llm) return llm.credentialSchema;
   if (connectorId === 'webhook') return webhookSigningCredentialSchema;
   return undefined;
 }
@@ -166,15 +199,37 @@ export async function executeBuiltInAction(args: {
       input: args.input,
     });
   }
+  const llm = llmTextConnectors.find(
+    (connector) => connector.id === args.connectorId
+  );
+  if (llm && args.actionId === 'generate_text') {
+    return executeAction({
+      action: llm.actions.generate_text,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: llm.credentialSchema,
+      input: args.input,
+    });
+  }
+  if (args.connectorId === demoConnector.id && args.actionId === 'company_lookup') {
+    return executeAction({
+      action: demoConnector.actions.company_lookup,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: demoConnector.credentialSchema,
+      input: args.input,
+    });
+  }
   if (
-    args.connectorId === openAIConnector.id &&
+    localModelConnector &&
+    args.connectorId === localModelConnector.id &&
     args.actionId === 'generate_text'
   ) {
     return executeAction({
-      action: openAIConnector.actions.generate_text,
+      action: localModelConnector.actions.generate_text,
       context: args.context,
       credential: args.credential,
-      credentialSchema: openAIConnector.credentialSchema,
+      credentialSchema: localModelConnector.credentialSchema,
       input: args.input,
     });
   }

@@ -28,11 +28,14 @@ const credentialFormSchema = z.strictObject({
 });
 
 const reservedConnectorIds = new Set([
+  'demo',
   'http',
   'http_waterfall',
   'hubspot',
   'hunter',
+  'anthropic',
   'openai',
+  'openrouter',
   'webhook',
 ]);
 

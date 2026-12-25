@@ -15,6 +15,7 @@ import {
   type BulkRunSelectionSnapshot,
   type GridViewFilterGroup,
   type GridViewSort,
+  isLlmTextConnector,
 } from '@byok-grid/domain';
 import {
   and,
@@ -858,7 +859,7 @@ async function requireColumnPlan(db: BulkRunExecutor, input: BulkRunScope) {
     ];
     const tokenBinding = connector.data.inputBindings.max_output_tokens;
     const maxOutputTokensPerRow =
-      connector.data.connectorId === 'openai' &&
+      isLlmTextConnector(connector.data.connectorId) &&
       tokenBinding?.kind === 'literal' &&
       typeof tokenBinding.value === 'number'
         ? tokenBinding.value

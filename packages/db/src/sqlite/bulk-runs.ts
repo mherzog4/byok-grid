@@ -13,6 +13,7 @@ import {
   type BulkRunSelectionSnapshot,
   type GridViewFilterGroup,
   type GridViewSort,
+  isLlmTextConnector,
 } from '@byok-grid/domain';
 import {
   and,
@@ -823,7 +824,7 @@ async function requireColumnPlan(
     columnId: target.id,
     columnName: target.name,
     maxOutputTokensPerRow:
-      connector.data.connectorId === 'openai' &&
+      isLlmTextConnector(connector.data.connectorId) &&
       tokenBinding?.kind === 'literal' &&
       typeof tokenBinding.value === 'number'
         ? tokenBinding.value

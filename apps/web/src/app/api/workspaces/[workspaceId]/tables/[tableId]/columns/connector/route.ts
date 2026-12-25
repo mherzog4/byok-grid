@@ -5,7 +5,10 @@ import {
   loadSandboxConnectorRegistry,
   type ConnectorInputField,
 } from '@byok-grid/connectors';
-import { createSqliteConnectorActionColumn } from '@byok-grid/db';
+import {
+  createSqliteConnectorActionColumn,
+  listSqliteConnectorInstalls,
+} from '@byok-grid/db';
 import {
   connectorActionInputBindingSchema,
   connectorIdentifierSchema,
@@ -67,6 +70,19 @@ export async function POST(request: Request, context: RouteContext) {
     manifest.version,
     sandboxConnectors
   );
+  if (sandboxConnector) {
+    // Community connectors must be installed in this workspace from the marketplace.
+    const installed = await listSqliteConnectorInstalls(sqliteDb, {
+      userId: user.id,
+      workspaceId: (await context.params).workspaceId,
+    }).catch(() => [] as string[]);
+    if (!installed.includes(manifest.id)) {
+      return Response.json(
+        { error: `Install ${manifest.displayName} from the marketplace first.` },
+        { status: 422 }
+      );
+    }
+  }
   if (manifest.credentialRequired && !parsed.data.credentialId) {
     return Response.json(
       { error: `${manifest.displayName} requires a stored credential.` },

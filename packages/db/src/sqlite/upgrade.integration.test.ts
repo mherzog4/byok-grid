@@ -54,7 +54,7 @@ describe('SQLite N-1 upgrade compatibility', () => {
     );
 
     const beforeUpgrade = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'workflow_runs'"
+      "select name from sqlite_master where type = 'table' and name = 'workspace_connector_installs'"
     );
     expect(beforeUpgrade.rows).toHaveLength(0);
 
@@ -69,13 +69,13 @@ describe('SQLite N-1 upgrade compatibility', () => {
       'select count(*) from __drizzle_migrations'
     );
     const addedTable = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'workflow_runs'"
+      "select name from sqlite_master where type = 'table' and name = 'workspace_connector_installs'"
     );
     const integrity = await handle.client.execute('PRAGMA quick_check');
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(9);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(12);
     expect(addedTable.rows).toHaveLength(1);
     expect(integrity.rows[0]?.[0]).toBe('ok');
     expect(foreignKeys.rows).toHaveLength(0);

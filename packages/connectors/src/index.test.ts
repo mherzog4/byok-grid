@@ -11,6 +11,9 @@ describe('built-in connector registry', () => {
       'http',
       'hunter',
       'openai',
+      'anthropic',
+      'openrouter',
+      'demo',
     ]);
     const serialized = JSON.stringify(builtInConnectorManifests);
     expect(serialized).not.toContain('execute');

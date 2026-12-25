@@ -12,7 +12,10 @@ import {
 } from '@byok-grid/domain';
 import { and, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from './client';
-import { queueAutomaticEnrichmentCellRunInTransaction } from './enrichments';
+import {
+  EnrichmentConditionNotMetError,
+  queueAutomaticEnrichmentCellRunInTransaction,
+} from './enrichments';
 import { queueSettledWebhookDeliveries } from './webhooks';
 import { queueSettledWritebackDeliveries } from './writebacks';
 import {
@@ -405,12 +408,17 @@ export async function processRowSettlement(
     }
 
     for (const columnId of decision.columnIds) {
-      await queueAutomaticEnrichmentCellRunInTransaction(tx, {
-        columnId,
-        rowId: input.rowId,
-        tableId: input.tableId,
-        workspaceId: input.workspaceId,
-      });
+      try {
+        await queueAutomaticEnrichmentCellRunInTransaction(tx, {
+          columnId,
+          rowId: input.rowId,
+          tableId: input.tableId,
+          workspaceId: input.workspaceId,
+        });
+      } catch (error) {
+        // A false run condition is a deliberate skip, not a failed settlement.
+        if (!(error instanceof EnrichmentConditionNotMetError)) throw error;
+      }
     }
     if (decision.columnIds.length > 0) {
       await consumeCandidateSettlements(

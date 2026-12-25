@@ -7,6 +7,7 @@ import {
 } from './identifiers';
 
 export * from './cell-values';
+export * from './llm-connectors';
 export * from './column-conversion-policy';
 export * from './connector-revocation-policy';
 export * from './analytics-policy';
@@ -30,6 +31,8 @@ export * from './workspace-purge-policy';
 export * from './workflow-policy';
 export * from './workflow-compiler';
 export * from './workflow-rows';
+export * from './run-condition';
+import { runConditionSchema } from './run-condition';
 
 export const connectorColumnBindingSchema = z.strictObject({
   columnId: entityIdSchema,
@@ -86,6 +89,7 @@ export const connectorActionColumnConfigurationSchema = z
       .regex(/^[0-9a-f]{64}$/)
       .nullable()
       .default(null),
+    runCondition: runConditionSchema.nullable().default(null),
     runMode: connectorRunModeSchema.default('manual'),
   })
   .superRefine((configuration, context) => {
@@ -145,6 +149,7 @@ export const httpEnrichmentColumnConfigurationSchema = z.object({
   credentialId: entityIdSchema.nullable(),
   inputColumnId: entityIdSchema,
   queryParameter: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/),
+  runCondition: runConditionSchema.nullable().default(null),
   runMode: connectorRunModeSchema.default('manual'),
 });
 
@@ -178,6 +183,7 @@ export const httpWaterfallColumnConfigurationSchema = z.object({
         providers.length,
       'Provider IDs must be unique.'
     ),
+  runCondition: runConditionSchema.nullable().default(null),
   runMode: connectorRunModeSchema.default('manual'),
   version: z.literal(1),
 });
@@ -236,3 +242,4 @@ export const csvImportInputSchema = z.object({
 });
 
 export type CsvImportInput = z.infer<typeof csvImportInputSchema>;
+export * from './openapi-import';

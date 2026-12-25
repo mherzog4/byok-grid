@@ -2198,3 +2198,98 @@ export const outboxEvents = sqliteTable(
     ),
   ]
 );
+
+/**
+ * Per-workspace spend guard for BYOK provider calls. A null limit means no limit.
+ * SQLite-only: the local runtime enforces it in the workflow worker.
+ */
+export const providerBudgets = sqliteTable(
+  'provider_budgets',
+  {
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    connectorId: text('connector_id').notNull(),
+    period: text('period', { enum: ['day', 'month'] }).notNull(),
+    maxRequests: integer('max_requests'),
+    maxTokens: integer('max_tokens'),
+    ...sqliteTimestamps(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.connectorId, table.period] }),
+    check('provider_budgets_valid_period', sql`${table.period} in ('day', 'month')`),
+    check(
+      'provider_budgets_positive_limits',
+      sql`(${table.maxRequests} is null or ${table.maxRequests} >= 0) and (${table.maxTokens} is null or ${table.maxTokens} >= 0)`
+    ),
+  ]
+);
+
+/**
+ * "Ask this table" questions. The web app only stores the question; the
+ * workflow worker decrypts the chosen AI credential, answers, and records
+ * tokens here so provider budgets count them.
+ */
+export const assistantQuestions = sqliteTable(
+  'assistant_questions',
+  {
+    id: id(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    tableId: text('table_id').notNull(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    credentialId: text('credential_id'),
+    connectorId: text('connector_id').notNull(),
+    question: text('question').notNull(),
+    answer: text('answer'),
+    status: text('status', { enum: ['queued', 'running', 'succeeded', 'failed'] })
+      .notNull()
+      .default('queued'),
+    errorMessage: text('error_message'),
+    totalTokens: integer('total_tokens'),
+    startedAt: timestamp('started_at'),
+    ...sqliteTimestamps(),
+  },
+  (table) => [
+    index('assistant_questions_table_created_idx').on(
+      table.workspaceId,
+      table.tableId,
+      table.createdAt
+    ),
+    index('assistant_questions_spend_idx').on(
+      table.workspaceId,
+      table.connectorId,
+      table.startedAt
+    ),
+    check(
+      'assistant_questions_valid_status',
+      sql`${table.status} in ('queued', 'running', 'succeeded', 'failed')`
+    ),
+    foreignKey({
+      columns: [table.tableId, table.workspaceId],
+      foreignColumns: [dataTables.id, dataTables.workspaceId],
+      name: 'assistant_questions_table_workspace_fk',
+    }).onDelete('cascade'),
+  ]
+);
+
+/**
+ * Community connectors a workspace admin installed from the operator's signed
+ * registry. Installing selects code the operator already trusts; it never
+ * adds code to the server.
+ */
+export const workspaceConnectorInstalls = sqliteTable(
+  'workspace_connector_installs',
+  {
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    connectorId: text('connector_id').notNull(),
+    installedByUserId: text('installed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...sqliteTimestamps(),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.connectorId] })]
+);

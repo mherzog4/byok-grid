@@ -10,7 +10,10 @@ import {
   type SqliteTransaction,
   withSqliteWriteTransaction,
 } from './client';
-import { queueAutomaticSqliteEnrichmentCellRunInTransaction } from './enrichments';
+import {
+  queueAutomaticSqliteEnrichmentCellRunInTransaction,
+  SqliteEnrichmentConditionNotMetError,
+} from './enrichments';
 import {
   cells,
   columnDependencies,
@@ -230,12 +233,17 @@ export async function processSqliteRowSettlement(
     }
 
     for (const columnId of decision.columnIds) {
-      await queueAutomaticSqliteEnrichmentCellRunInTransaction(tx, {
-        columnId,
-        rowId: input.rowId,
-        tableId: input.tableId,
-        workspaceId: input.workspaceId,
-      });
+      try {
+        await queueAutomaticSqliteEnrichmentCellRunInTransaction(tx, {
+          columnId,
+          rowId: input.rowId,
+          tableId: input.tableId,
+          workspaceId: input.workspaceId,
+        });
+      } catch (error) {
+        // A false run condition is a deliberate skip, not a failed settlement.
+        if (!(error instanceof SqliteEnrichmentConditionNotMetError)) throw error;
+      }
     }
     if (decision.columnIds.length > 0) {
       await consumeCandidateSettlements(
