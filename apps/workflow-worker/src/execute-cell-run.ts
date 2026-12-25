@@ -63,11 +63,20 @@ export async function executeSqliteCellRun(
         publisherKeyIds: execution.run.publisherKeyIds,
       }
     );
-    const budgetBlock = await checkSqliteProviderBudget(workflowDb, {
-      connectorId: execution.run.connectorId,
-      workspaceId: input.workspaceId,
-    });
-    if (budgetBlock) throw new ConnectorError('policy', budgetBlock, false);
+    // A waterfall makes HTTP requests, so an `http` budget also stops it.
+    // ponytail: waterfall attempts do not add to `http` spend; they count
+    // under `http_waterfall`. Parse attempts per provider if that matters.
+    const budgetConnectorIds =
+      execution.run.connectorId === 'http_waterfall'
+        ? ['http_waterfall', 'http']
+        : [execution.run.connectorId];
+    for (const connectorId of budgetConnectorIds) {
+      const budgetBlock = await checkSqliteProviderBudget(workflowDb, {
+        connectorId,
+        workspaceId: input.workspaceId,
+      });
+      if (budgetBlock) throw new ConnectorError('policy', budgetBlock, false);
+    }
     let output: unknown;
     let value: Parameters<typeof markSqliteCellRunSucceeded>[1]['value'];
     if (execution.run.connectorId === 'http_waterfall') {

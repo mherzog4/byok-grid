@@ -5,6 +5,7 @@ import {
 } from '@byok-grid/domain';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
+import { requireSqliteConnectorExecutionAllowed } from './connector-revocations';
 import { getSqliteGridSnapshot } from './grid';
 import { SqliteGridValidationError } from './grid-errors';
 import {
@@ -34,7 +35,13 @@ interface TableScope {
 /** Store a question and queue it for the worker. The web app never sees the key. */
 export async function askSqliteTable(
   db: SqliteDatabase,
-  scope: TableScope & { credentialId: string | null; connectorId: string; question: string }
+  scope: TableScope & {
+    connectorId: string;
+    /** The installed built-in version, checked against workspace revocations. */
+    connectorVersion: string;
+    credentialId: string | null;
+    question: string;
+  }
 ): Promise<SqliteAssistantQuestion> {
   // Access check: the asker must be able to read the table.
   await getSqliteGridSnapshot(db, scope, { limit: 1 });
@@ -45,6 +52,12 @@ export async function askSqliteTable(
   if (!isLlmTextConnector(scope.connectorId)) {
     throw new SqliteGridValidationError('Choose an AI provider to answer the question.');
   }
+  await requireSqliteConnectorExecutionAllowed(db, scope.workspaceId, {
+    artifactSha256: null,
+    connectorId: scope.connectorId,
+    connectorVersion: scope.connectorVersion,
+    publisherKeyIds: [],
+  });
   if (scope.connectorId !== 'local_model') {
     const [credential] = scope.credentialId
       ? await db

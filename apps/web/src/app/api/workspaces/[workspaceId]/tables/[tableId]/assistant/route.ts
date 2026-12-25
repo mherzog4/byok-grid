@@ -1,5 +1,10 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { askSqliteTable, listSqliteAssistantQuestions } from '@byok-grid/db';
+import {
+  askSqliteTable,
+  listSqliteAssistantQuestions,
+  SqliteConnectorRevokedError,
+} from '@byok-grid/db';
+import { getBuiltInConnectorManifest } from '@byok-grid/connectors';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';
@@ -36,16 +41,24 @@ export async function POST(request: Request, context: RouteContext) {
   if (!parsed.success) {
     return Response.json({ error: 'The question is invalid.' }, { status: 400 });
   }
+  const manifest = getBuiltInConnectorManifest(parsed.data.connectorId);
+  if (!manifest) {
+    return Response.json({ error: 'The AI provider is not installed.' }, { status: 422 });
+  }
   try {
     return Response.json(
       await askSqliteTable(sqliteDb, {
         ...(await context.params),
         ...parsed.data,
+        connectorVersion: manifest.version,
         userId: user.id,
       }),
       { status: 202 }
     );
   } catch (error) {
+    if (error instanceof SqliteConnectorRevokedError) {
+      return Response.json({ error: error.message }, { status: 422 });
+    }
     return gridErrorResponse(error, request);
   }
 }

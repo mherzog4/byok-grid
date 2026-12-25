@@ -9,6 +9,7 @@ import {
   checkSqliteProviderBudget,
   completeSqliteAssistantQuestion,
   failSqliteAssistantQuestion,
+  requireSqliteConnectorExecutionAllowed,
   startSqliteAssistantQuestion,
 } from '@byok-grid/db';
 import type { AssistantQuestionInput } from '@byok-grid/domain';
@@ -38,6 +39,13 @@ export async function answerSqliteAssistantQuestion(input: AssistantQuestionInpu
     if (!manifest || !action || action.hostPolicy.kind !== 'fixed') {
       throw new ConnectorError('invalid_input', 'The AI provider is not installed.', false);
     }
+    // Revocations made after the question was queued still apply.
+    await requireSqliteConnectorExecutionAllowed(workflowDb, input.workspaceId, {
+      artifactSha256: null,
+      connectorId: execution.connectorId,
+      connectorVersion: manifest.version,
+      publisherKeyIds: [],
+    });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60_000);
     try {

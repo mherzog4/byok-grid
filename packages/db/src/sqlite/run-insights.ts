@@ -801,7 +801,7 @@ async function measureSpend(
 ): Promise<{ requests: number; tokens: number }> {
   const since = budgetPeriodStart(input.period, now);
   const runs = await db
-    .select({ units: usageLedger.providerUnits })
+    .select({ attempt: cellRuns.attempt, units: usageLedger.providerUnits })
     .from(cellRuns)
     .leftJoin(usageLedger, eq(usageLedger.runId, cellRuns.id))
     .where(
@@ -823,7 +823,9 @@ async function measureSpend(
       )
     );
   return {
-    requests: runs.length + questions.length,
+    // Each retry is a separate provider request.
+    requests:
+      runs.reduce((sum, run) => sum + Math.max(1, run.attempt), 0) + questions.length,
     tokens:
       runs.reduce((sum, run) => sum + readTotalTokens(run.units), 0) +
       questions.reduce((sum, question) => sum + (question.tokens ?? 0), 0),

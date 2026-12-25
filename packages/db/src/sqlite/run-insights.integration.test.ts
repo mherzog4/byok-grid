@@ -5,6 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
+import {
+  createSqliteWorkspaceConnectorRevocation,
+  SqliteConnectorRevokedError,
+} from './connector-revocations';
 import { createSqliteEncryptedCredential } from './credentials';
 import {
   createSqliteConnectorActionColumn,
@@ -234,6 +238,13 @@ describe('SQLite run insights', () => {
       requests: 2,
       tokens: 10,
     });
+
+    // Retries are provider requests too: a run with 3 attempts counts 3 times.
+    await handle.client.execute(
+      "update cell_runs set attempt = 3 where rowid = (select min(rowid) from cell_runs)"
+    );
+    const afterRetries = await listSqliteProviderSpend(handle.db, { userId, workspaceId });
+    expect(afterRetries.find((item) => item.period === 'day')?.requests).toBe(4);
   });
 
   it('measures waterfall providers and applies a new order', async () => {
@@ -346,6 +357,7 @@ describe('SQLite run insights', () => {
     const asked = await askSqliteTable(handle.db, {
       ...scope,
       connectorId: 'openai',
+      connectorVersion: '1.0.0',
       credentialId: credential.id,
       question: 'Which companies are listed?',
     });
@@ -390,8 +402,31 @@ describe('SQLite run insights', () => {
     ).toContain('token budget');
 
     await expect(
-      askSqliteTable(handle.db, { ...scope, connectorId: 'http', credentialId: null, question: 'x' })
+      askSqliteTable(handle.db, {
+        ...scope,
+        connectorId: 'http',
+        connectorVersion: '1.0.0',
+        credentialId: null,
+        question: 'x',
+      })
     ).rejects.toThrow('Choose an AI provider');
+
+    // A revoked AI connector cannot take new questions.
+    await createSqliteWorkspaceConnectorRevocation(handle.db, {
+      reason: 'Provider disabled during incident response.',
+      target: { connectorId: 'openai', kind: 'connector' },
+      userId,
+      workspaceId,
+    });
+    await expect(
+      askSqliteTable(handle.db, {
+        ...scope,
+        connectorId: 'openai',
+        connectorVersion: '1.0.0',
+        credentialId: credential.id,
+        question: 'Still there?',
+      })
+    ).rejects.toBeInstanceOf(SqliteConnectorRevokedError);
   });
 
   it('installs and removes a community connector for one workspace', async () => {
