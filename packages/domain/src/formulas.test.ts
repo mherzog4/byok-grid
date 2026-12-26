@@ -93,3 +93,41 @@ describe('formula expressions', () => {
     });
   });
 });
+
+describe('GET json path formula', () => {
+  const jsonColumn = '11111111-1111-4111-8111-111111111111';
+  const expression = {
+    args: [
+      { columnId: jsonColumn, type: 'column' as const },
+      { type: 'literal' as const, value: { type: 'text' as const, value: 'emails.0.value' } },
+    ],
+    function: 'get' as const,
+    type: 'call' as const,
+  };
+
+  it('types as text and reads nested object and array segments', () => {
+    expect(
+      validateFormulaDefinition(expression, new Map([[jsonColumn, 'json']]))
+    ).toBe('text');
+    expect(
+      evaluateFormula(
+        expression,
+        new Map([
+          [jsonColumn, { type: 'json', value: { emails: [{ value: 'a@acme.io' }] } }],
+        ])
+      )
+    ).toEqual({ type: 'text', value: 'a@acme.io' });
+  });
+
+  it('returns empty for a missing path and rejects a non-json source', () => {
+    expect(
+      evaluateFormula(
+        expression,
+        new Map([[jsonColumn, { type: 'json', value: { emails: [] } }]])
+      )
+    ).toEqual({ type: 'empty', value: null });
+    expect(() =>
+      validateFormulaDefinition(expression, new Map([[jsonColumn, 'text']]))
+    ).toThrow();
+  });
+});

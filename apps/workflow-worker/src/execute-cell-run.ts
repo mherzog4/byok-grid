@@ -11,6 +11,7 @@ import {
   guardedEgressFetch,
   httpConnector,
   loadSandboxConnectorRegistry,
+  localModelEgressFetch,
   OpenAIProviderUnavailableError,
   projectConnectorCapability,
   VerifiedSandboxConnectorError,
@@ -19,6 +20,7 @@ import {
 import {
   cellRuns,
   cells,
+  checkSqliteProviderBudget,
   credentials,
   markSqliteCellRunRunning,
   markSqliteCellRunSucceeded,
@@ -96,6 +98,21 @@ export async function executeSqliteCellRun(
       connectorVersion: execution.run.connectorVersion,
       publisherKeyIds: execution.run.publisherKeyIds,
     });
+    // A waterfall makes HTTP requests: its attempts count toward `http`
+    // spend, and the running waterfall run counts as one, so `>` stays correct.
+    // ponytail: checked once per run, so one waterfall run can pass the `http`
+    // limit by up to (providers - 1) requests; check per attempt if that matters.
+    const budgetConnectorIds =
+      execution.run.connectorId === 'http_waterfall'
+        ? ['http_waterfall', 'http']
+        : [execution.run.connectorId];
+    for (const connectorId of budgetConnectorIds) {
+      const budgetBlock = await checkSqliteProviderBudget(db, {
+        connectorId,
+        workspaceId: input.workspaceId,
+      });
+      if (budgetBlock) throw new ConnectorError('policy', budgetBlock, false);
+    }
     let outcome: 'match' | 'no_match' | 'partial';
     let output: unknown;
     let value: Parameters<typeof markSqliteCellRunSucceeded>[1]['value'];
@@ -154,7 +171,11 @@ export async function executeSqliteCellRun(
                   execution.run.allowedHosts
                 ).map((host) => host.toLowerCase())
               ),
-              fetch: fetchImpl,
+              // Only the operator-configured local model may reach a private address.
+              fetch:
+                execution.run.connectorId === 'local_model' && localModelEgressFetch
+                  ? localModelEgressFetch
+                  : fetchImpl,
               idempotencyKey: execution.run.id,
               maxResponseBytes: 1_048_576,
             },

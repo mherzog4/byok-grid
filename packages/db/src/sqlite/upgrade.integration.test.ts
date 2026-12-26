@@ -139,7 +139,7 @@ describe('SQLite N-1 upgrade compatibility', () => {
       'select count(*) from __drizzle_migrations'
     );
     const addedTable = await handle.client.execute(
-      "select name from sqlite_master where type = 'table' and name = 'worker_heartbeats'"
+      "select name from sqlite_master where type = 'table' and name = 'workspace_connector_installs'"
     );
     const heartbeatColumns = await handle.client.execute(
       'pragma table_info(worker_heartbeats)'
@@ -160,7 +160,7 @@ describe('SQLite N-1 upgrade compatibility', () => {
     const foreignKeys = await handle.client.execute('PRAGMA foreign_key_check');
 
     expect(user.rows[0]?.[0]).toBe('upgrade@example.test');
-    expect(Number(migrationCount.rows[0]?.[0])).toBe(14);
+    expect(Number(migrationCount.rows[0]?.[0])).toBe(15);
     expect(addedTable.rows).toHaveLength(1);
     expect(
       heartbeatColumns.rows.some((column) => column.name === 'registry_sha256')

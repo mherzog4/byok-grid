@@ -21,6 +21,9 @@ describe('built-in connector registry', () => {
       'hubspot',
       'hunter',
       'openai',
+      'anthropic',
+      'openrouter',
+      'demo',
     ]);
     for (const manifest of builtInConnectorManifests) {
       expect(connectorManifestSchema.parse(manifest)).toEqual(manifest);
@@ -48,6 +51,11 @@ describe('built-in connector registry', () => {
         manifestSha256,
       }))
     ).toEqual([
+      {
+        id: 'anthropic',
+        manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
+      { id: 'demo', manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
       { id: 'http', manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
       {
         id: 'hubspot',
@@ -58,6 +66,10 @@ describe('built-in connector registry', () => {
         manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
       },
       { id: 'openai', manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      {
+        id: 'openrouter',
+        manifestSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
     ]);
   });
 

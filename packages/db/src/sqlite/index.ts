@@ -23,6 +23,7 @@ export * from './outbox';
 export * from './operational-metrics';
 export * from './row-automations';
 export * from './row-mutations';
+export * from './run-insights';
 export * from './run-evidence';
 export * from './schema';
 export * from './schema-lifecycle';
@@ -152,3 +153,5 @@ export {
   type SqliteWritebackDeliverySummary as WritebackDeliverySummary,
   type SqliteWritebackDestinationSummary as WritebackDestinationSummary,
 } from './writebacks';
+export * from './assistant';
+export * from './connector-installs';

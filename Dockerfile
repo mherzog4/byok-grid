@@ -37,6 +37,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY apps/worker/package.json apps/worker/package.json
 COPY apps/workflow-worker/package.json apps/workflow-worker/package.json
 COPY apps/analytics-projector/package.json apps/analytics-projector/package.json
+COPY apps/mcp/package.json apps/mcp/package.json
 COPY packages/airbyte-destination/package.json packages/airbyte-destination/package.json
 COPY packages/connector-sdk/package.json packages/connector-sdk/package.json
 COPY packages/connectors/package.json packages/connectors/package.json

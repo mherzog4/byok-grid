@@ -385,6 +385,14 @@ To exercise the optional Hatchet adapter, set
 `WORKFLOW_EXECUTION_DRIVER=hatchet`, run `npm run infra:up`, configure the
 development token, and start the same worker command.
 
+## Agents and CLI
+
+An MCP server and a CLI (`apps/mcp`) drive a running instance through the
+same preview, digest, ceiling, and budget checks as the UI. See
+[`docs/AGENTS_AND_CLI.md`](docs/AGENTS_AND_CLI.md). That page also covers cell
+history and revert, evaluations, adaptive waterfalls, budgets, and the AI
+providers.
+
 ## Verification
 
 ```text
