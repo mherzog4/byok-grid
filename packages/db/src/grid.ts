@@ -51,6 +51,12 @@ export interface GridSnapshot {
     kind: (typeof columns.$inferSelect)['kind'];
     name: string;
     position: string;
+    readiness?: {
+      connectorId: string;
+      connectorVersion: string;
+      ready: boolean;
+      reasons: string[];
+    };
     runMode: ConnectorRunMode | null;
     valueType: (typeof columns.$inferSelect)['valueType'];
   }>;

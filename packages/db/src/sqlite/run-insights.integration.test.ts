@@ -124,6 +124,8 @@ describe('SQLite run insights', () => {
       await markSqliteCellRunSucceeded(handle.db, {
         ...queued,
         connectorId: 'openai',
+        outcome: 'match',
+        verifiedCommunityIdentity: null,
         output: {
           model: 'gpt-5.6-luna',
           responseId: randomUUID(),
@@ -270,6 +272,8 @@ describe('SQLite run insights', () => {
       await markSqliteCellRunSucceeded(handle.db, {
         ...queued,
         connectorId: 'http_waterfall',
+        outcome: 'match',
+        verifiedCommunityIdentity: null,
         output: {
           attempts: [
             { outcome: 'no_match', providerId: a, providerName: 'A' },

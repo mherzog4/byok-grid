@@ -117,7 +117,7 @@ try {
   throw error;
 }
 
-if (expectedPrerelease === 'false') {
+if (expectedPrerelease === 'false' && !isPostStableCommit(requestedVersion)) {
   verifyStableProductionEvidence(requestedVersion);
 }
 
@@ -171,7 +171,7 @@ if (
 }
 
 for (const containerdImageStoreContract of [
-  'docker/setup-docker-action@77e84dbf09b47d1e29270283c22f16145aa85ca1',
+  'docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6',
   'version: v29.6.2',
   '"containerd-snapshotter": true',
 ]) {
@@ -671,6 +671,26 @@ function currentCommit() {
     }).trim();
   } catch {
     fail('The stable release commit could not be resolved.');
+  }
+}
+
+function isPostStableCommit(version) {
+  const releaseCommit = currentCommit();
+  try {
+    const stableCommit = execFileSync(
+      'git',
+      ['rev-parse', '--verify', `refs/tags/v${version}^{commit}`],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    ).trim();
+    if (stableCommit === releaseCommit) return false;
+    execFileSync(
+      'git',
+      ['merge-base', '--is-ancestor', stableCommit, releaseCommit],
+      { stdio: 'ignore' }
+    );
+    return true;
+  } catch {
+    return false;
   }
 }
 

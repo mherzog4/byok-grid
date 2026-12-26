@@ -9,6 +9,7 @@ import { hatchetTasks } from './hatchet-tasks';
 import { workflowHatchet } from './hatchet';
 import { createOperationalMetricsTask } from './operational-metrics';
 import { scheduleSqliteSources } from './source-scheduler';
+import { recordWorkerHeartbeats } from './worker-heartbeat';
 import { runWorkerLifecycle } from './worker-lifecycle';
 
 export async function runHatchetWorker(): Promise<void> {
@@ -19,6 +20,7 @@ export async function runHatchetWorker(): Promise<void> {
   });
   await runWorkerLifecycle({
     backgroundTasks: [
+      { name: 'worker heartbeat', run: recordWorkerHeartbeats },
       { name: 'workflow dispatcher', run: dispatchWorkflowRuns },
       { name: 'source scheduler', run: scheduleSqliteSources },
       ...(workflowWorkerConfig.BYOK_GRID_METRICS_ENABLED === 'true'

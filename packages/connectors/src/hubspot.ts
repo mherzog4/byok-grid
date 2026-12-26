@@ -24,7 +24,7 @@ export const hubSpotCredentialSchema = z.strictObject({
 
 const updateContactInputSchema = z.strictObject({
   properties: z.record(z.string(), z.string()),
-  recordId: z.string().trim().min(1).max(128),
+  record_id: z.string().trim().min(1).max(128),
 });
 
 const updateContactOutputSchema = z.looseObject({
@@ -36,7 +36,7 @@ const updateContactOutputSchema = z.looseObject({
 
 const searchContactsInputSchema = z
   .strictObject({
-    after: z.string().trim().min(1).max(1_024).nullable(),
+    after: z.string().trim().min(1).max(1_024).nullable().default(null),
     properties: z
       .array(
         z
@@ -48,11 +48,11 @@ const searchContactsInputSchema = z
       )
       .min(1)
       .max(50),
-    windowEnd: z.iso.datetime(),
-    windowStart: z.iso.datetime(),
+    window_end: z.iso.datetime(),
+    window_start: z.iso.datetime(),
   })
   .refine(
-    (input) => Date.parse(input.windowStart) < Date.parse(input.windowEnd),
+    (input) => Date.parse(input.window_start) < Date.parse(input.window_end),
     'The HubSpot incremental window must move forward.'
   );
 
@@ -100,14 +100,30 @@ const updateContactAction: ConnectorAction<
   cellOutput: { valueType: 'json' },
   description: 'Update selected properties on one HubSpot contact record.',
   hostPolicy: { hosts: [HUBSPOT_API_HOST], kind: 'fixed' },
-  inputFields: [],
+  inputFields: [
+    {
+      description: 'HubSpot contact record ID.',
+      key: 'record_id',
+      label: 'Record ID',
+      required: true,
+      source: 'column',
+    },
+    {
+      description: 'Contact properties to update.',
+      key: 'properties',
+      label: 'Properties',
+      required: true,
+      source: 'literal',
+      valueType: 'json',
+    },
+  ],
   inputSchema: updateContactInputSchema,
   name: 'Update Contact',
   outputSchema: updateContactOutputSchema,
   async execute({ context, credential, input }) {
     assertHubSpotHost(context);
     const url = new URL(
-      `https://${HUBSPOT_API_HOST}/crm/objects/2026-03/contacts/${encodeURIComponent(input.recordId)}`
+      `https://${HUBSPOT_API_HOST}/crm/objects/2026-03/contacts/${encodeURIComponent(input.record_id)}`
     );
     let response: Response;
     try {
@@ -126,14 +142,14 @@ const updateContactAction: ConnectorAction<
     } catch (error) {
       if (error instanceof ConnectorError) throw error;
       throw new ConnectorError(
-        'transient',
-        'HubSpot could not be reached.',
-        true,
+        'unknown',
+        'The HubSpot contact update outcome is unknown.',
+        false,
         { cause: error }
       );
     }
 
-    classifyHubSpotResponse(response);
+    classifyHubSpotResponse(response, 'contact update', true);
     return updateContactOutputSchema.parse({
       ...((await readBoundedJson(
         response,
@@ -153,7 +169,38 @@ const searchContactsAction: ConnectorAction<
   description:
     'Read one cursor page of contacts changed inside a frozen time window.',
   hostPolicy: { hosts: [HUBSPOT_API_HOST], kind: 'fixed' },
-  inputFields: [],
+  inputFields: [
+    {
+      description: 'Optional HubSpot page cursor.',
+      key: 'after',
+      label: 'After',
+      required: false,
+      source: 'literal',
+      valueType: 'text',
+    },
+    {
+      description: 'Contact property names to return.',
+      key: 'properties',
+      label: 'Properties',
+      required: true,
+      source: 'literal',
+      valueType: 'json',
+    },
+    {
+      description: 'Exclusive end of the frozen search window.',
+      key: 'window_end',
+      label: 'Window end',
+      required: true,
+      source: 'column',
+    },
+    {
+      description: 'Inclusive start of the frozen search window.',
+      key: 'window_start',
+      label: 'Window start',
+      required: true,
+      source: 'column',
+    },
+  ],
   inputSchema: searchContactsInputSchema,
   name: 'Search Changed Contacts',
   outputSchema: searchContactsOutputSchema,
@@ -173,12 +220,12 @@ const searchContactsAction: ConnectorAction<
                 {
                   operator: 'GTE',
                   propertyName: 'hs_lastmodifieddate',
-                  value: String(Date.parse(input.windowStart)),
+                  value: String(Date.parse(input.window_start)),
                 },
                 {
                   operator: 'LT',
                   propertyName: 'hs_lastmodifieddate',
-                  value: String(Date.parse(input.windowEnd)),
+                  value: String(Date.parse(input.window_end)),
                 },
               ],
             },
@@ -227,7 +274,7 @@ export const hubSpotConnector = defineConnector({
     'https://developers.hubspot.com/docs/api-reference/latest/crm/objects/contacts',
   id: 'hubspot',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
-  version: '1.1.0',
+  version: '1.2.0',
 });
 
 function assertHubSpotHost(context: ConnectorExecutionContext): void {
@@ -242,7 +289,8 @@ function assertHubSpotHost(context: ConnectorExecutionContext): void {
 
 function classifyHubSpotResponse(
   response: Response,
-  operation = 'contact update'
+  operation = 'contact update',
+  write = false
 ): void {
   if (response.status >= 200 && response.status < 300) return;
   if (response.status >= 300 && response.status < 400) {
@@ -262,6 +310,7 @@ function classifyHubSpotResponse(
     );
   }
   if (response.status === 429) {
+    if (write) throw unknownHubSpotWriteStatus(response.status);
     throw new HubSpotWritebackError(
       'rate_limited',
       'The HubSpot account reached a rate limit.',
@@ -282,11 +331,23 @@ function classifyHubSpotResponse(
       response.status
     );
   }
+  if (write && response.status >= 500) {
+    throw unknownHubSpotWriteStatus(response.status);
+  }
   throw new HubSpotWritebackError(
     'upstream',
     `HubSpot returned HTTP ${response.status}.`,
     response.status >= 500,
     response.status
+  );
+}
+
+function unknownHubSpotWriteStatus(status: number): HubSpotWritebackError {
+  return new HubSpotWritebackError(
+    'unknown',
+    `The HubSpot contact update outcome is unknown after HTTP ${status}.`,
+    false,
+    status
   );
 }
 

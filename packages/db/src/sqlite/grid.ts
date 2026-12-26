@@ -1,9 +1,11 @@
 import {
   connectorRunModeSchema,
   editableCellValueSchema,
+  formulaColumnConfigurationSchema,
   gridSearchQuerySchema,
   type CellValue,
   type ConnectorRunMode,
+  type FormulaColumnConfiguration,
 } from '@byok-grid/domain';
 import {
   and,
@@ -59,10 +61,17 @@ export interface SqliteGridRow {
 export interface SqliteGridSnapshot {
   activeView: { id: string; name: string } | null;
   columns: Array<{
+    formulaConfiguration: FormulaColumnConfiguration | null;
     id: string;
     kind: (typeof columns.$inferSelect)['kind'];
     name: string;
     position: string;
+    readiness?: {
+      connectorId: string;
+      connectorVersion: string;
+      ready: boolean;
+      reasons: string[];
+    };
     runMode: ConnectorRunMode | null;
     valueType: (typeof columns.$inferSelect)['valueType'];
   }>;
@@ -232,6 +241,10 @@ export async function getSqliteGridSnapshot(
       : null,
     columns: gridColumns.map(({ configuration, ...column }) => ({
       ...column,
+      formulaConfiguration:
+        column.kind === 'formula'
+          ? formulaColumnConfigurationSchema.parse(configuration)
+          : null,
       runMode:
         column.kind === 'connector'
           ? readConnectorRunMode(configuration)

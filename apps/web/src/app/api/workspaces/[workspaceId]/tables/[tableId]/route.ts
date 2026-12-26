@@ -4,6 +4,7 @@ import {
   renameSqliteWorkspaceTable,
 } from '@byok-grid/db';
 import { updateTableRequestSchema } from '@byok-grid/domain';
+import { loadGridConnectorColumnReadiness } from '@/lib/grid-connector-readiness';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 
@@ -25,18 +26,23 @@ export async function GET(request: Request, context: RouteContext) {
         { status: 400 }
       );
     }
-    return Response.json(
-      await getSqliteGridSnapshot(
-        sqliteDb,
-        { tableId, userId: user.id, workspaceId },
-        {
-          cursor: url.searchParams.get('cursor'),
-          limit: rawLimit,
-          searchQuery: url.searchParams.get('search'),
-          viewId: url.searchParams.get('view'),
-        }
-      )
-    );
+    const scope = { tableId, userId: user.id, workspaceId };
+    const grid = await getSqliteGridSnapshot(sqliteDb, scope, {
+      cursor: url.searchParams.get('cursor'),
+      limit: rawLimit,
+      searchQuery: url.searchParams.get('search'),
+      viewId: url.searchParams.get('view'),
+    });
+    const columnReadiness = await loadGridConnectorColumnReadiness(scope);
+    return Response.json({
+      ...grid,
+      columns: grid.columns.map((column) => {
+        const readiness = columnReadiness.find(
+          (item) => item.columnId === column.id
+        );
+        return readiness ? { ...column, readiness } : column;
+      }),
+    });
   } catch (error) {
     return gridErrorResponse(error, request);
   }

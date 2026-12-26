@@ -1,4 +1,8 @@
-import { ConnectorError } from '@byok-grid/connectors';
+import {
+  ConnectorError,
+  OpenAIProviderUnavailableError,
+  VerifiedSandboxConnectorError,
+} from '@byok-grid/connectors';
 import { ConnectorRevokedError } from '@byok-grid/db/postgres';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -13,7 +17,9 @@ describe('cell run failure policy', () => {
     ).toEqual({
       code: 'connector_revoked',
       message: 'community_lookup@1.2.3 is revoked.',
+      outcome: 'terminal_failure',
       retryable: false,
+      verifiedCommunityIdentity: null,
     });
   });
 
@@ -25,12 +31,48 @@ describe('cell run failure policy', () => {
     ).toEqual({
       code: 'transient',
       message: 'Provider unavailable.',
+      outcome: 'retryable_failure',
       retryable: true,
+      verifiedCommunityIdentity: null,
     });
+    expect(
+      classifyCellRunFailure(
+        new ConnectorError('upstream', 'Malformed output.', false)
+      )
+    ).toMatchObject({ outcome: 'terminal_failure', retryable: false });
+    expect(
+      classifyCellRunFailure(new OpenAIProviderUnavailableError(503))
+    ).toMatchObject({ outcome: 'provider_unavailable', retryable: false });
+    expect(
+      classifyCellRunFailure(
+        new ConnectorError('unknown', 'Write outcome unknown.', false)
+      )
+    ).toMatchObject({ outcome: 'unknown', retryable: false });
     expect(classifyCellRunFailure(new Error('secret detail'))).toEqual({
       code: 'internal',
       message: 'The connector run failed unexpectedly.',
-      retryable: true,
+      outcome: 'unknown',
+      retryable: false,
+      verifiedCommunityIdentity: null,
+    });
+  });
+
+  it('retains authenticated community identity without guest messages', () => {
+    const identity = {
+      artifactSha256: 'a'.repeat(64),
+      publisherKeyIds: ['publisher-a'],
+      registrySha256: 'b'.repeat(64),
+    };
+    expect(
+      classifyCellRunFailure(
+        new VerifiedSandboxConnectorError(
+          new ConnectorError('upstream', 'Sanitized failure.', false),
+          identity
+        )
+      )
+    ).toMatchObject({
+      message: 'Sanitized failure.',
+      verifiedCommunityIdentity: identity,
     });
   });
 
@@ -38,6 +80,7 @@ describe('cell run failure policy', () => {
     const error = z.string().safeParse(1).error;
     expect(classifyCellRunFailure(error)).toMatchObject({
       code: 'invalid_input',
+      outcome: 'terminal_failure',
       retryable: false,
     });
   });

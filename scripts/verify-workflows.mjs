@@ -7,6 +7,13 @@ const defaultWorkflowDirectory = resolve(repositoryRoot, '.github/workflows');
 const remoteActionPattern =
   /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}$/u;
 const dockerActionPattern = /^docker:\/\/[^\s@]+@sha256:[0-9a-f]{64}$/u;
+const rustAuditGateWorkflows = new Set([
+  'ci.yml',
+  'release.yml',
+  'security.yml',
+]);
+const rustAuditInstall = 'cargo install cargo-audit --version 0.23.0 --locked';
+const rustAuditCommand = 'cargo --locked audit --deny warnings';
 
 export function verifyWorkflowSource(source, filename = '<workflow>') {
   const lines = source.split(/\r?\n/u);
@@ -29,6 +36,25 @@ export function verifyWorkflowSource(source, filename = '<workflow>') {
     issues.push(
       `${filename}: CodeQL Rust must use build-mode none; manual mode is unsupported.`
     );
+  }
+  if (rustAuditGateWorkflows.has(filename)) {
+    if (!policySource.includes(rustAuditInstall)) {
+      issues.push(
+        `${filename}: RustSec requires the pinned cargo-audit 0.23.0 install.`
+      );
+    }
+    if (!policySource.includes(rustAuditCommand)) {
+      issues.push(
+        `${filename}: RustSec must deny vulnerability, unsound, and yanked warnings.`
+      );
+    }
+    if (
+      /\bcargo\s+(?:--locked\s+)?audit\b[^\n]*\s--ignore\b/u.test(policySource)
+    ) {
+      issues.push(
+        `${filename}: RustSec advisory ignores require policy review.`
+      );
+    }
   }
 
   const workflowPermissions = /^permissions:\s*$/mu.test(policySource);

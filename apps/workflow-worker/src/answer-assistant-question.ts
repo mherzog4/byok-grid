@@ -52,6 +52,7 @@ export async function answerSqliteAssistantQuestion(input: AssistantQuestionInpu
       const output = (await executeBuiltInAction({
         actionId: 'generate_text',
         connectorId: execution.connectorId,
+        connectorVersion: manifest.version,
         context: {
           abortSignal: controller.signal,
           allowedHosts: new Set(action.hostPolicy.hosts.map((host) => host.toLowerCase())),

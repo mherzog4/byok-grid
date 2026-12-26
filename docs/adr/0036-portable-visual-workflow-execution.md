@@ -50,6 +50,15 @@ conditional, expiring claim before executing a step. Completion, route
 activation, downstream readiness or skipping, and overall-run completion occur
 in one immediate SQLite transaction.
 
+XState v5 defines the legal flat step-state transitions. Database adapters
+reconstruct an ephemeral machine snapshot from the current SQLite status and use
+`snapshot.can(...)` inside the same immediate transaction before each status
+write. SQLite remains the sole authority: actors and snapshots are never
+persisted, and lease timing, claim ownership, route activation, and affected-row
+fencing remain SQL guards. Future waits, approvals, or resumable actors must add
+explicit durable SQLite state first; XState may then validate the corresponding
+transitions without becoming a scheduler or workflow database.
+
 The default local driver claims the SQLite outbox and invokes the generic task
 handlers directly. The optional Hatchet adapter receives identifiers and
 schedules those same handlers. It does not receive credentials, mutable graph

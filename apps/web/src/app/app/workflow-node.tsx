@@ -2,7 +2,10 @@
 
 import { workflowNodePorts } from '@byok-grid/domain';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import type { WorkflowCanvasNode } from './workflow-editor-model';
+import {
+  workflowPortAriaLabel,
+  type WorkflowCanvasNode,
+} from './workflow-editor-model';
 
 const kindLabels = {
   'action.enrich_column': 'ACTION',
@@ -21,10 +24,22 @@ export function WorkflowNodeView({
     <article
       className={`workflow-node workflow-node-${data.node.kind.split('.')[0]}${
         selected ? ' selected' : ''
+      }${
+        data.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
+          ? ' invalid'
+          : data.diagnostics.length > 0
+            ? ' warning'
+            : ''
       }`}
+      data-status={data.overlay?.status}
     >
       {ports.inputs.map((port, index) => (
         <Handle
+          aria-label={workflowPortAriaLabel(
+            data.node.name,
+            port.label,
+            'input'
+          )}
           id={port.id}
           key={port.id}
           position={Position.Left}
@@ -35,14 +50,48 @@ export function WorkflowNodeView({
       <p>{kindLabels[data.node.kind]}</p>
       <strong>{data.node.name}</strong>
       <span>{kindDescription(data.node.kind)}</span>
+      {data.overlay ? (
+        <div className="workflow-node-overlay">
+          <span>
+            {data.overlay.status} ·{' '}
+            {data.overlay.rowCount === null
+              ? 'row count unknown'
+              : `${data.overlay.rowCount} rows`}{' '}
+            · attempt {data.overlay.attempt}
+          </span>
+          {data.overlay.note ? <span>{data.overlay.note}</span> : null}
+          {data.overlay.errorMessage ? (
+            <span>{data.overlay.errorMessage}</span>
+          ) : null}
+        </div>
+      ) : null}
+      {data.diagnostics.map((diagnostic) => (
+        <span className="workflow-node-diagnostic" key={diagnostic.message}>
+          {diagnostic.severity}: {diagnostic.message}
+        </span>
+      ))}
       {ports.outputs.map((port, index) => (
         <div
           className="workflow-node-output"
           key={port.id}
           style={{ top: `${handlePosition(index, ports.outputs.length)}%` }}
         >
-          {ports.outputs.length > 1 ? <small>{port.id}</small> : null}
-          <Handle id={port.id} position={Position.Right} type="source" />
+          {ports.outputs.length > 1 ? <small>{port.label}</small> : null}
+          <Handle
+            aria-label={workflowPortAriaLabel(
+              data.node.name,
+              port.label,
+              'output'
+            )}
+            className={
+              data.diagnostics.find(
+                (diagnostic) => diagnostic.outputHandle === port.id
+              )?.severity
+            }
+            id={port.id}
+            position={Position.Right}
+            type="source"
+          />
         </div>
       ))}
     </article>

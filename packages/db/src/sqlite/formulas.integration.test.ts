@@ -132,6 +132,21 @@ describe('SQLite formula columns', () => {
       type: 'text',
       value: 'acme · acme.example',
     });
+    expect(
+      snapshot.columns.find((column) => column.id === normalized.id)
+        ?.formulaConfiguration
+    ).toEqual({
+      expression: {
+        args: [{ columnId: label.id, type: 'column' }],
+        function: 'lower',
+        type: 'call',
+      },
+      version: 1,
+    });
+    expect(
+      snapshot.columns.find((column) => column.id === company.id)
+        ?.formulaConfiguration
+    ).toBeNull();
 
     await writeSqliteGridCell(handle.db, {
       columnId: domain.id,

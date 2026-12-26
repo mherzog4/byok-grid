@@ -19,6 +19,7 @@ use tracing::info;
 
 #[derive(Clone)]
 struct AppState {
+    registry_sha256: Arc<String>,
     runner: ConnectorRunner,
     shared_secret: Arc<Vec<u8>>,
 }
@@ -53,16 +54,23 @@ async fn main() -> anyhow::Result<()> {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from),
     )?;
+    let runner = ConnectorRunner::from_registry_path(
+        registry_path,
+        RunnerLimits { fuel, memory_bytes },
+        &trust_policy,
+    )?;
+    let registry_sha256 = runner
+        .registry_sha256()
+        .ok_or_else(|| anyhow::anyhow!("the loaded registry digest is unavailable"))?
+        .to_owned();
     let state = AppState {
-        runner: ConnectorRunner::from_registry_path(
-            registry_path,
-            RunnerLimits { fuel, memory_bytes },
-            &trust_policy,
-        )?,
+        registry_sha256: Arc::new(registry_sha256),
+        runner,
         shared_secret: Arc::new(shared_secret),
     };
     let app = Router::new()
         .route("/health", get(|| async { Json(json!({ "status": "ok" })) }))
+        .route("/v1/health", get(observe_health))
         .route("/v1/execute", post(execute))
         .layer(DefaultBodyLimit::max(MAX_INVOCATION_BYTES))
         .layer(TraceLayer::new_for_http())
@@ -74,6 +82,24 @@ async fn main() -> anyhow::Result<()> {
         .with_graceful_shutdown(shutdown)
         .await?;
     Ok(())
+}
+
+async fn observe_health(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    verify_request_signature(
+        state.shared_secret.as_slice(),
+        &headers,
+        &body,
+        unix_timestamp().map_err(ApiError::internal)?,
+    )
+    .map_err(|_| ApiError::unauthorized())?;
+    Ok(Json(json!({
+        "registrySha256": state.registry_sha256.as_str(),
+        "status": "ok"
+    })))
 }
 
 async fn execute(

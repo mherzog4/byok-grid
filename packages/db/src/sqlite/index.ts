@@ -5,6 +5,7 @@ export * from './cell-values';
 export * from './client';
 export * from './collaboration';
 export * from './config';
+export * from './connector-column-identities';
 export * from './connector-revocations';
 export * from './credentials';
 export * from './enrichments';
@@ -23,14 +24,17 @@ export * from './operational-metrics';
 export * from './row-automations';
 export * from './row-mutations';
 export * from './run-insights';
+export * from './run-evidence';
 export * from './schema';
 export * from './schema-lifecycle';
 export * from './sources';
 export * from './tables';
+export * from './templates';
 export * from './webhooks';
 export * from './workflow-data';
 export * from './workflow-runs';
 export * from './workflows';
+export * from './worker-heartbeats';
 export * from './workspaces';
 export * from './writebacks';
 
@@ -124,6 +128,7 @@ export {
   SqliteWorkflowRunAccessError as WorkflowRunAccessError,
   SqliteWorkflowRunConflictError as WorkflowRunConflictError,
   SqliteWorkflowRunValidationError as WorkflowRunValidationError,
+  SqliteWorkflowStepClaimLostError as WorkflowStepClaimLostError,
   type SqliteWorkflowRunDetails as WorkflowRunDetails,
   type SqliteWorkflowRunSummary as WorkflowRunSummary,
 } from './workflow-runs';

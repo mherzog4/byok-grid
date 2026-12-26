@@ -29,8 +29,20 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { workflowMasterKeys } from './master-keys';
 import { workflowDb } from './database';
+import { RetryableWorkerTaskError } from './retryable-worker-task-error';
 
 export const MAXIMUM_WEBHOOK_RETRIES = 4;
+const transientNetworkErrorCodes = new Set([
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_SOCKET',
+]);
 
 export async function executeSqliteWebhookDelivery(
   input: WebhookDeliveryInput,
@@ -86,6 +98,16 @@ export async function executeSqliteWebhookDelivery(
     return { deliveryId: input.deliveryId, status: 'succeeded' as const };
   } catch (error) {
     const failure = classifyFailure(error);
+    if (!failure) {
+      await setSqliteWebhookDeliveryFailure(workflowDb, {
+        ...input,
+        errorCode: 'internal',
+        errorMessage: 'The webhook delivery failed unexpectedly.',
+        responseStatus: null,
+        retrying: false,
+      });
+      throw error;
+    }
     const retrying = failure.retryable && retryCount < MAXIMUM_WEBHOOK_RETRIES;
     await setSqliteWebhookDeliveryFailure(workflowDb, {
       ...input,
@@ -94,8 +116,8 @@ export async function executeSqliteWebhookDelivery(
       responseStatus: failure.responseStatus,
       retrying,
     });
-    if (!failure.retryable) throw new NonRetryableError(failure.message);
-    throw new Error(failure.message, { cause: error });
+    if (!retrying) throw new NonRetryableError(failure.message);
+    throw new RetryableWorkerTaskError(failure.message, { cause: error });
   }
 }
 
@@ -196,7 +218,7 @@ function classifyFailure(error: unknown): {
   message: string;
   responseStatus: number | null;
   retryable: boolean;
-} {
+} | null {
   if (error instanceof WebhookHttpError) {
     return {
       code: error.code,
@@ -221,10 +243,34 @@ function classifyFailure(error: unknown): {
       retryable: false,
     };
   }
-  return {
-    code: 'transient',
-    message: 'The webhook endpoint could not be reached.',
-    responseStatus: null,
-    retryable: true,
-  };
+  if (isTransientNetworkFailure(error)) {
+    return {
+      code: 'transient',
+      message: 'The webhook endpoint could not be reached.',
+      responseStatus: null,
+      retryable: true,
+    };
+  }
+  return null;
+}
+
+function isTransientNetworkFailure(error: unknown): boolean {
+  let current = error;
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (!current || typeof current !== 'object') return false;
+    const candidate = current as {
+      cause?: unknown;
+      code?: unknown;
+      name?: unknown;
+    };
+    if (candidate.name === 'AbortError') return true;
+    if (
+      typeof candidate.code === 'string' &&
+      transientNetworkErrorCodes.has(candidate.code)
+    ) {
+      return true;
+    }
+    current = candidate.cause;
+  }
+  return false;
 }

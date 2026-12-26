@@ -1,3 +1,16 @@
+import {
+  executeBuiltInAction,
+  getBuiltInConnectorManifest,
+  projectConnectorCapability,
+} from '@byok-grid/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+import {
+  connectorActionInputBindingSchema,
+  connectorIdentifierSchema,
+  connectorRunModeSchema,
+  connectorVersionSchema,
+  entityIdSchema,
+} from '@byok-grid/domain';
 import { parseMasterKey } from '@byok-grid/security';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -5,7 +18,9 @@ import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
+import { listSqliteConnectorColumnIdentities } from './connector-column-identities';
 import { createSqliteEncryptedCredential } from './credentials';
 import {
   createSqliteWorkspaceConnectorRevocation,
@@ -23,11 +38,82 @@ import {
 } from './enrichments';
 import { createSqliteGridRow, writeSqliteGridCell } from './grid';
 import { migrateSqliteDatabase } from './migrate';
-import { cellRuns, cells, outboxEvents, rows } from './schema';
+import { listSqliteCellRunHistory } from './run-evidence';
+import {
+  cellRuns,
+  cells,
+  columns,
+  connectorColumnPins,
+  outboxEvents,
+  rows,
+} from './schema';
 import { createSqliteWorkspaceTable } from './tables';
 
 const userId = '00000000-0000-4000-8000-000000000501';
 const workspaceId = '00000000-0000-4000-8000-000000000502';
+
+const previousConnectorActionColumnConfigurationSchema = z
+  .strictObject({
+    actionId: connectorIdentifierSchema,
+    artifactSha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable()
+      .default(null),
+    connectorId: connectorIdentifierSchema,
+    connectorVersion: connectorVersionSchema.default('1.0.0'),
+    credentialId: entityIdSchema.nullable(),
+    inputBindings: z
+      .record(connectorIdentifierSchema, connectorActionInputBindingSchema)
+      .refine(
+        (bindings) => Object.keys(bindings).length > 0,
+        'A connector action needs at least one input binding.'
+      )
+      .refine(
+        (bindings) => Object.keys(bindings).length <= 32,
+        'A connector action cannot bind more than 32 inputs.'
+      ),
+    kind: z.literal('connector_action'),
+    outputValueType: z
+      .enum(['boolean', 'json', 'number', 'text'])
+      .default('json'),
+    protocolVersion: z.enum(['1.0', '1.1']),
+    publisherKeyIds: z
+      .array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/))
+      .max(32)
+      .default([]),
+    registrySha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable()
+      .default(null),
+    runMode: connectorRunModeSchema.default('manual'),
+  })
+  .superRefine((configuration, context) => {
+    if (
+      configuration.protocolVersion === '1.0' &&
+      Object.values(configuration.inputBindings).some(
+        (binding) => binding.kind === 'literal'
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Literal connector bindings require protocol 1.1.',
+        path: ['inputBindings'],
+      });
+    }
+    if (
+      configuration.artifactSha256 === null &&
+      (configuration.registrySha256 !== null ||
+        configuration.publisherKeyIds.length > 0)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Registry provenance requires an artifact digest.',
+        path: ['artifactSha256'],
+      });
+    }
+  });
 
 describe('SQLite connector enrichment ledger', () => {
   let databasePath: string;
@@ -142,11 +228,13 @@ describe('SQLite connector enrichment ledger', () => {
     await markSqliteCellRunSucceeded(handle.db, {
       ...run,
       connectorId: 'hunter',
+      outcome: 'no_match',
       output: { data: { domain: 'example.com', emails: [] } },
       value: {
         type: 'json',
         value: { data: { domain: 'example.com', emails: [] } },
       },
+      verifiedCommunityIdentity: null,
     });
     const [completedCell] = await handle.db
       .select()
@@ -185,6 +273,31 @@ describe('SQLite connector enrichment ledger', () => {
     expect(explicitRerun[0]?.runId).not.toBe(run.runId);
 
     await setSqliteCellRunFailureForTest(explicitRerun[0]!);
+    const [failedRun] = await handle.db
+      .select({ evidence: cellRuns.evidence })
+      .from(cellRuns)
+      .where(eq(cellRuns.id, explicitRerun[0]!.runId));
+    expect(failedRun?.evidence?.verifiedCommunityIdentity).toEqual({
+      artifactSha256: 'a'.repeat(64),
+      publisherKeyIds: ['publisher-a'],
+      registrySha256: 'b'.repeat(64),
+    });
+    const history = await listSqliteCellRunHistory(handle.db, {
+      columnId: column.id,
+      rowId: row.id,
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    expect(history.runs.map(({ outcome }) => outcome)).toEqual([
+      'terminal_failure',
+      'no_match',
+    ]);
+    expect(JSON.stringify(history.runs)).not.toContain('example.com');
+    expect(history.runs[0]).toMatchObject({
+      errorCode: 'test_failure',
+      identity: { pinning: 'legacy_unpinned' },
+    });
     await createSqliteWorkspaceConnectorRevocation(handle.db, {
       reason: 'Provider connector disabled during incident response.',
       target: { connectorId: 'hunter', kind: 'connector' },
@@ -201,7 +314,188 @@ describe('SQLite connector enrichment ledger', () => {
     ).rejects.toBeInstanceOf(SqliteConnectorRevokedError);
   });
 
-  it('freezes guarded HTTP and ordered waterfall plans without secrets', async () => {
+  it('executes new columns through the previous built-in resolver after rollback', async () => {
+    const table = await createSqliteWorkspaceTable(handle.db, {
+      firstColumnName: 'Domain',
+      firstColumnValueType: 'text',
+      name: 'Rollback prospects',
+      userId,
+      workspaceId,
+    });
+    await expect(
+      createSqliteConnectorActionColumn(handle.db, {
+        actionId: 'search_changed_contacts',
+        allowedHosts: ['api.hubapi.com'],
+        connectorId: 'hubspot',
+        connectorVersion: '1.2.0',
+        credentialId: '00000000-0000-4000-8000-000000000598',
+        inputBindings: { after: { kind: 'literal', value: 'cursor' } },
+        manifestSha256: 'b'.repeat(64),
+        name: 'Unsupported rollback connector',
+        outputValueType: 'json',
+        protocolVersion: '1.2',
+        tableId: table.id,
+        userId,
+        workspaceId,
+      })
+    ).rejects.toBeInstanceOf(SqliteEnrichmentValidationError);
+    const currentHunter = getBuiltInConnectorManifest('hunter');
+    if (!currentHunter)
+      throw new Error('The current Hunter manifest is missing.');
+    const currentHunterCapability = projectConnectorCapability(currentHunter);
+    const row = await createSqliteGridRow(handle.db, {
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    await writeSqliteGridCell(handle.db, {
+      columnId: table.firstColumn.id,
+      expectedVersion: 0,
+      rowId: row.id,
+      tableId: table.id,
+      userId,
+      value: { type: 'text', value: 'rollback.example' },
+      workspaceId,
+    });
+    const column = await createSqliteConnectorActionColumn(handle.db, {
+      actionId: 'domain_search',
+      allowedHosts: ['api.hunter.io'],
+      connectorId: 'hunter',
+      connectorVersion: currentHunter.version,
+      credentialId: null,
+      inputBindings: {
+        domain: { columnId: table.firstColumn.id, kind: 'column' },
+        limit: { kind: 'literal', value: 1 },
+      },
+      manifestSha256: currentHunterCapability.manifestSha256,
+      name: 'Rollback-safe Hunter',
+      outputValueType: 'json',
+      protocolVersion: currentHunter.protocolVersion,
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    const [storedColumn] = await handle.db
+      .select({ configuration: columns.configuration })
+      .from(columns)
+      .where(eq(columns.id, column.id));
+    const previousConfiguration =
+      previousConnectorActionColumnConfigurationSchema.parse(
+        storedColumn?.configuration
+      );
+    expect(storedColumn?.configuration).not.toHaveProperty('allowedHosts');
+    expect(storedColumn?.configuration).not.toHaveProperty('manifestSha256');
+    expect(previousConfiguration).toMatchObject({
+      artifactSha256: null,
+      connectorVersion: '1.0.0',
+      protocolVersion: '1.1',
+      publisherKeyIds: [],
+      registrySha256: null,
+    });
+
+    const [pin] = await handle.db
+      .select()
+      .from(connectorColumnPins)
+      .where(eq(connectorColumnPins.columnId, column.id));
+    expect(pin).toEqual({
+      allowedHosts: ['api.hunter.io'],
+      artifactSha256: null,
+      columnId: column.id,
+      connectorVersion: '1.2.0',
+      manifestSha256: currentHunterCapability.manifestSha256,
+      protocolVersion: '1.2',
+      publisherKeyIds: [],
+      registrySha256: null,
+      tableId: table.id,
+      workspaceId,
+    });
+    await expect(
+      listSqliteConnectorColumnIdentities(handle.db, {
+        tableId: table.id,
+        userId,
+        workspaceId,
+      })
+    ).resolves.toEqual([
+      expect.objectContaining({
+        columnId: column.id,
+        connectorVersion: '1.2.0',
+        protocolVersion: '1.2',
+      }),
+    ]);
+    await expect(
+      listSqliteConnectorColumnIdentities(handle.db, {
+        tableId: table.id,
+        userId: '00000000-0000-4000-8000-000000000599',
+        workspaceId,
+      })
+    ).resolves.toEqual([]);
+
+    const currentRun = await queueSqliteEnrichmentCellRun(handle.db, {
+      columnId: column.id,
+      rowId: row.id,
+      tableId: table.id,
+      userId,
+      workspaceId,
+    });
+    const [storedCurrentRun] = await handle.db
+      .select()
+      .from(cellRuns)
+      .where(eq(cellRuns.id, currentRun.runId));
+    expect(storedCurrentRun).toMatchObject({
+      allowedHosts: ['api.hunter.io'],
+      connectorVersion: '1.2.0',
+      manifestSha256: currentHunterCapability.manifestSha256,
+      protocolVersion: '1.2',
+    });
+
+    const previousManifest = getBuiltInConnectorManifest(
+      previousConfiguration.connectorId,
+      previousConfiguration.connectorVersion
+    );
+    const previousAction = previousManifest?.actions.find(
+      (action) => action.id === previousConfiguration.actionId
+    );
+    expect(previousManifest?.version).toBe('1.0.0');
+    expect(previousAction?.hostPolicy).toEqual({
+      hosts: ['api.hunter.io'],
+      kind: 'fixed',
+    });
+    if (previousAction?.hostPolicy.kind !== 'fixed') {
+      throw new Error('The previous Hunter release must use fixed hosts.');
+    }
+    let requestedUrl = '';
+    const output = await executeBuiltInAction({
+      actionId: previousConfiguration.actionId,
+      connectorId: previousConfiguration.connectorId,
+      connectorVersion: previousConfiguration.connectorVersion,
+      context: {
+        abortSignal: new AbortController().signal,
+        allowedHosts: new Set(previousAction.hostPolicy.hosts),
+        fetch: async (url) => {
+          requestedUrl = String(url);
+          return new Response(
+            JSON.stringify({
+              data: { domain: 'rollback.example', emails: [] },
+              meta: { limit: 10, offset: 0, results: 0 },
+            }),
+            { headers: { 'content-type': 'application/json' }, status: 200 }
+          );
+        },
+        idempotencyKey: randomUUID(),
+        maxResponseBytes: 1_048_576,
+      },
+      credential: { apiKey: 'rollback-test-key' },
+      input: { domain: 'rollback.example' },
+    });
+    expect(requestedUrl).toContain(
+      'https://api.hunter.io/v2/domain-search?domain=rollback.example'
+    );
+    expect(output).toMatchObject({
+      data: { domain: 'rollback.example', emails: [] },
+    });
+  });
+
+  it('freezes authoritative HTTP identity and guarded plans without secrets', async () => {
     const table = await createSqliteWorkspaceTable(handle.db, {
       firstColumnName: 'Domain',
       firstColumnValueType: 'text',
@@ -224,7 +518,13 @@ describe('SQLite connector enrichment ledger', () => {
       workspaceId,
     });
 
+    const attemptedIdentityOverride = {
+      connectorVersion: '0.0.0',
+      manifestSha256: null,
+      protocolVersion: '1.0',
+    } as const;
     const http = await createSqliteHttpEnrichmentColumn(handle.db, {
+      ...attemptedIdentityOverride,
       baseUrl: 'https://api.example.test/company',
       credentialId: null,
       inputColumnId: table.firstColumn.id,
@@ -274,16 +574,18 @@ describe('SQLite connector enrichment ledger', () => {
     });
 
     const storedRuns = await handle.db.select().from(cellRuns);
-    expect(storedRuns.find((run) => run.id === httpRun.runId)).toMatchObject({
+    const storedHttpRun = storedRuns.find((run) => run.id === httpRun.runId);
+    expect(storedHttpRun).toMatchObject({
       actionId: 'request',
       allowedHosts: ['api.example.test'],
-      connectorId: 'http',
+      ...builtInHttpConnectorIdentity,
       credentialId: null,
       input: {
         method: 'GET',
         url: 'https://api.example.test/company?domain=acme.example',
       },
     });
+    expect(storedHttpRun?.manifestSha256).not.toBeNull();
     expect(
       storedRuns.find((run) => run.id === waterfallRun.runId)
     ).toMatchObject({
@@ -334,7 +636,13 @@ describe('SQLite connector enrichment ledger', () => {
       ...run,
       errorCode: 'test_failure',
       errorMessage: 'Reset target state for the revocation assertion.',
+      outcome: 'terminal_failure',
       retrying: false,
+      verifiedCommunityIdentity: {
+        artifactSha256: 'a'.repeat(64),
+        publisherKeyIds: ['publisher-a'],
+        registrySha256: 'b'.repeat(64),
+      },
     });
   }
 });

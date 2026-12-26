@@ -1,3 +1,4 @@
+# yamllint disable rule:line-length
 name: CI
 
 on:
@@ -80,6 +81,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Check connector capability catalog drift
+        run: npm run connector:catalog:check
+
       - name: Verify release metadata
         run: npm run release:verify-version
 
@@ -89,8 +93,17 @@ jobs:
       - name: Lint connector runner
         run: npm run lint:connector-runner
 
+      - name: Install pinned RustSec audit tool
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit Rust dependencies
+        run: cargo --locked audit --deny warnings
+
       - name: Type-check
         run: npm run typecheck
+
+      - name: Type-check optional Alchemy profile
+        run: npm run alchemy:typecheck
 
       - name: Run unit tests
         env:
@@ -109,6 +122,9 @@ jobs:
 
       - name: Build production artifacts
         run: npm run build
+
+      - name: Verify static marketing export
+        run: npm run marketing:verify-static
 
       - name: Verify standalone web signal drain
         run: npm run drill:web-drain
@@ -152,6 +168,13 @@ jobs:
               --severity HIGH,CRITICAL \
               "$image"
           done
+
+      - name: Smoke connector runner startup
+        run: |
+          output="$(docker run --rm byok-grid-connector-runner:ci \
+            --image-smoke)"
+          test "$output" = \
+            '{"marker":"BYOK_GRID_IMAGE_SMOKE_READY","target":"connector-runner"}'
 
       - name: Assert minimal SQLite-only Node runtime images
         run: |

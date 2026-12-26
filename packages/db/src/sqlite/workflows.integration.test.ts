@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { workflowGraphSchema } from '@byok-grid/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
 import { migrateSqliteDatabase } from './migrate';
@@ -20,9 +21,13 @@ const workspaceA = '00000000-0000-4000-8000-000000000011';
 const workspaceB = '00000000-0000-4000-8000-000000000012';
 const triggerId = '00000000-0000-4000-8000-000000000021';
 const destinationNodeId = '00000000-0000-4000-8000-000000000022';
+const sourceTableId = '00000000-0000-4000-8000-000000000041';
+const targetTableId = '00000000-0000-4000-8000-000000000042';
+const sourceColumnId = '00000000-0000-4000-8000-000000000043';
+const targetColumnId = '00000000-0000-4000-8000-000000000044';
 
 function graph(searchQuery: string | null = null) {
-  return {
+  return workflowGraphSchema.parse({
     edges: [
       {
         id: '00000000-0000-4000-8000-000000000031',
@@ -36,7 +41,7 @@ function graph(searchQuery: string | null = null) {
       {
         configuration: {
           searchQuery,
-          tableId: '00000000-0000-4000-8000-000000000041',
+          tableId: sourceTableId,
           viewId: null,
         },
         id: triggerId,
@@ -46,17 +51,18 @@ function graph(searchQuery: string | null = null) {
       },
       {
         configuration: {
-          destinationId: '00000000-0000-4000-8000-000000000042',
+          columnMappings: [{ sourceColumnId, targetColumnId }],
+          tableId: targetTableId,
         },
         id: destinationNodeId,
-        kind: 'destination.send_webhook',
-        name: 'Send',
+        kind: 'destination.write_table',
+        name: 'Write',
         position: { x: 300, y: 0 },
       },
     ],
     schemaVersion: 1,
     viewport: { x: 0, y: 0, zoom: 1 },
-  };
+  });
 }
 
 describe('SQLite workflow repository', () => {
@@ -91,6 +97,22 @@ describe('SQLite workflow repository', () => {
       [
         'insert into workspace_members (workspace_id, user_id, role) values (?, ?, ?)',
         [workspaceB, userB, 'owner'],
+      ],
+      [
+        'insert into data_tables (id, workspace_id, name) values (?, ?, ?)',
+        [sourceTableId, workspaceA, 'Source'],
+      ],
+      [
+        'insert into data_tables (id, workspace_id, name) values (?, ?, ?)',
+        [targetTableId, workspaceA, 'Target'],
+      ],
+      [
+        "insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, 'input', 'text', ?, '{}')",
+        [sourceColumnId, workspaceA, sourceTableId, 'Source value', 'a0'],
+      ],
+      [
+        "insert into columns (id, workspace_id, table_id, name, kind, value_type, position, configuration) values (?, ?, ?, ?, 'input', 'text', ?, '{}')",
+        [targetColumnId, workspaceA, targetTableId, 'Target value', 'a0'],
       ],
     ] as Array<[string, string[]]>) {
       await handle.client.execute({ args, sql });
@@ -151,6 +173,77 @@ describe('SQLite workflow repository', () => {
       terminalStepIds: [destinationNodeId],
     });
     expect(JSON.stringify(compiledPlan)).not.toContain('position');
+  });
+
+  it('rejects publish when workspace resources do not match the graph', async () => {
+    const cases = [
+      {
+        expected: /workflow table must be active/i,
+        mutate: (candidate: ReturnType<typeof graph>) => {
+          const trigger = candidate.nodes.find(
+            (node) => node.kind === 'trigger.table_rows'
+          );
+          if (trigger?.kind !== 'trigger.table_rows')
+            throw new Error('Missing trigger.');
+          trigger.configuration.tableId = randomUUID();
+        },
+      },
+      {
+        expected: /connect its trigger table/i,
+        mutate: (candidate: ReturnType<typeof graph>) => {
+          const destination = candidate.nodes.find(
+            (node) => node.kind === 'destination.write_table'
+          );
+          if (destination?.kind !== 'destination.write_table') {
+            throw new Error('Missing write destination.');
+          }
+          destination.configuration.columnMappings[0]!.sourceColumnId =
+            targetColumnId;
+        },
+      },
+      {
+        expected: /workflow view must be active/i,
+        mutate: (candidate: ReturnType<typeof graph>) => {
+          const trigger = candidate.nodes.find(
+            (node) => node.kind === 'trigger.table_rows'
+          );
+          if (trigger?.kind !== 'trigger.table_rows')
+            throw new Error('Missing trigger.');
+          trigger.configuration.viewId = randomUUID();
+        },
+      },
+      {
+        expected: /webhook destination/i,
+        mutate: (candidate: ReturnType<typeof graph>) => {
+          candidate.nodes[1] = {
+            configuration: { destinationId: randomUUID() },
+            id: destinationNodeId,
+            kind: 'destination.send_webhook',
+            name: 'Send',
+            position: { x: 300, y: 0 },
+          };
+        },
+      },
+    ];
+
+    for (const [index, testCase] of cases.entries()) {
+      const candidate = graph();
+      testCase.mutate(candidate);
+      const created = await createSqliteWorkflow(handle.db, {
+        graph: candidate,
+        name: `Invalid resources ${index}`,
+        userId: userA,
+        workspaceId: workspaceA,
+      });
+      await expect(
+        publishSqliteWorkflow(handle.db, {
+          expectedRevision: created.draftRevision,
+          userId: userA,
+          workflowId: created.id,
+          workspaceId: workspaceA,
+        })
+      ).rejects.toThrow(testCase.expected);
+    }
   });
 
   it('rejects stale draft revisions', async () => {

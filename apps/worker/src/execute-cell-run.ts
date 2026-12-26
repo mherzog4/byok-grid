@@ -1,4 +1,5 @@
 import {
+  classifyConnectorResult,
   ConnectorError,
   executeAction,
   executeBuiltInAction,
@@ -6,6 +7,7 @@ import {
   getBuiltInConnectorManifest,
   getConnectorManifest,
   httpConnector,
+  projectConnectorCapability,
   type ConnectorCellValue,
 } from '@byok-grid/connectors';
 import {
@@ -94,7 +96,11 @@ async function executeCellRun(
               cellValue: extractConnectorCellValue(output, {
                 valueType: 'json',
               }),
+              outcome: output.matchedProviderId
+                ? ('match' as const)
+                : ('no_match' as const),
               output,
+              verifiedCommunityIdentity: null,
             })
           )
         : await executeStoredConnector(execution, input.workspaceId);
@@ -105,7 +111,9 @@ async function executeCellRun(
       input.workspaceId,
       result.output,
       result.cellValue,
-      execution.run.connectorId
+      execution.run.connectorId,
+      result.outcome,
+      result.verifiedCommunityIdentity
     );
     if (!stored) return terminalResultAfterLostTransition(parsedInput);
     return { runId: execution.run.id, status: 'succeeded' };
@@ -117,7 +125,9 @@ async function executeCellRun(
         execution.run.cellId,
         input.workspaceId,
         failure.code,
-        failure.message
+        failure.message,
+        failure.outcome,
+        failure.verifiedCommunityIdentity
       );
       if (!scheduled) return terminalResultAfterLostTransition(parsedInput);
       throw new Error(failure.message, { cause: error });
@@ -127,7 +137,9 @@ async function executeCellRun(
       execution.run.cellId,
       input.workspaceId,
       failure.code,
-      failure.message
+      failure.message,
+      failure.outcome,
+      failure.verifiedCommunityIdentity
     );
     if (!stored) return terminalResultAfterLostTransition(parsedInput);
     if (!failure.retryable) {
@@ -142,7 +154,17 @@ async function markRetryScheduled(
   cellId: string,
   workspaceId: string,
   errorCode: string,
-  errorMessage: string
+  errorMessage: string,
+  resultOutcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown',
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -151,7 +173,20 @@ async function markRetryScheduled(
       .set({
         errorCode,
         errorMessage,
+        evidence: {
+          limitations: ['provider_usage_unavailable'],
+          usage: null,
+          verifiedCommunityIdentity: verifiedCommunityIdentity
+            ? {
+                ...verifiedCommunityIdentity,
+                publisherKeyIds: [...verifiedCommunityIdentity.publisherKeyIds],
+              }
+            : null,
+          version: 1,
+        },
         finishedAt: null,
+        observedAt: now,
+        resultOutcome,
         status: 'queued',
         updatedAt: now,
       })
@@ -189,18 +224,28 @@ async function terminalResultAfterLostTransition(
 async function executeStoredConnector(
   execution: Awaited<ReturnType<typeof loadExecution>>,
   workspaceId: string
-): Promise<{ cellValue: ConnectorCellValue; output: unknown }> {
+): Promise<{
+  cellValue: ConnectorCellValue;
+  outcome: 'match' | 'no_match' | 'partial';
+  output: unknown;
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null;
+}> {
   await requireConnectorExecutionAllowed(db, workspaceId, {
     artifactSha256: execution.run.artifactSha256,
     connectorId: execution.run.connectorId,
     connectorVersion: execution.run.connectorVersion,
     publisherKeyIds: execution.run.publisherKeyIds,
   });
-  const credential = execution.credential
-    ? resolveCredential(execution, workspaceId)
-    : execution.run.connectorId === 'http'
-      ? { type: 'none' }
-      : null;
+  let credential = null;
+  if (execution.credential) {
+    credential = resolveCredential(execution, workspaceId);
+  } else if (execution.run.connectorId === 'http') {
+    credential = { type: 'none' as const };
+  }
   if (execution.credential) {
     await db
       .update(credentials)
@@ -226,11 +271,12 @@ async function executeStoredConnector(
       false
     );
   }
-  const allowedHosts =
-    action.hostPolicy.kind === 'fixed'
-      ? action.hostPolicy.hosts
-      : execution.run.allowedHosts;
-  const output = await executeRegisteredAction({
+  assertRunManifestIdentity(manifest, execution.run.manifestSha256);
+  const allowedHosts = resolveRunAllowedHosts(
+    action.hostPolicy,
+    execution.run.allowedHosts
+  );
+  const executionResult = await executeRegisteredAction({
     actionId: execution.run.actionId,
     allowedHosts,
     artifactSha256: execution.run.artifactSha256,
@@ -240,17 +286,65 @@ async function executeStoredConnector(
     hostPolicy: action.hostPolicy,
     idempotencyKey: execution.run.id,
     input: execution.run.input,
+    publisherKeyIds: execution.run.publisherKeyIds,
+    registrySha256: execution.run.registrySha256,
   });
   return {
-    cellValue: extractConnectorCellValue(output, action.cellOutput),
-    output,
+    cellValue: extractConnectorCellValue(
+      executionResult.output,
+      action.cellOutput
+    ),
+    outcome: classifyConnectorResult(
+      executionResult.output,
+      action.resultSemantics
+    ),
+    output: executionResult.output,
+    verifiedCommunityIdentity: executionResult.verifiedCommunityIdentity,
   };
+}
+
+function assertRunManifestIdentity(
+  manifest: NonNullable<ReturnType<typeof getConnectorManifest>>,
+  storedSha256: string | null
+): void {
+  if (
+    storedSha256 &&
+    projectConnectorCapability(manifest).manifestSha256 !== storedSha256
+  ) {
+    throw new ConnectorError(
+      'policy',
+      'The connector manifest no longer matches the queued run.',
+      false
+    );
+  }
+}
+
+function resolveRunAllowedHosts(
+  hostPolicy: NonNullable<
+    ReturnType<typeof getConnectorManifest>
+  >['actions'][number]['hostPolicy'],
+  storedHosts: readonly string[]
+): readonly string[] {
+  if (hostPolicy.kind === 'runtime') return storedHosts;
+  if (storedHosts.length === 0) return hostPolicy.hosts;
+  const expected = [...hostPolicy.hosts]
+    .map((host) => host.toLowerCase())
+    .sort();
+  const stored = [...storedHosts].map((host) => host.toLowerCase()).sort();
+  if (expected.join('\n') !== stored.join('\n')) {
+    throw new ConnectorError(
+      'policy',
+      'The connector fixed-host policy no longer matches the queued run.',
+      false
+    );
+  }
+  return stored;
 }
 
 async function executeStoredWaterfall(
   execution: Awaited<ReturnType<typeof loadExecution>>,
   workspaceId: string
-): Promise<unknown> {
+): Promise<Awaited<ReturnType<typeof executeWaterfallPlan>>> {
   const plan = httpWaterfallRunPlanSchema.parse(execution.run.input);
   return executeWaterfallPlan({
     plan,
@@ -326,12 +420,24 @@ async function executeRegisteredAction(input: {
   >['actions'][number]['hostPolicy'];
   idempotencyKey: string;
   input: unknown;
-}): Promise<unknown> {
+  publisherKeyIds: readonly string[];
+  registrySha256: string | null;
+}): Promise<{
+  output: unknown;
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null;
+}> {
   const abortController = new AbortController();
   const timeout = setTimeout(() => abortController.abort(), 30_000);
   try {
-    const builtIn = getBuiltInConnectorManifest(input.connectorId);
-    if (!builtIn || builtIn.version !== input.connectorVersion) {
+    const builtIn = getBuiltInConnectorManifest(
+      input.connectorId,
+      input.connectorVersion
+    );
+    if (!builtIn) {
       const sandbox = requirePinnedSandboxConnector(input);
       if (
         !config.CONNECTOR_RUNNER_URL ||
@@ -357,9 +463,10 @@ async function executeRegisteredAction(input: {
         .record(z.string(), z.json())
         .parse(input.credential ?? {});
       const actionInput = z.json().parse(input.input);
-      return executeSandboxConnector(
+      const result = await executeSandboxConnector(
         {
           actionId: input.actionId,
+          artifactSha256: sandbox.artifact.sha256,
           connectorId: input.connectorId,
           connectorVersion: input.connectorVersion,
           credential,
@@ -368,6 +475,10 @@ async function executeRegisteredAction(input: {
           input: actionInput,
           inputSchema: action.inputSchema,
           outputSchema: action.outputSchema,
+          protocolVersion:
+            sandbox.manifest.protocolVersion === '1.1' ? '1.0' : '1.1',
+          publisherKeyIds: sandbox.publisherKeyIds,
+          registrySha256: sandbox.registrySha256,
           runId: input.idempotencyKey,
         },
         {
@@ -376,22 +487,30 @@ async function executeRegisteredAction(input: {
         },
         { egressFetch: guardedEgressFetch }
       );
+      return {
+        output: result.output,
+        verifiedCommunityIdentity: result.verifiedIdentity,
+      };
     }
-    return await executeBuiltInAction({
-      actionId: input.actionId,
-      connectorId: input.connectorId,
-      context: {
-        abortSignal: abortController.signal,
-        allowedHosts: new Set(
-          input.allowedHosts.map((host) => host.toLowerCase())
-        ),
-        fetch: guardedEgressFetch,
-        idempotencyKey: input.idempotencyKey,
-        maxResponseBytes: 1_048_576,
-      },
-      credential: input.credential,
-      input: input.input,
-    });
+    return {
+      output: await executeBuiltInAction({
+        actionId: input.actionId,
+        connectorId: input.connectorId,
+        connectorVersion: input.connectorVersion,
+        context: {
+          abortSignal: abortController.signal,
+          allowedHosts: new Set(
+            input.allowedHosts.map((host) => host.toLowerCase())
+          ),
+          fetch: guardedEgressFetch,
+          idempotencyKey: input.idempotencyKey,
+          maxResponseBytes: 1_048_576,
+        },
+        credential: input.credential,
+        input: input.input,
+      }),
+      verifiedCommunityIdentity: null,
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -582,7 +701,13 @@ async function markSucceeded(
   workspaceId: string,
   output: unknown,
   cellValue: ConnectorCellValue,
-  connectorId: string
+  connectorId: string,
+  resultOutcome: 'match' | 'no_match' | 'partial',
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -610,9 +735,34 @@ async function markSucceeded(
       .limit(1)
       .for('update');
     if (!lockedRow) throw new Error('The completed row does not exist.');
+    const providerUnits = providerUnitsForRun(connectorId, output);
+    const providerUnitCount = providerUnits
+      ? readProviderUnitCount(providerUnits)
+      : null;
     const [completed] = await tx
       .update(cellRuns)
-      .set({ finishedAt: now, output, status: 'succeeded', updatedAt: now })
+      .set({
+        errorCode: null,
+        errorMessage: null,
+        evidence: {
+          limitations:
+            providerUnitCount === null ? ['provider_usage_unavailable'] : [],
+          usage: { providerUnits: providerUnitCount },
+          verifiedCommunityIdentity: verifiedCommunityIdentity
+            ? {
+                ...verifiedCommunityIdentity,
+                publisherKeyIds: [...verifiedCommunityIdentity.publisherKeyIds],
+              }
+            : null,
+          version: 1,
+        },
+        finishedAt: now,
+        observedAt: now,
+        output,
+        resultOutcome,
+        status: 'succeeded',
+        updatedAt: now,
+      })
       .where(
         and(
           eq(cellRuns.id, runId),
@@ -650,7 +800,6 @@ async function markSucceeded(
       payload: { cellId, runId },
       workspaceId,
     });
-    const providerUnits = providerUnitsForRun(connectorId, output);
     if (providerUnits) {
       await tx
         .insert(usageLedger)
@@ -661,12 +810,34 @@ async function markSucceeded(
   });
 }
 
+function readProviderUnitCount(providerUnits: string): number | null {
+  const parsed: unknown = JSON.parse(providerUnits);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return null;
+  const totalTokens = (parsed as Record<string, unknown>).totalTokens;
+  return typeof totalTokens === 'number' &&
+    Number.isInteger(totalTokens) &&
+    totalTokens >= 0
+    ? totalTokens
+    : null;
+}
+
 async function markFailed(
   runId: string,
   cellId: string,
   workspaceId: string,
   errorCode: string,
-  errorMessage: string
+  errorMessage: string,
+  resultOutcome:
+    | 'provider_unavailable'
+    | 'retryable_failure'
+    | 'terminal_failure'
+    | 'unknown',
+  verifiedCommunityIdentity: Readonly<{
+    artifactSha256: string;
+    publisherKeyIds: readonly string[];
+    registrySha256: string | null;
+  }> | null
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const now = new Date();
@@ -694,7 +865,20 @@ async function markFailed(
       .set({
         errorCode,
         errorMessage,
+        evidence: {
+          limitations: ['provider_usage_unavailable'],
+          usage: null,
+          verifiedCommunityIdentity: verifiedCommunityIdentity
+            ? {
+                ...verifiedCommunityIdentity,
+                publisherKeyIds: [...verifiedCommunityIdentity.publisherKeyIds],
+              }
+            : null,
+          version: 1,
+        },
         finishedAt: now,
+        observedAt: now,
+        resultOutcome,
         status: 'failed',
         updatedAt: now,
       })

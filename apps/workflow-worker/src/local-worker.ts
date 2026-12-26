@@ -7,12 +7,14 @@ import { workflowDatabase } from './database';
 import { dispatchLocalWorkflowTasks } from './local-dispatcher';
 import { createOperationalMetricsTask } from './operational-metrics';
 import { scheduleSqliteSources } from './source-scheduler';
+import { recordWorkerHeartbeats } from './worker-heartbeat';
 import { runWorkerLifecycle } from './worker-lifecycle';
 
 export async function runLocalWorker(): Promise<void> {
   const idleWorker = createIdleWorker();
   await runWorkerLifecycle({
     backgroundTasks: [
+      { name: 'worker heartbeat', run: recordWorkerHeartbeats },
       { name: 'local workflow dispatcher', run: dispatchLocalWorkflowTasks },
       { name: 'source scheduler', run: scheduleSqliteSources },
       ...(workflowWorkerConfig.BYOK_GRID_METRICS_ENABLED === 'true'

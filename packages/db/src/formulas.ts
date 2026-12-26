@@ -3,6 +3,7 @@ import {
   evaluateFormula,
   FormulaDefinitionError,
   formulaColumnConfigurationSchema,
+  orderFormulaDependencyGraph,
   parseFormulaSource,
   validateFormulaDefinition,
   type FormulaExpression,
@@ -265,37 +266,7 @@ export async function recomputeDependentFormulasForRow(
   }
   if (reachable.size === 0) return [];
 
-  const indegrees = new Map([...reachable].map((id) => [id, 0]));
-  for (const dependency of dependencies) {
-    if (
-      reachable.has(dependency.columnId) &&
-      reachable.has(dependency.dependsOnColumnId)
-    ) {
-      indegrees.set(
-        dependency.columnId,
-        (indegrees.get(dependency.columnId) ?? 0) + 1
-      );
-    }
-  }
-  const ready = [...indegrees]
-    .filter(([, degree]) => degree === 0)
-    .map(([id]) => id)
-    .sort();
-  const ordered: string[] = [];
-  while (ready.length > 0) {
-    const id = ready.shift()!;
-    ordered.push(id);
-    for (const dependent of dependents.get(id) ?? []) {
-      if (!reachable.has(dependent)) continue;
-      const next = (indegrees.get(dependent) ?? 0) - 1;
-      indegrees.set(dependent, next);
-      if (next === 0) ready.push(dependent);
-    }
-    ready.sort();
-  }
-  if (ordered.length !== reachable.size) {
-    throw new FormulaDefinitionError('The formula dependency graph is cyclic.');
-  }
+  const ordered = orderFormulaDependencyGraph([...reachable], dependencies);
 
   const cellByColumn = new Map(rowCells.map((cell) => [cell.columnId, cell]));
   const values = new Map(

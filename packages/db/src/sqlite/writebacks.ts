@@ -116,7 +116,7 @@ export async function createSqliteWritebackDestination(
     await requireSqliteConnectorExecutionAllowed(tx, input.workspaceId, {
       artifactSha256: null,
       connectorId: 'hubspot',
-      connectorVersion: '1.1.0',
+      connectorVersion: '1.2.0',
       publisherKeyIds: [],
     });
     const [credential] = await tx

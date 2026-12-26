@@ -267,6 +267,41 @@
       "when": 1785720875792,
       "tag": "0037_needy_marrow",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796271334108,
+      "tag": "0038_funny_mongoose",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796271459840,
+      "tag": "0039_eminent_fat_cobra",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796398298810,
+      "tag": "0040_futuristic_titanium_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796401208488,
+      "tag": "0041_free_marvel_boy",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796403905860,
+      "tag": "0042_stiff_omega_red",
+      "breakpoints": true
     }
   ]
 }

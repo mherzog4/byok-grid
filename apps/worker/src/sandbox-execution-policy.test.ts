@@ -26,25 +26,32 @@ describe('sandbox execution provenance', () => {
           artifactSha256: connector.artifact.sha256,
           connectorId: connector.manifest.id,
           connectorVersion: connector.manifest.version,
+          publisherKeyIds: connector.publisherKeyIds,
+          registrySha256: connector.registrySha256,
         },
         installed
       )
     ).toBe(connector);
   });
 
-  it('rejects legacy missing pins and same-version artifact replacement', () => {
+  it('rejects any mismatch in the pinned registry identity', () => {
     const connector = installed[0]!;
-    for (const artifactSha256 of [null, 'f'.repeat(64)]) {
+    const identity = {
+      artifactSha256: connector.artifact.sha256,
+      connectorId: connector.manifest.id,
+      connectorVersion: connector.manifest.version,
+      publisherKeyIds: connector.publisherKeyIds,
+      registrySha256: connector.registrySha256,
+    };
+    for (const mismatch of [
+      { artifactSha256: null },
+      { artifactSha256: 'f'.repeat(64) },
+      { registrySha256: 'e'.repeat(64) },
+      { publisherKeyIds: ['other_publisher'] },
+    ]) {
       expect(() =>
-        requirePinnedSandboxConnector(
-          {
-            artifactSha256,
-            connectorId: connector.manifest.id,
-            connectorVersion: connector.manifest.version,
-          },
-          installed
-        )
-      ).toThrow(/pinned artifact digest/);
+        requirePinnedSandboxConnector({ ...identity, ...mismatch }, installed)
+      ).toThrow(/pinned registry identity/);
     }
   });
 });
