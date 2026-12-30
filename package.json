@@ -90,7 +90,7 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     },
-    "@grpc/grpc-js": "1.14.5",
+    "@grpc/grpc-js": "1.14.7",
     "@effect/sql-d1": "4.2.0",
     "axios": "1.20.0",
     "fast-uri": "3.1.9",
