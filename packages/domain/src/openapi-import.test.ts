@@ -52,4 +52,22 @@ describe('OpenAPI import', () => {
       })
     ).toEqual([]);
   });
+
+  it('strips trailing server slashes without scanning slash runs twice', () => {
+    const operations = listOpenApiLookupOperations({
+      paths: {
+        '/lookup': {
+          get: { parameters: [{ in: 'query', name: 'q' }] },
+        },
+      },
+      servers: [{ url: `https://api.example.test/v1${'/'.repeat(10_000)}` }],
+    });
+    expect(operations).toEqual([
+      {
+        baseUrl: 'https://api.example.test/v1/lookup',
+        label: 'GET /lookup · /lookup',
+        queryParameter: 'q',
+      },
+    ]);
+  });
 });

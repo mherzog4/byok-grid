@@ -9,6 +9,13 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Strip trailing slashes in linear time. `/\/+$/` is polynomial on slash runs. */
+const stripTrailingSlashes = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+};
+
 /**
  * Read an OpenAPI 3 (JSON) document and list the GET operations an HTTPS
  * lookup column can call: an absolute https server, no path parameters, and
@@ -22,7 +29,7 @@ export function listOpenApiLookupOperations(
     ? document.servers.find(isObject)
     : undefined;
   const serverUrl =
-    typeof server?.url === 'string' ? server.url.replace(/\/+$/, '') : '';
+    typeof server?.url === 'string' ? stripTrailingSlashes(server.url) : '';
   if (!serverUrl.startsWith('https://')) return [];
   const refs =
     isObject(document.components) && isObject(document.components.parameters)
