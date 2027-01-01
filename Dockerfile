@@ -24,7 +24,9 @@ RUN apt-get update && \
     util-linux util-linux-extra zlib1g && \
   rm -rf /var/lib/apt/lists/*
 COPY --from=connector-runner-builder /tmp/connector-runner /usr/local/bin/connector-runner
+COPY LICENSE /usr/share/licenses/byok-grid/LICENSE
 
+LABEL org.opencontainers.image.licenses="MIT"
 ENV CONNECTOR_RUNNER_LISTEN=0.0.0.0:4319
 USER 65532:65532
 EXPOSE 4319
@@ -117,6 +119,7 @@ ENV PORT=3000
 
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --chown=node:node LICENSE ./LICENSE
 COPY --chown=node:node packages/connector-sdk/LICENSE ./licenses/connector-sdk-MIT.txt
 COPY --chown=node:node packages/connectors/LICENSE ./licenses/connectors-MIT.txt
 COPY --chown=node:node scripts/container/web-entrypoint.sh ./scripts/container/web-entrypoint.sh
@@ -154,7 +157,7 @@ COPY --from=worker-dependencies --chown=node:node /app/node_modules ./node_modul
 # npm nests Ajv 8 under the connectors workspace because the root development
 # graph also contains Ajv 6. Preserve that pruned production subtree explicitly.
 COPY --from=worker-dependencies --chown=node:node /app/packages/connectors/node_modules ./packages/connectors/node_modules
-COPY --chown=node:node package.json package-lock.json tsconfig.base.json ./
+COPY --chown=node:node LICENSE package.json package-lock.json tsconfig.base.json ./
 COPY --chown=node:node apps/workflow-worker/package.json apps/workflow-worker/package.json
 COPY --chown=node:node apps/workflow-worker/src apps/workflow-worker/src
 COPY --chown=node:node packages/connector-sdk/package.json packages/connector-sdk/package.json
