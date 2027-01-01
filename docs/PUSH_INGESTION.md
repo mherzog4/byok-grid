@@ -58,7 +58,7 @@ request with the same idempotency key returns the original batch with
 
 ## Airbyte adapter shape
 
-The repository includes a separately licensed, optional destination image in
+The repository includes an optional MIT-licensed destination image in
 `packages/airbyte-destination`. Build it with:
 
 ```bash

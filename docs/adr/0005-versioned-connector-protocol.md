@@ -2,6 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-07-31
+- Licensing update: 2027-01-01. The Apache-2.0 SDK and AGPL-3.0 application
+  split recorded below is superseded by the repository-wide MIT relicense. The
+  protocol and package boundary remain.
 
 ## Context
 

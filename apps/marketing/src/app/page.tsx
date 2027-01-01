@@ -56,7 +56,7 @@ const coreStack = [
   ['Interface', 'Next.js'],
   ['Source of truth', 'SQLite'],
   ['Workflow runtime', 'Node.js'],
-  ['License', 'AGPL-3.0'],
+  ['License', 'MIT'],
 ] as const;
 
 export default function Home() {

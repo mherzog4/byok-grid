@@ -10,5 +10,5 @@ home: https://github.com/mherzog4/byok-grid
 sources:
   - https://github.com/mherzog4/byok-grid
 annotations:
-  artifacthub.io/license: AGPL-3.0-only
+  artifacthub.io/license: MIT
   artifacthub.io/prerelease: 'false'

@@ -37,7 +37,7 @@ Research date: 2026-12-19. Competitor version: GTM Grid 1.14.0 (commit
   win".)
 - We also win on access. byok-grid runs with no account and no external
   database. GTM Grid requires an account and a Postgres backend even for
-  self-hosting. Our licence (AGPL-3.0) is OSI open source. Theirs (FSL) forbids
+  self-hosting. Our licence (MIT) is OSI open source. Theirs (FSL) forbids
   competing use for two years per release. (Competitor `README.md:3`,
   `README.md:416-421`; ours `LICENSE`, `docs/adr/0035-sqlite-first-application-core.md`.)
 - Do not copy GTM Grid code, manifests, or skill files into byok-grid. The FSL
@@ -139,7 +139,7 @@ but the UI does not expose it. **No** = not found.
 | MCP server                 | ~40 tools, destructive ops need `confirm`                                             | No                                                             | Theirs `packages/mcp/src/index.ts:316-910`                                                                                                    |
 | CLI                        | Yes                                                                                   | No                                                             | Theirs `README.md:147-170`                                                                                                                    |
 | Agent skills per connector | `.skill.md` per extension                                                             | No                                                             | Theirs `extensions/*.skill.md`                                                                                                                |
-| Custom connectors          | JSON manifest upload                                                                  | Signed Wasm registry, Apache-2.0 SDK                           | Theirs `README.md:183-195`; ours `docs/adr/0022-*.md`, `0029-*.md`                                                                            |
+| Custom connectors          | JSON manifest upload                                                                  | Signed Wasm registry, MIT SDK                                  | Theirs `README.md:183-195`; ours `docs/adr/0022-*.md`, `0029-*.md`                                                                            |
 | Credential storage         | Local AES-256-GCM vault; workspace envelope keys                                      | Workspace envelope keys; master-key rotation                   | Theirs `README.md:304-314`; ours `docs/adr/0002-credential-boundary.md`, `0044-*.md`                                                          |
 | Egress safety              | SSRF guard                                                                            | Fixed host policy, DNS pinning, private-net block              | Theirs `packages/engine/src/ssrf.ts`; ours `packages/connectors/src/guarded-egress.ts`, `hunter.ts:69`                                        |
 | Multiplayer / presence     | Yes (cloud)                                                                           | Removed in fork-first commit `a2ef647`                         | Theirs `packages/desktop/src/gridPresence.ts`; ours `git show a2ef647 --stat`                                                                 |
@@ -148,7 +148,7 @@ but the UI does not expose it. **No** = not found.
 | Type conversion            | Not found                                                                             | Previewed atomic conversion                                    | Ours `docs/adr/0030-*.md`                                                                                                                     |
 | Kubernetes / Helm          | No                                                                                    | Yes                                                            | Ours `deploy/helm/byok-grid/`                                                                                                                 |
 | Pricing                    | Free local; cloud $20/$40/$99 per seat, metered "cloud actions"                       | Free, self-host                                                | Live home page text; competitor `README.md:276-294`                                                                                           |
-| Licence                    | FSL-1.1-MIT (non-compete, MIT after 2 years)                                          | AGPL-3.0 app; Apache-2.0 SDK                                   | Theirs `LICENSE`; ours `LICENSE`, `package.json`                                                                                              |
+| Licence                    | FSL-1.1-MIT (non-compete, MIT after 2 years)                                          | MIT                                                            | Theirs `LICENSE`; ours `LICENSE`, `package.json`                                                                                              |
 | Telemetry                  | PostHog                                                                               | Not found in app UI                                            | Theirs `posthog-setup-report.md`, build manifest `/ingest/*`                                                                                  |
 
 ## UI/UX gap
@@ -259,8 +259,8 @@ but the UI does not expose it. **No** = not found.
    backend and a Postgres instance, also for self-host.
    (Ours `apps/web/src/app/app/page.tsx:38-41`, ADR 0035; theirs
    `README.md:3,74,367-370`.)
-2. **Real open source.** AGPL-3.0 for the app and Apache-2.0 for the connector
-   SDK. GTM Grid uses FSL with a non-compete clause.
+2. **Real open source.** MIT for the app and the connector SDK. GTM Grid uses
+   FSL with a non-compete clause.
    (Ours `LICENSE`, `README.md` architecture section; theirs `README.md:416-421`.)
 3. **Saved views and sort.** Shared saved views, nested typed filters, and
    server sort with stable keyset cursors. GTM Grid has no row sort and no

@@ -1,8 +1,8 @@
 # BYOK Grid Airbyte destination
 
-This is an Apache-2.0, language-agnostic Airbyte destination executable for
-BYOK Grid's push-ingestion API. It is distributed separately from the AGPL
-application and does not embed, link, or ship the Airbyte platform.
+This is an MIT-licensed, language-agnostic Airbyte destination executable for
+BYOK Grid's push-ingestion API. It is distributed as an optional adapter and
+does not embed, link, or ship the Airbyte platform.
 
 The adapter implements Airbyte's `spec`, `check`, and `write` commands over
 newline-delimited protocol messages. Each Airbyte stream maps to a separate
@@ -10,8 +10,8 @@ table-scoped BYOK Grid endpoint. Records are batched, accepted with stable HTTP
 idempotency, and polled until grid application succeeds before the corresponding
 Airbyte `STATE` message is acknowledged.
 
-The package license notice is in `LICENSE`; the full Apache License 2.0 text is
-committed at `../connector-sdk/LICENSE` and copied into the destination image.
+The package license is the MIT License in `LICENSE`, which is also copied into
+the destination image.
 
 ## Build and inspect
 

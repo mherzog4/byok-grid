@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "MCP server and CLI for a running byok-grid. Agents use the same preview, digest, ceiling, and budget checks as the UI.",
+  "license": "MIT",
   "bin": {
     "byok-grid": "./src/cli.ts",
     "byok-grid-mcp": "./src/server.ts"

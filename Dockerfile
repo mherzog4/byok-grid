@@ -88,9 +88,9 @@ ENV NODE_ENV=production
 COPY --from=airbyte-destination-builder --chown=node:node /app/packages/airbyte-destination/dist ./dist
 COPY --chown=node:node packages/airbyte-destination/package.json ./package.json
 COPY --chown=node:node packages/airbyte-destination/README.md ./README.md
-COPY --chown=node:node packages/connector-sdk/LICENSE ./licenses/Apache-2.0.txt
+COPY --chown=node:node packages/airbyte-destination/LICENSE ./licenses/MIT.txt
 
-LABEL org.opencontainers.image.licenses="Apache-2.0"
+LABEL org.opencontainers.image.licenses="MIT"
 USER node
 ENTRYPOINT ["node", "/airbyte/dist/cli.js"]
 
@@ -117,8 +117,8 @@ ENV PORT=3000
 
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=web-builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
-COPY --chown=node:node packages/connector-sdk/LICENSE ./licenses/connector-sdk-Apache-2.0.txt
-COPY --chown=node:node packages/connectors/LICENSE ./licenses/connectors-Apache-2.0.txt
+COPY --chown=node:node packages/connector-sdk/LICENSE ./licenses/connector-sdk-MIT.txt
+COPY --chown=node:node packages/connectors/LICENSE ./licenses/connectors-MIT.txt
 COPY --chown=node:node scripts/container/web-entrypoint.sh ./scripts/container/web-entrypoint.sh
 RUN mkdir -p /data && chown node:node /data && chmod 0555 ./scripts/container/web-entrypoint.sh
 

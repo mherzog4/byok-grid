@@ -240,7 +240,9 @@ promotion evidence; this longer list remains implementation context:
   vulnerability reporting, repository-level action SHA pinning, a no-bypass
   `main` ruleset requiring current CI/security results and blocking
   High-or-higher CodeQL findings, an immutable `v*` tag ruleset, and AGPL-3.0
-  license detection.
+  license detection. The repository has since been relicensed to MIT; that
+  earlier hosted detection records the license in force at the 2026-08-03
+  audit.
 
 The dated local runtime, drain, SQLite recovery, and ClickHouse projection
 record is in
