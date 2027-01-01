@@ -40,7 +40,11 @@ const chatCompletionSchema = z.looseObject({
     .optional(),
 });
 
-const generateTextAction: ConnectorAction<LlmTextInput, LlmTextOutput, LlmApiKeyCredential> = {
+const generateTextAction: ConnectorAction<
+  LlmTextInput,
+  LlmTextOutput,
+  LlmApiKeyCredential
+> = {
   cellOutput: { path: ['text'], valueType: 'text' },
   description:
     'Generate one text enrichment with any OpenRouter model and your own OpenRouter key.',
@@ -90,7 +94,10 @@ const generateTextAction: ConnectorAction<LlmTextInput, LlmTextOutput, LlmApiKey
     return {
       model: parsed.data.model,
       responseId: parsed.data.id,
-      text: requireLlmText('OpenRouter', parsed.data.choices[0]?.message.content ?? ''),
+      text: requireLlmText(
+        'OpenRouter',
+        parsed.data.choices[0]?.message.content ?? ''
+      ),
       usage,
     };
   },

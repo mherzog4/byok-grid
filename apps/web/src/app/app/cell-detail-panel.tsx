@@ -87,16 +87,24 @@ export function CellDetailPanel({
     setError(undefined);
     try {
       const response = await fetch(historyUrl, {
-        body: JSON.stringify({ expectedVersion: history.cell.version, runId: run.id }),
+        body: JSON.stringify({
+          expectedVersion: history.cell.version,
+          runId: run.id,
+        }),
         headers: { 'content-type': 'application/json' },
         method: 'POST',
       });
       const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? 'The value could not be restored.');
+      if (!response.ok)
+        throw new Error(body.error ?? 'The value could not be restored.');
       setReloadKey((key) => key + 1);
       onChanged();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The value could not be restored.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'The value could not be restored.'
+      );
     } finally {
       setPending(undefined);
     }
@@ -123,10 +131,15 @@ export function CellDetailPanel({
         method: 'POST',
       });
       const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? 'The column could not be added.');
+      if (!response.ok)
+        throw new Error(body.error ?? 'The column could not be added.');
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The column could not be added.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'The column could not be added.'
+      );
     } finally {
       setPending(undefined);
     }
@@ -150,7 +163,11 @@ export function CellDetailPanel({
           ×
         </button>
       </header>
-      {error ? <p className="grid-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="grid-error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <section>
         <h3>Current value</h3>
@@ -160,7 +177,9 @@ export function CellDetailPanel({
             <summary>Diff since the previous value</summary>
             <div className="cell-diff">
               <div>
-                <small>Before · {new Date(previous.createdAt).toLocaleString()}</small>
+                <small>
+                  Before · {new Date(previous.createdAt).toLocaleString()}
+                </small>
                 <pre data-diff="removed">{formatValue(previous.value)}</pre>
               </div>
               <div>
@@ -175,7 +194,9 @@ export function CellDetailPanel({
       {fields.length > 0 ? (
         <section>
           <h3>Fields</h3>
-          <p className="muted">Add a field as its own column. It updates when this cell changes.</p>
+          <p className="muted">
+            Add a field as its own column. It updates when this cell changes.
+          </p>
           <ul className="cell-fields">
             {fields.map(({ path, preview }) => (
               <li key={path}>
@@ -201,20 +222,28 @@ export function CellDetailPanel({
             <li data-status={run.status} key={run.id}>
               <div>
                 <strong>{run.status}</strong>
-                <time dateTime={run.createdAt}>{new Date(run.createdAt).toLocaleString()}</time>
+                <time dateTime={run.createdAt}>
+                  {new Date(run.createdAt).toLocaleString()}
+                </time>
               </div>
               <small>
                 {run.connectorId}@{run.connectorVersion} · {run.actionId}
-                {run.artifactSha256 ? ` · sha ${run.artifactSha256.slice(0, 12)}` : ''}
+                {run.artifactSha256
+                  ? ` · sha ${run.artifactSha256.slice(0, 12)}`
+                  : ''}
               </small>
               <small>
-                {run.latencyMs !== null ? `${run.latencyMs.toLocaleString()} ms` : '—'}
+                {run.latencyMs !== null
+                  ? `${run.latencyMs.toLocaleString()} ms`
+                  : '—'}
                 {run.providerUnits?.totalTokens !== undefined
                   ? ` · ${run.providerUnits.totalTokens.toLocaleString()} tokens`
                   : ''}
                 {run.attempt > 1 ? ` · ${run.attempt} attempts` : ''}
               </small>
-              {run.errorMessage ? <small className="run-error">{run.errorMessage}</small> : null}
+              {run.errorMessage ? (
+                <small className="run-error">{run.errorMessage}</small>
+              ) : null}
               {run.value ? (
                 <>
                   <pre>{formatValue(run.value)}</pre>
@@ -242,7 +271,10 @@ export function CellDetailPanel({
   );
 }
 
-function sameValue(left: CellValue | null | undefined, right: CellValue | null | undefined) {
+function sameValue(
+  left: CellValue | null | undefined,
+  right: CellValue | null | undefined
+) {
   return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 }
 
@@ -262,7 +294,8 @@ function leafPaths(value: unknown): Array<{ path: string; preview: string }> {
       const entries = Array.isArray(node)
         ? node.slice(0, 3).map((item, index) => [String(index), item] as const)
         : Object.entries(node);
-      for (const [key, child] of entries) walk(child, [...path, key], depth + 1);
+      for (const [key, child] of entries)
+        walk(child, [...path, key], depth + 1);
       return;
     }
     if (path.length === 0 || node === null || node === '') return;

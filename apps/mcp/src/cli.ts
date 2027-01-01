@@ -59,8 +59,17 @@ try {
         rowLimit: Number(values.limit ?? 100),
         viewId: values.view,
       };
-      const [workspace, table, column] = [need('workspace'), need('table'), need('column')];
-      const preview = (await api.previewBulkRun(workspace, table, column, selection)) as {
+      const [workspace, table, column] = [
+        need('workspace'),
+        need('table'),
+        need('column'),
+      ];
+      const preview = (await api.previewBulkRun(
+        workspace,
+        table,
+        column,
+        selection
+      )) as {
         selectedRows: number;
         selectionDigest: string;
       };
@@ -70,8 +79,13 @@ try {
         break;
       }
       if (!values.yes) {
-        const prompt = createInterface({ input: process.stdin, output: process.stdout });
-        const answer = await prompt.question(`Run ${preview.selectedRows} rows on your key? [y/N] `);
+        const prompt = createInterface({
+          input: process.stdin,
+          output: process.stdout,
+        });
+        const answer = await prompt.question(
+          `Run ${preview.selectedRows} rows on your key? [y/N] `
+        );
         prompt.close();
         if (answer.trim().toLowerCase() !== 'y') {
           console.log('Cancelled. Nothing ran.');

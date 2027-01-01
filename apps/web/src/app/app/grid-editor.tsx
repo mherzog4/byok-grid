@@ -762,7 +762,11 @@ export function GridEditor({
         `${baseUrl}/writebacks/${writebackDestinationId}/preview?rowId=${encodeURIComponent(rowId)}`
       );
       const preview = (await previewResponse.json()) as {
-        changes?: Array<{ after: string; before: string | null; property: string }>;
+        changes?: Array<{
+          after: string;
+          before: string | null;
+          property: string;
+        }>;
         error?: string;
         recordId?: string;
         unchanged?: boolean;
@@ -771,13 +775,22 @@ export function GridEditor({
         throw new Error(preview.error ?? 'The writeback dry run failed.');
       }
       if (preview.unchanged) {
-        setDeliveryNotice('No change since the last HubSpot update. Nothing was sent.');
+        setDeliveryNotice(
+          'No change since the last HubSpot update. Nothing was sent.'
+        );
         return;
       }
       const diff = (preview.changes ?? [])
-        .map(({ after, before, property }) => `${property}: ${before ?? '(not sent before)'} → ${after}`)
+        .map(
+          ({ after, before, property }) =>
+            `${property}: ${before ?? '(not sent before)'} → ${after}`
+        )
         .join('\n');
-      if (!window.confirm(`Update HubSpot contact ${preview.recordId}?\n\n${diff}`)) {
+      if (
+        !window.confirm(
+          `Update HubSpot contact ${preview.recordId}?\n\n${diff}`
+        )
+      ) {
         return;
       }
       const response = await fetch(
@@ -813,7 +826,9 @@ export function GridEditor({
       );
     const focus = (slot: HTMLElement) =>
       slot
-        .querySelector<HTMLElement>('input, select, textarea, button, [tabindex]')
+        .querySelector<HTMLElement>(
+          'input, select, textarea, button, [tabindex]'
+        )
         ?.focus();
     const slot = find();
     if (slot) return focus(slot);
@@ -1228,7 +1243,9 @@ export function GridEditor({
               <button
                 aria-label={`Hide column ${column.name}`}
                 className="column-hide-button"
-                onClick={() => setHiddenColumns([...hiddenColumnIds, column.id])}
+                onClick={() =>
+                  setHiddenColumns([...hiddenColumnIds, column.id])
+                }
                 title="Hide column"
                 type="button"
               >
@@ -1289,154 +1306,150 @@ export function GridEditor({
             {rowVirtualizer.getVirtualItems().map((virtualRow) => {
               const row = snapshot.rows[virtualRow.index]!;
               const rowIndex = virtualRow.index;
-                  const renderCell = (
-                    column: GridSnapshot['columns'][number],
-                    cell: GridSnapshot['rows'][number]['cells'][string] | undefined
-                  ) => {
-                    if (column.kind === 'connector') {
-                      const connectorValue = formatCellValue(cell?.value);
-                      const cellKey = `${row.id}:${column.id}`;
-                      return (
-                        <div className="connector-cell" key={column.id}>
-                          <span data-status={cell?.status ?? 'idle'}>
-                            {cell?.status ?? 'idle'}
-                          </span>
-                          {connectorValue ? (
-                            <code title={connectorValue}>{connectorValue}</code>
-                          ) : null}
-                          <button
-                            aria-describedby={
-                              column.readiness && !column.readiness.ready
-                                ? `column-readiness-${column.id}`
-                                : undefined
-                            }
-                            disabled={
-                              runningCell === cellKey ||
-                              cell?.status === 'queued' ||
-                              cell?.status === 'running' ||
-                              (column.readiness !== undefined &&
-                                !column.readiness.ready)
-                            }
-                            onClick={() => void runCell(row.id, column.id)}
-                            type="button"
-                          >
-                            {runningCell === cellKey ? 'Waiting…' : 'Run'}
-                          </button>
-                          <button
-                            onClick={() =>
-                              void loadRunHistory(row.id, column.id)
-                            }
-                            type="button"
-                          >
-                            {historyCell === cellKey
-                              ? 'Hide history'
-                              : 'History'}
-                          </button>
-                          {historyCell === cellKey ? (
-                            <div
-                              aria-busy={loadingMoreHistory === cellKey}
-                              className="connector-run-history"
-                            >
-                              {(runHistories[cellKey]?.runs ?? []).length ===
-                              0 ? (
-                                <span>No recorded runs.</span>
-                              ) : (
-                                runHistories[cellKey]?.runs.map((run) => (
-                                  <article key={run.runId}>
-                                    <strong>{runOutcomeLabel(run)}</strong>
-                                    <span>
-                                      {run.connectorId}@{run.connectorVersion} ·
-                                      attempt {run.attempt}
-                                    </span>
-                                    {run.errorCode ? (
-                                      <code>{run.errorCode}</code>
-                                    ) : null}
-                                    {run.limitations.length > 0 ? (
-                                      <span>{run.limitations.join(', ')}</span>
-                                    ) : null}
-                                    <a
-                                      href={`${baseUrl}/rows/${row.id}/columns/${column.id}/runs/${run.runId}/evidence`}
-                                    >
-                                      Download evidence
-                                    </a>
-                                  </article>
-                                ))
-                              )}
-                              {runHistories[cellKey]?.nextCursor ? (
-                                <button
-                                  disabled={loadingMoreHistory === cellKey}
-                                  onClick={() =>
-                                    void loadMoreRunHistory(row.id, column.id)
-                                  }
-                                  type="button"
-                                >
-                                  {loadingMoreHistory === cellKey
-                                    ? 'Loading more…'
-                                    : 'Load more'}
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
-                          <button
-                            aria-label={`Details for ${column.name}`}
-                            onClick={() =>
-                              setDetailCell({ columnId: column.id, rowId: row.id })
-                            }
-                            title="Runs, provenance, and revert"
-                            type="button"
-                          >
-                            Details
-                          </button>
-                        </div>
-                      );
-                    }
-                    if (column.kind === 'formula') {
-                      return (
-                        <div className="formula-cell" key={column.id} tabIndex={-1}>
-                          <span aria-hidden="true">ƒ</span>
-                          <output>{formatCellValue(cell?.value)}</output>
-                        </div>
-                      );
-                    }
-                    const cellKey = `${row.id}:${column.id}`;
-                    if (column.kind !== 'input') {
-                      return (
-                        <div className="formula-cell" key={column.id} tabIndex={-1}>
-                          <output>{formatCellValue(cell?.value)}</output>
-                        </div>
-                      );
-                    }
-                    const inputValueType =
-                      editableInputValueTypeSchema.safeParse(column.valueType);
-                    if (!inputValueType.success) {
-                      return (
-                        <div className="formula-cell" key={column.id} tabIndex={-1}>
-                          <output>Unsupported input type</output>
-                        </div>
-                      );
-                    }
-                    return (
-                      <InputCellEditor
-                        cell={cell}
-                        column={{
-                          ...column,
-                          kind: 'input',
-                          valueType: inputValueType.data,
-                        }}
-                        disabled={savingCell === cellKey}
-                        key={column.id}
-                        onCommit={(draft) =>
-                          saveInputCell({
-                            columnId: column.id,
-                            draft,
-                            expectedVersion: cell?.version ?? 0,
-                            rowId: row.id,
-                            valueType: inputValueType.data,
-                          })
+              const renderCell = (
+                column: GridSnapshot['columns'][number],
+                cell: GridSnapshot['rows'][number]['cells'][string] | undefined
+              ) => {
+                if (column.kind === 'connector') {
+                  const connectorValue = formatCellValue(cell?.value);
+                  const cellKey = `${row.id}:${column.id}`;
+                  return (
+                    <div className="connector-cell" key={column.id}>
+                      <span data-status={cell?.status ?? 'idle'}>
+                        {cell?.status ?? 'idle'}
+                      </span>
+                      {connectorValue ? (
+                        <code title={connectorValue}>{connectorValue}</code>
+                      ) : null}
+                      <button
+                        aria-describedby={
+                          column.readiness && !column.readiness.ready
+                            ? `column-readiness-${column.id}`
+                            : undefined
                         }
-                      />
-                    );
-                  };
+                        disabled={
+                          runningCell === cellKey ||
+                          cell?.status === 'queued' ||
+                          cell?.status === 'running' ||
+                          (column.readiness !== undefined &&
+                            !column.readiness.ready)
+                        }
+                        onClick={() => void runCell(row.id, column.id)}
+                        type="button"
+                      >
+                        {runningCell === cellKey ? 'Waiting…' : 'Run'}
+                      </button>
+                      <button
+                        onClick={() => void loadRunHistory(row.id, column.id)}
+                        type="button"
+                      >
+                        {historyCell === cellKey ? 'Hide history' : 'History'}
+                      </button>
+                      {historyCell === cellKey ? (
+                        <div
+                          aria-busy={loadingMoreHistory === cellKey}
+                          className="connector-run-history"
+                        >
+                          {(runHistories[cellKey]?.runs ?? []).length === 0 ? (
+                            <span>No recorded runs.</span>
+                          ) : (
+                            runHistories[cellKey]?.runs.map((run) => (
+                              <article key={run.runId}>
+                                <strong>{runOutcomeLabel(run)}</strong>
+                                <span>
+                                  {run.connectorId}@{run.connectorVersion} ·
+                                  attempt {run.attempt}
+                                </span>
+                                {run.errorCode ? (
+                                  <code>{run.errorCode}</code>
+                                ) : null}
+                                {run.limitations.length > 0 ? (
+                                  <span>{run.limitations.join(', ')}</span>
+                                ) : null}
+                                <a
+                                  href={`${baseUrl}/rows/${row.id}/columns/${column.id}/runs/${run.runId}/evidence`}
+                                >
+                                  Download evidence
+                                </a>
+                              </article>
+                            ))
+                          )}
+                          {runHistories[cellKey]?.nextCursor ? (
+                            <button
+                              disabled={loadingMoreHistory === cellKey}
+                              onClick={() =>
+                                void loadMoreRunHistory(row.id, column.id)
+                              }
+                              type="button"
+                            >
+                              {loadingMoreHistory === cellKey
+                                ? 'Loading more…'
+                                : 'Load more'}
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      <button
+                        aria-label={`Details for ${column.name}`}
+                        onClick={() =>
+                          setDetailCell({ columnId: column.id, rowId: row.id })
+                        }
+                        title="Runs, provenance, and revert"
+                        type="button"
+                      >
+                        Details
+                      </button>
+                    </div>
+                  );
+                }
+                if (column.kind === 'formula') {
+                  return (
+                    <div className="formula-cell" key={column.id} tabIndex={-1}>
+                      <span aria-hidden="true">ƒ</span>
+                      <output>{formatCellValue(cell?.value)}</output>
+                    </div>
+                  );
+                }
+                const cellKey = `${row.id}:${column.id}`;
+                if (column.kind !== 'input') {
+                  return (
+                    <div className="formula-cell" key={column.id} tabIndex={-1}>
+                      <output>{formatCellValue(cell?.value)}</output>
+                    </div>
+                  );
+                }
+                const inputValueType = editableInputValueTypeSchema.safeParse(
+                  column.valueType
+                );
+                if (!inputValueType.success) {
+                  return (
+                    <div className="formula-cell" key={column.id} tabIndex={-1}>
+                      <output>Unsupported input type</output>
+                    </div>
+                  );
+                }
+                return (
+                  <InputCellEditor
+                    cell={cell}
+                    column={{
+                      ...column,
+                      kind: 'input',
+                      valueType: inputValueType.data,
+                    }}
+                    disabled={savingCell === cellKey}
+                    key={column.id}
+                    onCommit={(draft) =>
+                      saveInputCell({
+                        columnId: column.id,
+                        draft,
+                        expectedVersion: cell?.version ?? 0,
+                        rowId: row.id,
+                        valueType: inputValueType.data,
+                      })
+                    }
+                  />
+                );
+              };
               return (
                 <div
                   aria-label={

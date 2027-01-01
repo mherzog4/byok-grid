@@ -9,13 +9,23 @@ describe('run conditions', () => {
       runConditionSchema.parse({ columnId, operator, value });
     expect(evaluateRunCondition(condition('is_not_empty'), null)).toBe(false);
     expect(evaluateRunCondition(condition('is_empty'), '  ')).toBe(true);
-    expect(evaluateRunCondition(condition('equals', 'B2B'), ' b2b ')).toBe(true);
-    expect(evaluateRunCondition(condition('not_equals', 'B2B'), 'B2C')).toBe(true);
-    expect(evaluateRunCondition(condition('contains', 'corp'), 'Acme Corp')).toBe(true);
-    expect(evaluateRunCondition(condition('contains', 'corp'), null)).toBe(false);
+    expect(evaluateRunCondition(condition('equals', 'B2B'), ' b2b ')).toBe(
+      true
+    );
+    expect(evaluateRunCondition(condition('not_equals', 'B2B'), 'B2C')).toBe(
+      true
+    );
+    expect(
+      evaluateRunCondition(condition('contains', 'corp'), 'Acme Corp')
+    ).toBe(true);
+    expect(evaluateRunCondition(condition('contains', 'corp'), null)).toBe(
+      false
+    );
   });
 
   it('requires a value for comparison operators', () => {
-    expect(runConditionSchema.safeParse({ columnId, operator: 'equals' }).success).toBe(false);
+    expect(
+      runConditionSchema.safeParse({ columnId, operator: 'equals' }).success
+    ).toBe(false);
   });
 });

@@ -44,6 +44,10 @@ vi.mock('./process-row-settlement', () => ({
   MAXIMUM_ROW_SETTLEMENT_RETRIES: 2,
   runSqliteRowSettlement: vi.fn(),
 }));
+vi.mock('./answer-assistant-question', () => ({
+  answerSqliteAssistantQuestion: vi.fn(),
+  MAXIMUM_ASSISTANT_QUESTION_RETRIES: 0,
+}));
 
 import { hatchetTasks } from './hatchet-tasks';
 import { resolveWorkerTask } from './task-handlers';

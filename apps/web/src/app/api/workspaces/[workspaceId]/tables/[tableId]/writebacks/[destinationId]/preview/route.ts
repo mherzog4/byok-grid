@@ -5,14 +5,20 @@ import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';
 
 interface RouteContext {
-  params: Promise<{ destinationId: string; tableId: string; workspaceId: string }>;
+  params: Promise<{
+    destinationId: string;
+    tableId: string;
+    workspaceId: string;
+  }>;
 }
 
 /** Dry run: GET ?rowId= returns the payload and its diff. Nothing is sent. */
 export async function GET(request: Request, context: RouteContext) {
   const user = await getApiUser(request);
   if (!user) return Response.json({ error: 'Unauthorized.' }, { status: 401 });
-  const rowId = z.uuid().safeParse(new URL(request.url).searchParams.get('rowId'));
+  const rowId = z
+    .uuid()
+    .safeParse(new URL(request.url).searchParams.get('rowId'));
   if (!rowId.success) {
     return Response.json({ error: 'A rowId is required.' }, { status: 422 });
   }

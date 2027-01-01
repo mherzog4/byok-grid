@@ -29,7 +29,11 @@ export function EnrichmentColumnForm({
       const found = listOpenApiLookupOperations(JSON.parse(specText));
       setOperations(found);
       setImported(found[0]);
-      setError(found.length ? undefined : 'The spec has no https GET lookup with a query parameter.');
+      setError(
+        found.length
+          ? undefined
+          : 'The spec has no https GET lookup with a query parameter.'
+      );
     } catch {
       setError('Paste an OpenAPI 3 document in JSON format.');
     }
@@ -98,7 +102,9 @@ export function EnrichmentColumnForm({
         {operations.length > 0 ? (
           <select
             aria-label="Operation"
-            onChange={(event) => setImported(operations[Number(event.target.value)])}
+            onChange={(event) =>
+              setImported(operations[Number(event.target.value)])
+            }
             value={imported ? operations.indexOf(imported) : 0}
           >
             {operations.map((operation, index) => (

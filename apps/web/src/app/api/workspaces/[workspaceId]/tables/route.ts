@@ -17,7 +17,10 @@ export async function GET(request: Request, context: RouteContext) {
   try {
     const { workspaceId } = await context.params;
     return Response.json(
-      await listSqliteWorkspaceTables(sqliteDb, { userId: user.id, workspaceId })
+      await listSqliteWorkspaceTables(sqliteDb, {
+        userId: user.id,
+        workspaceId,
+      })
     );
   } catch (error) {
     return gridErrorResponse(error, request);

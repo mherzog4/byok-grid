@@ -18,20 +18,27 @@ export function MarketplacePanel({
   const [error, setError] = useState<string>();
   const [query, setQuery] = useState('');
   const visible = available.filter((connector) =>
-    `${connector.displayName} ${connector.description}`.toLowerCase().includes(query.toLowerCase())
+    `${connector.displayName} ${connector.description}`
+      .toLowerCase()
+      .includes(query.toLowerCase())
   );
 
   async function toggle(connectorId: string, install: boolean) {
     setPending(connectorId);
     setError(undefined);
-    const response = await fetch(`/api/workspaces/${workspaceId}/connector-installs`, {
-      body: JSON.stringify({ connectorId, installed: install }),
-      headers: { 'content-type': 'application/json' },
-      method: 'PUT',
-    });
+    const response = await fetch(
+      `/api/workspaces/${workspaceId}/connector-installs`,
+      {
+        body: JSON.stringify({ connectorId, installed: install }),
+        headers: { 'content-type': 'application/json' },
+        method: 'PUT',
+      }
+    );
     setPending(undefined);
     if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
       return setError(body.error ?? 'The change could not be saved.');
     }
     const next = new Set(installed);
@@ -48,12 +55,15 @@ export function MarketplacePanel({
           <h2>Community connectors</h2>
         </div>
         <p>
-          The operator signs this list (BYOK_GRID_CONNECTOR_REGISTRY_PATH). Installing adds a
-          connector to this workspace&apos;s column catalog. It never adds code to the server.
+          The operator signs this list (BYOK_GRID_CONNECTOR_REGISTRY_PATH).
+          Installing adds a connector to this workspace&apos;s column catalog.
+          It never adds code to the server.
         </p>
       </div>
       {available.length === 0 ? (
-        <p className="credential-empty">This server has no signed community registry.</p>
+        <p className="credential-empty">
+          This server has no signed community registry.
+        </p>
       ) : (
         <>
           <input
@@ -68,7 +78,8 @@ export function MarketplacePanel({
               return (
                 <li key={`${connector.id}@${connector.version}`}>
                   <div>
-                    <strong>{connector.displayName}</strong> v{connector.version}
+                    <strong>{connector.displayName}</strong> v
+                    {connector.version}
                     <p>{connector.description}</p>
                     <small>
                       {connector.publisherKeyIds.length
@@ -77,8 +88,11 @@ export function MarketplacePanel({
                       {' · sha '}
                       {connector.artifactSha256.slice(0, 12)}
                       {' · hosts '}
-                      {[...new Set(connector.actions.flatMap((action) => action.hosts))].join(', ') ||
-                        'none'}
+                      {[
+                        ...new Set(
+                          connector.actions.flatMap((action) => action.hosts)
+                        ),
+                      ].join(', ') || 'none'}
                     </small>
                   </div>
                   <button

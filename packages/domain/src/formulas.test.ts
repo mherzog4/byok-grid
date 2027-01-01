@@ -99,7 +99,10 @@ describe('GET json path formula', () => {
   const expression = {
     args: [
       { columnId: jsonColumn, type: 'column' as const },
-      { type: 'literal' as const, value: { type: 'text' as const, value: 'emails.0.value' } },
+      {
+        type: 'literal' as const,
+        value: { type: 'text' as const, value: 'emails.0.value' },
+      },
     ],
     function: 'get' as const,
     type: 'call' as const,
@@ -113,7 +116,10 @@ describe('GET json path formula', () => {
       evaluateFormula(
         expression,
         new Map([
-          [jsonColumn, { type: 'json', value: { emails: [{ value: 'a@acme.io' }] } }],
+          [
+            jsonColumn,
+            { type: 'json', value: { emails: [{ value: 'a@acme.io' }] } },
+          ],
         ])
       )
     ).toEqual({ type: 'text', value: 'a@acme.io' });

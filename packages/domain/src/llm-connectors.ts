@@ -12,11 +12,12 @@ export function isLlmTextConnector(connectorId: string): boolean {
   return LLM_TEXT_CONNECTOR_IDS.has(connectorId);
 }
 
-
 /** Outbox payload for one "Ask this table" question. */
 export const assistantQuestionInputSchema = z.strictObject({
   questionId: z.string().uuid(),
   workspaceId: z.string().uuid(),
 });
 
-export type AssistantQuestionInput = z.infer<typeof assistantQuestionInputSchema>;
+export type AssistantQuestionInput = z.infer<
+  typeof assistantQuestionInputSchema
+>;

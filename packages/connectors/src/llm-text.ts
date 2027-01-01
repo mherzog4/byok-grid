@@ -41,7 +41,11 @@ export type LlmTextInput = z.infer<ReturnType<typeof llmTextInputSchema>>;
 export function llmTextInputFields(
   provider: string,
   defaultModel: string
-): ConnectorAction<LlmTextInput, LlmTextOutput, LlmApiKeyCredential>['inputFields'] {
+): ConnectorAction<
+  LlmTextInput,
+  LlmTextOutput,
+  LlmApiKeyCredential
+>['inputFields'] {
   return [
     {
       description:
@@ -120,7 +124,11 @@ export async function postLlmJson(input: {
 export function classifyLlmResponse(provider: string, status: number): void {
   if (status >= 200 && status < 300) return;
   if (status >= 300 && status < 400) {
-    throw new ConnectorError('policy', `${provider} redirected the API request.`, false);
+    throw new ConnectorError(
+      'policy',
+      `${provider} redirected the API request.`,
+      false
+    );
   }
   if (status === 401 || status === 403) {
     throw new ConnectorError(
@@ -144,7 +152,11 @@ export function classifyLlmResponse(provider: string, status: number): void {
     );
   }
   if (status === 408 || status === 409) {
-    throw new ConnectorError('transient', `${provider} returned HTTP ${status}.`, true);
+    throw new ConnectorError(
+      'transient',
+      `${provider} returned HTTP ${status}.`,
+      true
+    );
   }
   if (status >= 400 && status < 500) {
     throw new ConnectorError(
@@ -153,7 +165,11 @@ export function classifyLlmResponse(provider: string, status: number): void {
       false
     );
   }
-  throw new ConnectorError('upstream', `${provider} returned HTTP ${status}.`, status >= 500);
+  throw new ConnectorError(
+    'upstream',
+    `${provider} returned HTTP ${status}.`,
+    status >= 500
+  );
 }
 
 async function readBoundedJson(
@@ -196,15 +212,24 @@ async function readBoundedJson(
   try {
     return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   } catch (error) {
-    throw new ConnectorError('upstream', `${provider} returned malformed JSON.`, false, {
-      cause: error,
-    });
+    throw new ConnectorError(
+      'upstream',
+      `${provider} returned malformed JSON.`,
+      false,
+      {
+        cause: error,
+      }
+    );
   }
 }
 
 export function requireLlmText(provider: string, text: string): string {
   if (!text) {
-    throw new ConnectorError('upstream', `${provider} completed without a text output.`, false);
+    throw new ConnectorError(
+      'upstream',
+      `${provider} completed without a text output.`,
+      false
+    );
   }
   return text;
 }

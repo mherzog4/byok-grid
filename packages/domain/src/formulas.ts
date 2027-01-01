@@ -289,7 +289,10 @@ function inferType(
           return 'boolean';
         case 'get':
           // ponytail: GET always yields text so the column type is static; convert the column for numbers.
-          assertTypes(expression.function, types.slice(0, 1), ['json', 'empty']);
+          assertTypes(expression.function, types.slice(0, 1), [
+            'json',
+            'empty',
+          ]);
           if (
             expression.args[1]?.type !== 'literal' ||
             expression.args[1].value.type !== 'text'

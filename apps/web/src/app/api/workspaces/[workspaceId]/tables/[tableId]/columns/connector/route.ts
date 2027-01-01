@@ -94,7 +94,9 @@ export async function POST(request: Request, context: RouteContext) {
     }).catch(() => [] as string[]);
     if (!installed.includes(manifest.id)) {
       return Response.json(
-        { error: `Install ${manifest.displayName} from the marketplace first.` },
+        {
+          error: `Install ${manifest.displayName} from the marketplace first.`,
+        },
         { status: 422 }
       );
     }

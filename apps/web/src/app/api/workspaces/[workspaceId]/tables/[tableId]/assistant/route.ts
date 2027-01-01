@@ -18,7 +18,10 @@ export async function GET(request: Request, context: RouteContext) {
   if (!user) return Response.json({ error: 'Unauthorized.' }, { status: 401 });
   try {
     return Response.json(
-      await listSqliteAssistantQuestions(sqliteDb, { ...(await context.params), userId: user.id })
+      await listSqliteAssistantQuestions(sqliteDb, {
+        ...(await context.params),
+        userId: user.id,
+      })
     );
   } catch (error) {
     return gridErrorResponse(error, request);
@@ -39,11 +42,17 @@ export async function POST(request: Request, context: RouteContext) {
   if (body instanceof Response) return body;
   const parsed = askSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: 'The question is invalid.' }, { status: 400 });
+    return Response.json(
+      { error: 'The question is invalid.' },
+      { status: 400 }
+    );
   }
   const manifest = getBuiltInConnectorManifest(parsed.data.connectorId);
   if (!manifest) {
-    return Response.json({ error: 'The AI provider is not installed.' }, { status: 422 });
+    return Response.json(
+      { error: 'The AI provider is not installed.' },
+      { status: 422 }
+    );
   }
   try {
     return Response.json(

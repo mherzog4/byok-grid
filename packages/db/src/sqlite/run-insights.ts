@@ -827,7 +827,9 @@ async function measureSpend(
       );
     for (const run of waterfallRuns) {
       const attempts = (run.output as { attempts?: unknown } | null)?.attempts;
-      waterfallHttpRequests += Array.isArray(attempts) ? Math.max(1, attempts.length) : 1;
+      waterfallHttpRequests += Array.isArray(attempts)
+        ? Math.max(1, attempts.length)
+        : 1;
     }
   }
   // "Ask this table" questions spend on the same provider budget.

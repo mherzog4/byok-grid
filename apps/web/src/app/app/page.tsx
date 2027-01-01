@@ -157,13 +157,9 @@ export default async function AppPage({
     listSqliteSavedGridViews(sqliteDb, tableScope),
     // ponytail: schema-manager-only lists; viewers get an empty archive tab.
     listSqliteArchivedTableColumns(sqliteDb, tableScope).catch(() => []),
-    listSqliteArchivedWorkspaceTables(sqliteDb, workspaceScope).catch(
-      () => []
-    ),
+    listSqliteArchivedWorkspaceTables(sqliteDb, workspaceScope).catch(() => []),
     panel === 'settings'
-      ? previewSqliteWorkspacePurge(sqliteDb, workspaceScope).catch(
-          () => null
-        )
+      ? previewSqliteWorkspacePurge(sqliteDb, workspaceScope).catch(() => null)
       : null,
     panel === 'insights'
       ? listSqliteProviderSpend(sqliteDb, workspaceScope)
@@ -176,10 +172,14 @@ export default async function AppPage({
     userId: user.id,
     workspaceId: workspace.id,
   }).catch(() => [] as string[]);
-  const communityIds = new Set(installedConnectors.map((connector) => connector.id));
+  const communityIds = new Set(
+    installedConnectors.map((connector) => connector.id)
+  );
   // Community connectors appear only after a workspace admin installs them.
   const connectors = listConnectorCapabilities(sandboxConnectors).filter(
-    (connector) => !communityIds.has(connector.id) || workspaceInstalls.includes(connector.id)
+    (connector) =>
+      !communityIds.has(connector.id) ||
+      workspaceInstalls.includes(connector.id)
   );
   const communityRegistrySha256 =
     sandboxConnectors.find(({ registrySha256 }) => registrySha256 !== null)
@@ -329,7 +329,8 @@ export default async function AppPage({
                         <a
                           href={`/app?workspace=${encodeURIComponent(workspace.id)}&table=${encodeURIComponent(table.id)}&panel=columns&connector=${encodeURIComponent(`${connector.id}:${action.id}`)}`}
                         >
-                          <strong>{connector.displayName}</strong> · {action.name}
+                          <strong>{connector.displayName}</strong> ·{' '}
+                          {action.name}
                         </a>
                         <small>
                           {(() => {
@@ -345,7 +346,9 @@ export default async function AppPage({
                               : 'Built in';
                           })()}
                           {' · '}
-                          {connector.credentialRequired ? 'Needs a key' : 'No key needed'}
+                          {connector.credentialRequired
+                            ? 'Needs a key'
+                            : 'No key needed'}
                           {' · '}
                           {action.description}
                         </small>
@@ -393,7 +396,9 @@ export default async function AppPage({
         {panel === 'assistant' && (
           <AssistantPanel
             credentials={credentials}
-            localModelAvailable={connectors.some((connector) => connector.id === 'local_model')}
+            localModelAvailable={connectors.some(
+              (connector) => connector.id === 'local_model'
+            )}
             tableId={table.id}
             workspaceId={workspace.id}
           />
@@ -471,7 +476,9 @@ export default async function AppPage({
               workspaceId={workspace.id}
             />
             <MarketplacePanel
-              available={installedConnectors.filter((connector) => connector.catalog)}
+              available={installedConnectors.filter(
+                (connector) => connector.catalog
+              )}
               initialInstalled={workspaceInstalls}
               workspaceId={workspace.id}
             />

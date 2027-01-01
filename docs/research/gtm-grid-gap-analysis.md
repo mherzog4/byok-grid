@@ -72,15 +72,15 @@ Research date: 2026-12-19. Competitor version: GTM Grid 1.14.0 (commit
 Screenshots, in
 `/private/tmp/claude-501/s/016127831594/scratchpad/gtm-grid/shots/`:
 
-| File | Content | Origin |
-| --- | --- | --- |
-| `live-home-demo-grid.png` | Marketing hero with the demo grid | Playwright, live site |
-| `live-download.png` | Download page, 1.14.0 builds | Playwright, live site |
-| `raw-0-chooser.png` | In-app "New table" chooser over the grid | Competitor repo `marketing/attio-app-store/` |
-| `raw-0b-connect.png` | In-app CRM connect step | Competitor repo |
-| `raw-1-wizard-configure.png` | In-app CRM sync wizard | Competitor repo |
-| `raw-2-synced-grid.png` | In-app grid, sidebar, toolbar, agent panel | Competitor repo |
-| `raw-3-sync-log.png` | In-app CRM sync log | Competitor repo |
+| File                         | Content                                    | Origin                                       |
+| ---------------------------- | ------------------------------------------ | -------------------------------------------- |
+| `live-home-demo-grid.png`    | Marketing hero with the demo grid          | Playwright, live site                        |
+| `live-download.png`          | Download page, 1.14.0 builds               | Playwright, live site                        |
+| `raw-0-chooser.png`          | In-app "New table" chooser over the grid   | Competitor repo `marketing/attio-app-store/` |
+| `raw-0b-connect.png`         | In-app CRM connect step                    | Competitor repo                              |
+| `raw-1-wizard-configure.png` | In-app CRM sync wizard                     | Competitor repo                              |
+| `raw-2-synced-grid.png`      | In-app grid, sidebar, toolbar, agent panel | Competitor repo                              |
+| `raw-3-sync-log.png`         | In-app CRM sync log                        | Competitor repo                              |
 
 The `raw-*` images are product screenshots that the competitor publishes in
 its own repository. They show version `1.0.0-e2e`, so details can differ from
@@ -100,56 +100,56 @@ files in the repository.
 Key: **Yes** = shipped and reachable. **API only** = code and endpoint exist,
 but the UI does not expose it. **No** = not found.
 
-| Capability | GTM Grid | byok-grid | Evidence |
-| --- | --- | --- | --- |
-| Product surface | Desktop app + backend; account required | Web app; no account | Theirs `README.md:3,335,367-370`; ours `apps/web/src/app/app/page.tsx:33-40` |
-| Manual column types | text, number, boolean, date, JSON | text, number, boolean, timestamp, JSON | Theirs `packages/desktop/src/AddColumn.tsx:124-130`; ours `packages/domain/src/cell-values.ts:5-11` |
-| Function/AI column | `ai.generate` on Anthropic, OpenAI, OpenRouter, Hermes; agent-subscription fallback | OpenAI Responses only | Theirs `packages/engine/src/connectors/ai.ts:21`, `docs/pipelines.md`; ours `packages/connectors/src/openai.ts:124` |
-| Formula column | JS expression in QuickJS with lodash, moment, FormulaJS | Safe typed AST, 11 functions, chained recompute | Theirs `packages/engine/src/formula.ts:18`, `packages/engine/src/sandbox.ts:29`; ours `packages/domain/src/formulas.ts:8-20` (UI not mounted) |
-| Custom code column | Yes (QuickJS) | No (by design, ADR 0017) | Theirs `README.md:123,165-170`; ours `docs/adr/0017-safe-formula-language.md` |
-| HTTP request column | Rich builder: method, query, headers, body, field pick, retries | Yes, host allowlist, idempotency | Theirs `packages/desktop/src/AddColumn.tsx:925-1140`; ours `apps/web/src/app/app/enrichment-column-form.tsx:32` (UI not mounted) |
-| Connector count | 31 manifests + built-ins | 3 providers + HTTP + webhook | Theirs `extensions/*.json`; ours `apps/web/src/app/app/page.tsx:229-241` |
-| Function catalog UI | Categorised modal (AI, Enrich people, Find email, Verify email, Signals, …) | Single connector form | Theirs `packages/desktop/src/AddColumn.tsx:380-386`; ours `apps/web/src/app/app/connector-column-form.tsx` |
-| Provider waterfall | No | Two-provider HTTP waterfall with checkpoints | Theirs: no match for `waterfall` outside a generated manifest; ours `packages/domain/src/waterfall-policy.ts` (UI not mounted) |
-| "Only run if" condition | Yes, per column | No per-column condition found | Theirs `packages/desktop/src/AddColumn.tsx:835-850`; ours: no match |
-| Try on sample rows | Yes ("Try rows") | No | Theirs `packages/desktop/src/AddColumn.tsx:1141` |
-| Run controls | Run column, run table, limit/offset, auto-run toggle | Per-cell Run; previewed bulk run with digest, ceilings, cancel | Theirs `packages/mcp/src/index.ts:510,537,813`; ours `apps/web/src/app/app/grid-editor.tsx:204-343,858-876` |
-| Cost estimate before run | Credits per method; approval for large runs | Row/request/token ceilings incl. retries | Theirs `packages/mcp/src/index.ts:224-243`; ours `docs/adr/0009-cost-aware-bulk-runs.md` |
-| Filters | AND groups of AND/OR rules, `has_error` | Nested AND/OR typed filter trees | Theirs `packages/desktop/src/gridView.ts:64-66`; ours `packages/domain/src/grid-view-policy.ts:27-92` |
-| Row sort | No | Server sort, null-last, keyset cursors | Theirs: no `sort` in `DataGrid.tsx`, `gridView.ts`; ours `packages/domain/src/grid-view-policy.ts:142` |
-| Saved views | No (view state = hidden, pinned, filters) | Shared saved views | Theirs `packages/desktop/src/gridView.ts:39-43`; ours `apps/web/src/app/app/saved-view-panel.tsx` (UI not mounted) |
-| Hide / pin columns | Yes | No | Theirs `packages/desktop/src/GridViewControls.tsx:14-57` |
-| Search | Agent `find_rows` | Grid text search | Theirs `packages/mcp/src/index.ts:660`; ours `apps/web/src/app/app/grid-editor.tsx:525-560` |
-| Keyboard navigation | Arrows, Home/End, PageUp/Down, Enter, F2, Shift-select, ⌘K | None | Theirs `packages/desktop/src/useGridKeyboardNav.ts:151-203`, `App.tsx:1977`; ours: no `onKeyDown` in `grid-editor.tsx` |
-| Cell detail panel | JSON flattened to pills; click to add as column | Raw JSON in `<code>` | Theirs `packages/desktop/src/CellDetails.tsx:1-4`; ours `apps/web/src/app/app/grid-editor.tsx:858-864` |
-| Virtualisation | Rows and columns | Rows, cursor pages | Theirs `packages/desktop/src/gridVirtual.ts`, `useColumnWindow.ts`; ours `apps/web/src/app/app/grid-editor.tsx:88` |
-| Live cell updates | Realtime broadcast | Polling (1 s cell, 2 s bulk) | Theirs `README.md:296-303`; ours `apps/web/src/app/app/grid-editor.tsx:274-343` |
-| CSV import / export | Yes / yes | API only / yes | Theirs `packages/desktop/src/ImportCsvModal.tsx`; ours `apps/web/src/app/app/csv-import-panel.tsx` (not mounted), `grid-editor.tsx:566` |
-| Google Sheets import | Scheduled, per-file OAuth | No | Theirs `docs/google-sheets.md` |
-| CRM source | Attio, HubSpot pull-only sync wizard | HubSpot incremental contact source | Theirs `packages/desktop/src/cloud/CrmSyncWizard.tsx:1-4`; ours `docs/adr/0028-incremental-hubspot-contact-source.md` |
-| CRM writeback | Via connector methods only | Durable HubSpot writebacks with loop suppression | Ours `docs/adr/0014-durable-hubspot-writebacks.md`, `apps/web/src/app/app/writeback-panel.tsx` |
-| Generic scheduled source | Sheets and CRM only | Scheduled HTTPS JSON with cursor pagination | Ours `docs/adr/0010-durable-scheduled-sources.md` |
-| Inbound webhook / push | Signed inbound webhook per table (cloud) | Token-scoped push ingestion, Airbyte destination | Theirs `README.md:127-145`; ours `docs/adr/0023-token-scoped-push-ingestion.md` |
-| Outbound webhook | Via HTTP column | Signed durable deliveries with audit | Ours `docs/adr/0011-signed-webhook-deliveries.md` |
-| Social signals source | Trigify signals → rows | No | Theirs `packages/desktop/src/SignalsModal.tsx:145` |
-| Cross-table lookup/push | `table.lookup`, `table.push` | Workflow `write_table` destination | Theirs `docs/table-actions-plan.md`; ours `packages/domain/src/workflow-policy.ts:174` |
-| Dedupe | Table toggle on one key | Stable-key upsert on sources/push only | Theirs `packages/mcp/src/index.ts:526`, `DedupePopover.tsx` |
-| Visual workflows | DAG: input, tool, AI, formula, HTTP, code, condition, output, sub-pipeline; versioned | DAG: trigger, enrich, filter, write table, webhook; versioned | Theirs `packages/pipelines/src/schema.ts:20-93`; ours `packages/domain/src/workflow-policy.ts:157-181` |
-| AI agent panel | Claude Code, Codex, Cursor tabs | No | Theirs `README.md:197-207`; `raw-2-synced-grid.png` |
-| MCP server | ~40 tools, destructive ops need `confirm` | No | Theirs `packages/mcp/src/index.ts:316-910` |
-| CLI | Yes | No | Theirs `README.md:147-170` |
-| Agent skills per connector | `.skill.md` per extension | No | Theirs `extensions/*.skill.md` |
-| Custom connectors | JSON manifest upload | Signed Wasm registry, Apache-2.0 SDK | Theirs `README.md:183-195`; ours `docs/adr/0022-*.md`, `0029-*.md` |
-| Credential storage | Local AES-256-GCM vault; workspace envelope keys | Workspace envelope keys; master-key rotation | Theirs `README.md:304-314`; ours `docs/adr/0002-credential-boundary.md`, `0044-*.md` |
-| Egress safety | SSRF guard | Fixed host policy, DNS pinning, private-net block | Theirs `packages/engine/src/ssrf.ts`; ours `packages/connectors/src/guarded-egress.ts`, `hunter.ts:69` |
-| Multiplayer / presence | Yes (cloud) | Removed in fork-first commit `a2ef647` | Theirs `packages/desktop/src/gridPresence.ts`; ours `git show a2ef647 --stat` |
-| Share link | Yes | No | Theirs `packages/mcp/src/index.ts:910`, `cloud/ShareModal.tsx` |
-| Schema archive / restore | Delete only | Previewed archive with restore | Ours `docs/adr/0019-recoverable-schema-lifecycle.md` (UI not mounted) |
-| Type conversion | Not found | Previewed atomic conversion | Ours `docs/adr/0030-*.md` |
-| Kubernetes / Helm | No | Yes | Ours `deploy/helm/byok-grid/` |
-| Pricing | Free local; cloud $20/$40/$99 per seat, metered "cloud actions" | Free, self-host | Live home page text; competitor `README.md:276-294` |
-| Licence | FSL-1.1-MIT (non-compete, MIT after 2 years) | AGPL-3.0 app; Apache-2.0 SDK | Theirs `LICENSE`; ours `LICENSE`, `package.json` |
-| Telemetry | PostHog | Not found in app UI | Theirs `posthog-setup-report.md`, build manifest `/ingest/*` |
+| Capability                 | GTM Grid                                                                              | byok-grid                                                      | Evidence                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product surface            | Desktop app + backend; account required                                               | Web app; no account                                            | Theirs `README.md:3,335,367-370`; ours `apps/web/src/app/app/page.tsx:33-40`                                                                  |
+| Manual column types        | text, number, boolean, date, JSON                                                     | text, number, boolean, timestamp, JSON                         | Theirs `packages/desktop/src/AddColumn.tsx:124-130`; ours `packages/domain/src/cell-values.ts:5-11`                                           |
+| Function/AI column         | `ai.generate` on Anthropic, OpenAI, OpenRouter, Hermes; agent-subscription fallback   | OpenAI Responses only                                          | Theirs `packages/engine/src/connectors/ai.ts:21`, `docs/pipelines.md`; ours `packages/connectors/src/openai.ts:124`                           |
+| Formula column             | JS expression in QuickJS with lodash, moment, FormulaJS                               | Safe typed AST, 11 functions, chained recompute                | Theirs `packages/engine/src/formula.ts:18`, `packages/engine/src/sandbox.ts:29`; ours `packages/domain/src/formulas.ts:8-20` (UI not mounted) |
+| Custom code column         | Yes (QuickJS)                                                                         | No (by design, ADR 0017)                                       | Theirs `README.md:123,165-170`; ours `docs/adr/0017-safe-formula-language.md`                                                                 |
+| HTTP request column        | Rich builder: method, query, headers, body, field pick, retries                       | Yes, host allowlist, idempotency                               | Theirs `packages/desktop/src/AddColumn.tsx:925-1140`; ours `apps/web/src/app/app/enrichment-column-form.tsx:32` (UI not mounted)              |
+| Connector count            | 31 manifests + built-ins                                                              | 3 providers + HTTP + webhook                                   | Theirs `extensions/*.json`; ours `apps/web/src/app/app/page.tsx:229-241`                                                                      |
+| Function catalog UI        | Categorised modal (AI, Enrich people, Find email, Verify email, Signals, …)           | Single connector form                                          | Theirs `packages/desktop/src/AddColumn.tsx:380-386`; ours `apps/web/src/app/app/connector-column-form.tsx`                                    |
+| Provider waterfall         | No                                                                                    | Two-provider HTTP waterfall with checkpoints                   | Theirs: no match for `waterfall` outside a generated manifest; ours `packages/domain/src/waterfall-policy.ts` (UI not mounted)                |
+| "Only run if" condition    | Yes, per column                                                                       | No per-column condition found                                  | Theirs `packages/desktop/src/AddColumn.tsx:835-850`; ours: no match                                                                           |
+| Try on sample rows         | Yes ("Try rows")                                                                      | No                                                             | Theirs `packages/desktop/src/AddColumn.tsx:1141`                                                                                              |
+| Run controls               | Run column, run table, limit/offset, auto-run toggle                                  | Per-cell Run; previewed bulk run with digest, ceilings, cancel | Theirs `packages/mcp/src/index.ts:510,537,813`; ours `apps/web/src/app/app/grid-editor.tsx:204-343,858-876`                                   |
+| Cost estimate before run   | Credits per method; approval for large runs                                           | Row/request/token ceilings incl. retries                       | Theirs `packages/mcp/src/index.ts:224-243`; ours `docs/adr/0009-cost-aware-bulk-runs.md`                                                      |
+| Filters                    | AND groups of AND/OR rules, `has_error`                                               | Nested AND/OR typed filter trees                               | Theirs `packages/desktop/src/gridView.ts:64-66`; ours `packages/domain/src/grid-view-policy.ts:27-92`                                         |
+| Row sort                   | No                                                                                    | Server sort, null-last, keyset cursors                         | Theirs: no `sort` in `DataGrid.tsx`, `gridView.ts`; ours `packages/domain/src/grid-view-policy.ts:142`                                        |
+| Saved views                | No (view state = hidden, pinned, filters)                                             | Shared saved views                                             | Theirs `packages/desktop/src/gridView.ts:39-43`; ours `apps/web/src/app/app/saved-view-panel.tsx` (UI not mounted)                            |
+| Hide / pin columns         | Yes                                                                                   | No                                                             | Theirs `packages/desktop/src/GridViewControls.tsx:14-57`                                                                                      |
+| Search                     | Agent `find_rows`                                                                     | Grid text search                                               | Theirs `packages/mcp/src/index.ts:660`; ours `apps/web/src/app/app/grid-editor.tsx:525-560`                                                   |
+| Keyboard navigation        | Arrows, Home/End, PageUp/Down, Enter, F2, Shift-select, ⌘K                            | None                                                           | Theirs `packages/desktop/src/useGridKeyboardNav.ts:151-203`, `App.tsx:1977`; ours: no `onKeyDown` in `grid-editor.tsx`                        |
+| Cell detail panel          | JSON flattened to pills; click to add as column                                       | Raw JSON in `<code>`                                           | Theirs `packages/desktop/src/CellDetails.tsx:1-4`; ours `apps/web/src/app/app/grid-editor.tsx:858-864`                                        |
+| Virtualisation             | Rows and columns                                                                      | Rows, cursor pages                                             | Theirs `packages/desktop/src/gridVirtual.ts`, `useColumnWindow.ts`; ours `apps/web/src/app/app/grid-editor.tsx:88`                            |
+| Live cell updates          | Realtime broadcast                                                                    | Polling (1 s cell, 2 s bulk)                                   | Theirs `README.md:296-303`; ours `apps/web/src/app/app/grid-editor.tsx:274-343`                                                               |
+| CSV import / export        | Yes / yes                                                                             | API only / yes                                                 | Theirs `packages/desktop/src/ImportCsvModal.tsx`; ours `apps/web/src/app/app/csv-import-panel.tsx` (not mounted), `grid-editor.tsx:566`       |
+| Google Sheets import       | Scheduled, per-file OAuth                                                             | No                                                             | Theirs `docs/google-sheets.md`                                                                                                                |
+| CRM source                 | Attio, HubSpot pull-only sync wizard                                                  | HubSpot incremental contact source                             | Theirs `packages/desktop/src/cloud/CrmSyncWizard.tsx:1-4`; ours `docs/adr/0028-incremental-hubspot-contact-source.md`                         |
+| CRM writeback              | Via connector methods only                                                            | Durable HubSpot writebacks with loop suppression               | Ours `docs/adr/0014-durable-hubspot-writebacks.md`, `apps/web/src/app/app/writeback-panel.tsx`                                                |
+| Generic scheduled source   | Sheets and CRM only                                                                   | Scheduled HTTPS JSON with cursor pagination                    | Ours `docs/adr/0010-durable-scheduled-sources.md`                                                                                             |
+| Inbound webhook / push     | Signed inbound webhook per table (cloud)                                              | Token-scoped push ingestion, Airbyte destination               | Theirs `README.md:127-145`; ours `docs/adr/0023-token-scoped-push-ingestion.md`                                                               |
+| Outbound webhook           | Via HTTP column                                                                       | Signed durable deliveries with audit                           | Ours `docs/adr/0011-signed-webhook-deliveries.md`                                                                                             |
+| Social signals source      | Trigify signals → rows                                                                | No                                                             | Theirs `packages/desktop/src/SignalsModal.tsx:145`                                                                                            |
+| Cross-table lookup/push    | `table.lookup`, `table.push`                                                          | Workflow `write_table` destination                             | Theirs `docs/table-actions-plan.md`; ours `packages/domain/src/workflow-policy.ts:174`                                                        |
+| Dedupe                     | Table toggle on one key                                                               | Stable-key upsert on sources/push only                         | Theirs `packages/mcp/src/index.ts:526`, `DedupePopover.tsx`                                                                                   |
+| Visual workflows           | DAG: input, tool, AI, formula, HTTP, code, condition, output, sub-pipeline; versioned | DAG: trigger, enrich, filter, write table, webhook; versioned  | Theirs `packages/pipelines/src/schema.ts:20-93`; ours `packages/domain/src/workflow-policy.ts:157-181`                                        |
+| AI agent panel             | Claude Code, Codex, Cursor tabs                                                       | No                                                             | Theirs `README.md:197-207`; `raw-2-synced-grid.png`                                                                                           |
+| MCP server                 | ~40 tools, destructive ops need `confirm`                                             | No                                                             | Theirs `packages/mcp/src/index.ts:316-910`                                                                                                    |
+| CLI                        | Yes                                                                                   | No                                                             | Theirs `README.md:147-170`                                                                                                                    |
+| Agent skills per connector | `.skill.md` per extension                                                             | No                                                             | Theirs `extensions/*.skill.md`                                                                                                                |
+| Custom connectors          | JSON manifest upload                                                                  | Signed Wasm registry, Apache-2.0 SDK                           | Theirs `README.md:183-195`; ours `docs/adr/0022-*.md`, `0029-*.md`                                                                            |
+| Credential storage         | Local AES-256-GCM vault; workspace envelope keys                                      | Workspace envelope keys; master-key rotation                   | Theirs `README.md:304-314`; ours `docs/adr/0002-credential-boundary.md`, `0044-*.md`                                                          |
+| Egress safety              | SSRF guard                                                                            | Fixed host policy, DNS pinning, private-net block              | Theirs `packages/engine/src/ssrf.ts`; ours `packages/connectors/src/guarded-egress.ts`, `hunter.ts:69`                                        |
+| Multiplayer / presence     | Yes (cloud)                                                                           | Removed in fork-first commit `a2ef647`                         | Theirs `packages/desktop/src/gridPresence.ts`; ours `git show a2ef647 --stat`                                                                 |
+| Share link                 | Yes                                                                                   | No                                                             | Theirs `packages/mcp/src/index.ts:910`, `cloud/ShareModal.tsx`                                                                                |
+| Schema archive / restore   | Delete only                                                                           | Previewed archive with restore                                 | Ours `docs/adr/0019-recoverable-schema-lifecycle.md` (UI not mounted)                                                                         |
+| Type conversion            | Not found                                                                             | Previewed atomic conversion                                    | Ours `docs/adr/0030-*.md`                                                                                                                     |
+| Kubernetes / Helm          | No                                                                                    | Yes                                                            | Ours `deploy/helm/byok-grid/`                                                                                                                 |
+| Pricing                    | Free local; cloud $20/$40/$99 per seat, metered "cloud actions"                       | Free, self-host                                                | Live home page text; competitor `README.md:276-294`                                                                                           |
+| Licence                    | FSL-1.1-MIT (non-compete, MIT after 2 years)                                          | AGPL-3.0 app; Apache-2.0 SDK                                   | Theirs `LICENSE`; ours `LICENSE`, `package.json`                                                                                              |
+| Telemetry                  | PostHog                                                                               | Not found in app UI                                            | Theirs `posthog-setup-report.md`, build manifest `/ingest/*`                                                                                  |
 
 ## UI/UX gap
 
@@ -300,22 +300,22 @@ Most of these wins are invisible today, because the UI does not expose them.
 
 Impact: H/M/L. Effort: S (days), M (1–3 weeks), L (more than 3 weeks).
 
-| Rank | Gap | Impact | Effort | Notes |
-| --- | --- | --- | --- | --- |
-| 1 | Orphaned UI: formula, waterfall, HTTP column, saved views, CSV import, schema archive, purge | H | S | Mount in `apps/web/src/app/app/page.tsx`. No backend work. |
-| 2 | App shell: sidebar, grid-first layout, right rail for config | H | M | Replace the stacked page. |
-| 3 | Agent surface: MCP server, CLI, in-app agent | H | M | No equivalent today. |
-| 4 | Column catalog, edit column, sample preview ("try on 5 rows") | H | M | Uses existing connector manifests. |
-| 5 | Grid interaction: keyboard, header menus, hide/pin, cell detail with JSON-to-column | H | M | Catch-up work. |
-| 6 | Connector breadth (email finders, verifiers, people/company data, sequencers) | H | M–L | Clean-room only. Use our SDK. |
-| 7 | AI providers: Anthropic, OpenRouter, local models | H | S–M | Only OpenAI today. |
-| 8 | Live updates instead of polling | M | M | SSE from the outbox. |
-| 9 | "Only run if" condition and run-table (left to right) | M | S | Domain policy exists for dependencies. |
-| 10 | Workflow node kinds: AI, condition expression, HTTP, sub-workflow | M | M | Extend `workflow-policy.ts`. |
-| 11 | Data-in paths: Google Sheets, Attio, unified "New table" chooser | M | M | |
-| 12 | Table dedupe toggle and cross-table lookup | M | S–M | |
-| 13 | Collaboration and share links | M | L | Removed by design in fork-first. |
-| 14 | Desktop app and auto-update | L | M | Self-host web is enough for now. |
+| Rank | Gap                                                                                          | Impact | Effort | Notes                                                      |
+| ---- | -------------------------------------------------------------------------------------------- | ------ | ------ | ---------------------------------------------------------- |
+| 1    | Orphaned UI: formula, waterfall, HTTP column, saved views, CSV import, schema archive, purge | H      | S      | Mount in `apps/web/src/app/app/page.tsx`. No backend work. |
+| 2    | App shell: sidebar, grid-first layout, right rail for config                                 | H      | M      | Replace the stacked page.                                  |
+| 3    | Agent surface: MCP server, CLI, in-app agent                                                 | H      | M      | No equivalent today.                                       |
+| 4    | Column catalog, edit column, sample preview ("try on 5 rows")                                | H      | M      | Uses existing connector manifests.                         |
+| 5    | Grid interaction: keyboard, header menus, hide/pin, cell detail with JSON-to-column          | H      | M      | Catch-up work.                                             |
+| 6    | Connector breadth (email finders, verifiers, people/company data, sequencers)                | H      | M–L    | Clean-room only. Use our SDK.                              |
+| 7    | AI providers: Anthropic, OpenRouter, local models                                            | H      | S–M    | Only OpenAI today.                                         |
+| 8    | Live updates instead of polling                                                              | M      | M      | SSE from the outbox.                                       |
+| 9    | "Only run if" condition and run-table (left to right)                                        | M      | S      | Domain policy exists for dependencies.                     |
+| 10   | Workflow node kinds: AI, condition expression, HTTP, sub-workflow                            | M      | M      | Extend `workflow-policy.ts`.                               |
+| 11   | Data-in paths: Google Sheets, Attio, unified "New table" chooser                             | M      | M      |                                                            |
+| 12   | Table dedupe toggle and cross-table lookup                                                   | M      | S–M    |                                                            |
+| 13   | Collaboration and share links                                                                | M      | L      | Removed by design in fork-first.                           |
+| 14   | Desktop app and auto-update                                                                  | L      | M      | Self-host web is enough for now.                           |
 
 ## "100x" strategy
 

@@ -21,7 +21,10 @@ export async function POST(request: Request, context: RouteContext) {
   if (body instanceof Response) return body;
   const parsed = evaluationSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: 'The evaluation request is invalid.' }, { status: 400 });
+    return Response.json(
+      { error: 'The evaluation request is invalid.' },
+      { status: 400 }
+    );
   }
   try {
     return Response.json(

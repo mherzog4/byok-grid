@@ -242,7 +242,8 @@ export async function processSqliteRowSettlement(
         });
       } catch (error) {
         // A false run condition is a deliberate skip, not a failed settlement.
-        if (!(error instanceof SqliteEnrichmentConditionNotMetError)) throw error;
+        if (!(error instanceof SqliteEnrichmentConditionNotMetError))
+          throw error;
       }
     }
     if (decision.columnIds.length > 0) {

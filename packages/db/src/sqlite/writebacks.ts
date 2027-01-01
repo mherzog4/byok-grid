@@ -425,7 +425,10 @@ export async function previewSqliteWritebackDelivery(
     workspaceId: input.workspaceId,
   });
   const [last] = await db
-    .select({ finishedAt: writebackDeliveries.finishedAt, payload: writebackDeliveries.payload })
+    .select({
+      finishedAt: writebackDeliveries.finishedAt,
+      payload: writebackDeliveries.payload,
+    })
     .from(writebackDeliveries)
     .where(
       and(
@@ -437,14 +440,20 @@ export async function previewSqliteWritebackDelivery(
     )
     .orderBy(desc(writebackDeliveries.createdAt))
     .limit(1);
-  const lastPayload = last ? writebackPayloadSchema.safeParse(last.payload) : null;
+  const lastPayload = last
+    ? writebackPayloadSchema.safeParse(last.payload)
+    : null;
   const before =
     lastPayload?.success && lastPayload.data.recordId === payload.recordId
       ? lastPayload.data.properties
       : {};
   const changes = Object.entries(payload.properties)
     .filter(([property, after]) => before[property] !== after)
-    .map(([property, after]) => ({ after, before: before[property] ?? null, property }));
+    .map(([property, after]) => ({
+      after,
+      before: before[property] ?? null,
+      property,
+    }));
   return {
     changes,
     lastSentAt: last?.finishedAt ?? null,

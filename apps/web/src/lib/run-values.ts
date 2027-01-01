@@ -25,7 +25,9 @@ export function deriveRunCellValue(run: {
       run.connectorId,
       run.connectorVersion
     )?.actions.find((candidate) => candidate.id === run.actionId);
-    return action ? extractConnectorCellValue(run.output, action.cellOutput) : null;
+    return action
+      ? extractConnectorCellValue(run.output, action.cellOutput)
+      : null;
   } catch {
     return null;
   }

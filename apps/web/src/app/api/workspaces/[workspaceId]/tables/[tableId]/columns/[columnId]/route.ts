@@ -41,7 +41,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (body instanceof Response) return body;
   const parsed = settingsSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: 'The column settings are invalid.' }, { status: 400 });
+    return Response.json(
+      { error: 'The column settings are invalid.' },
+      { status: 400 }
+    );
   }
   try {
     return Response.json(

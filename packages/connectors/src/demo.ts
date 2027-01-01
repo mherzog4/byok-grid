@@ -12,7 +12,9 @@ import { z } from 'zod';
  * data from a domain, with no network call and no credential. It lets a new
  * user see run status, previews, history, and evaluations before adding a key.
  */
-const inputSchema = z.strictObject({ domain: z.string().trim().min(1).max(253) });
+const inputSchema = z.strictObject({
+  domain: z.string().trim().min(1).max(253),
+});
 const outputSchema = z.strictObject({
   company: z.strictObject({
     domain: z.string(),
@@ -24,7 +26,14 @@ const outputSchema = z.strictObject({
   demo: z.literal(true),
 });
 
-const industries = ['Software', 'Retail', 'Logistics', 'Healthcare', 'Finance', 'Media'];
+const industries = [
+  'Software',
+  'Retail',
+  'Logistics',
+  'Healthcare',
+  'Finance',
+  'Media',
+];
 
 const lookupAction: ConnectorAction<
   z.infer<typeof inputSchema>,
@@ -32,7 +41,8 @@ const lookupAction: ConnectorAction<
   null
 > = {
   cellOutput: { valueType: 'json' },
-  description: 'Fake, deterministic company data for a domain. No network, no key, no cost.',
+  description:
+    'Fake, deterministic company data for a domain. No network, no key, no cost.',
   // ponytail: never contacted; the fixed-host policy only satisfies the manifest contract.
   hostPolicy: { hosts: ['demo.byok-grid.invalid'], kind: 'fixed' },
   inputFields: [
@@ -48,9 +58,16 @@ const lookupAction: ConnectorAction<
   name: 'Demo company lookup',
   outputSchema,
   async execute({ input }) {
-    const domain = input.domain.toLowerCase().replace(/^https?:\/\//, '').split('/')[0]!;
+    const domain = input.domain
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .split('/')[0]!;
     if (!domain.includes('.')) {
-      throw new ConnectorError('invalid_input', 'The demo needs a domain such as acme.com.', false);
+      throw new ConnectorError(
+        'invalid_input',
+        'The demo needs a domain such as acme.com.',
+        false
+      );
     }
     const digest = createHash('sha256').update(domain).digest();
     const base = domain.split('.')[0]!;
@@ -73,9 +90,11 @@ export const demoConnector = defineConnector({
   credentialName: 'No credential',
   credentialRequired: false,
   credentialSchema: z.null(),
-  description: 'Try enrichment in one minute: fake company data, no key, no network.',
+  description:
+    'Try enrichment in one minute: fake company data, no key, no network.',
   displayName: 'Demo data',
-  documentationUrl: 'https://github.com/mherzog4/byok-grid/blob/main/docs/AGENTS_AND_CLI.md',
+  documentationUrl:
+    'https://github.com/mherzog4/byok-grid/blob/main/docs/AGENTS_AND_CLI.md',
   id: 'demo',
   protocolVersion: CONNECTOR_PROTOCOL_VERSION,
   version: '1.0.0',

@@ -23,7 +23,9 @@ const ANTHROPIC_VERSION = '2026-10-21';
 const DEFAULT_MODEL = 'claude-haiku-5-5';
 
 const anthropicMessageSchema = z.looseObject({
-  content: z.array(z.looseObject({ text: z.string().optional(), type: z.string() })),
+  content: z.array(
+    z.looseObject({ text: z.string().optional(), type: z.string() })
+  ),
   id: z.string(),
   model: z.string(),
   usage: z
@@ -35,7 +37,11 @@ const anthropicMessageSchema = z.looseObject({
     .optional(),
 });
 
-const generateTextAction: ConnectorAction<LlmTextInput, LlmTextOutput, LlmApiKeyCredential> = {
+const generateTextAction: ConnectorAction<
+  LlmTextInput,
+  LlmTextOutput,
+  LlmApiKeyCredential
+> = {
   cellOutput: { path: ['text'], valueType: 'text' },
   description:
     'Generate one text enrichment with the Anthropic Messages API and your own API key.',
@@ -79,7 +85,8 @@ const generateTextAction: ConnectorAction<LlmTextInput, LlmTextOutput, LlmApiKey
       ? {
           inputTokens: parsed.data.usage.input_tokens,
           outputTokens: parsed.data.usage.output_tokens,
-          totalTokens: parsed.data.usage.input_tokens + parsed.data.usage.output_tokens,
+          totalTokens:
+            parsed.data.usage.input_tokens + parsed.data.usage.output_tokens,
         }
       : null;
     return {

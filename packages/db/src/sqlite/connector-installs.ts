@@ -4,7 +4,10 @@ import type { SqliteDatabase } from './client';
 import { SqliteGridAccessError } from './grid-errors';
 import { workspaceConnectorInstalls, workspaceMembers } from './schema';
 
-async function memberRole(db: SqliteDatabase, scope: { userId: string; workspaceId: string }) {
+async function memberRole(
+  db: SqliteDatabase,
+  scope: { userId: string; workspaceId: string }
+) {
   const [member] = await db
     .select({ role: workspaceMembers.role })
     .from(workspaceMembers)
@@ -15,7 +18,8 @@ async function memberRole(db: SqliteDatabase, scope: { userId: string; workspace
       )
     )
     .limit(1);
-  if (!member) throw new SqliteGridAccessError('The workspace is not accessible.');
+  if (!member)
+    throw new SqliteGridAccessError('The workspace is not accessible.');
   return member.role;
 }
 
@@ -34,10 +38,17 @@ export async function listSqliteConnectorInstalls(
 /** The caller checks that `connectorId` is a catalog entry of the signed registry. */
 export async function setSqliteConnectorInstalled(
   db: SqliteDatabase,
-  scope: { connectorId: string; installed: boolean; userId: string; workspaceId: string }
+  scope: {
+    connectorId: string;
+    installed: boolean;
+    userId: string;
+    workspaceId: string;
+  }
 ): Promise<void> {
   if (!hasWorkspacePermission(await memberRole(db, scope), 'schema.manage')) {
-    throw new SqliteGridAccessError('Only a workspace admin can install connectors.');
+    throw new SqliteGridAccessError(
+      'Only a workspace admin can install connectors.'
+    );
   }
   if (!scope.installed) {
     await db

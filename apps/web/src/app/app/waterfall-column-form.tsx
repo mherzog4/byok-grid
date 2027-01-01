@@ -17,7 +17,10 @@ export function WaterfallColumnForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [providerCount, setProviderCount] = useState(2);
-  const providerSlots = Array.from({ length: providerCount }, (_, index) => index + 1);
+  const providerSlots = Array.from(
+    { length: providerCount },
+    (_, index) => index + 1
+  );
   const sourceColumns = columns.filter((column) => column.kind !== 'function');
   const activeCredentials = credentials.filter(
     (credential) => !credential.revokedAt && credential.connectorId === 'http'
@@ -161,14 +164,18 @@ export function WaterfallColumnForm({
           <div className="waterfall-provider-count">
             <button
               disabled={providerCount >= 10}
-              onClick={() => setProviderCount((count) => Math.min(count + 1, 10))}
+              onClick={() =>
+                setProviderCount((count) => Math.min(count + 1, 10))
+              }
               type="button"
             >
               + Add provider
             </button>
             {providerCount > 2 ? (
               <button
-                onClick={() => setProviderCount((count) => Math.max(count - 1, 2))}
+                onClick={() =>
+                  setProviderCount((count) => Math.max(count - 1, 2))
+                }
                 type="button"
               >
                 Remove last provider

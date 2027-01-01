@@ -38,7 +38,11 @@ export function ConnectorColumnForm({
   const initialAction =
     actions.find(({ unsupportedReason }) => !unsupportedReason) ?? actions[0];
   const [selection, setSelection] = useState(
-    initialSelection && actions.some(({ action, connector }) => `${connector.id}:${action.id}` === initialSelection)
+    initialSelection &&
+      actions.some(
+        ({ action, connector }) =>
+          `${connector.id}:${action.id}` === initialSelection
+      )
       ? initialSelection
       : initialAction
         ? `${initialAction.connector.id}:${initialAction.action.id}`

@@ -47,10 +47,14 @@ export async function askSqliteTable(
   await getSqliteGridSnapshot(db, scope, { limit: 1 });
   const question = scope.question.trim();
   if (question.length === 0 || question.length > 2_000) {
-    throw new SqliteGridValidationError('A question needs 1 to 2,000 characters.');
+    throw new SqliteGridValidationError(
+      'A question needs 1 to 2,000 characters.'
+    );
   }
   if (!isLlmTextConnector(scope.connectorId)) {
-    throw new SqliteGridValidationError('Choose an AI provider to answer the question.');
+    throw new SqliteGridValidationError(
+      'Choose an AI provider to answer the question.'
+    );
   }
   await requireSqliteConnectorExecutionAllowed(db, scope.workspaceId, {
     artifactSha256: null,
@@ -74,7 +78,9 @@ export async function askSqliteTable(
           .limit(1)
       : [];
     if (!credential) {
-      throw new SqliteGridValidationError('The AI credential is missing or revoked.');
+      throw new SqliteGridValidationError(
+        'The AI credential is missing or revoked.'
+      );
     }
   }
   return withSqliteWriteTransaction(db, async (tx) => {
@@ -82,7 +88,8 @@ export async function askSqliteTable(
       .insert(assistantQuestions)
       .values({
         connectorId: scope.connectorId,
-        credentialId: scope.connectorId === 'local_model' ? null : scope.credentialId,
+        credentialId:
+          scope.connectorId === 'local_model' ? null : scope.credentialId,
         question,
         tableId: scope.tableId,
         userId: scope.userId,
@@ -157,12 +164,20 @@ export async function startSqliteAssistantQuestion(
   });
   if (!claimed) return null;
   if (!claimed.userId) {
-    await failSqliteAssistantQuestion(db, input, 'The asking user no longer exists.');
+    await failSqliteAssistantQuestion(
+      db,
+      input,
+      'The asking user no longer exists.'
+    );
     return null;
   }
   const snapshot = await getSqliteGridSnapshot(
     db,
-    { tableId: claimed.tableId, userId: claimed.userId, workspaceId: claimed.workspaceId },
+    {
+      tableId: claimed.tableId,
+      userId: claimed.userId,
+      workspaceId: claimed.workspaceId,
+    },
     { limit: 200 }
   );
   const header = snapshot.columns.map((column) => column.name);
@@ -202,7 +217,11 @@ export async function startSqliteAssistantQuestion(
         .limit(1)
     : [];
   if (claimed.credentialId && !credential) {
-    await failSqliteAssistantQuestion(db, input, 'The AI credential is missing or revoked.');
+    await failSqliteAssistantQuestion(
+      db,
+      input,
+      'The AI credential is missing or revoked.'
+    );
     return null;
   }
   const [workspaceKey] = await db
@@ -246,7 +265,11 @@ export async function failSqliteAssistantQuestion(
 ): Promise<void> {
   await db
     .update(assistantQuestions)
-    .set({ errorMessage: message.slice(0, 500), status: 'failed', updatedAt: new Date() })
+    .set({
+      errorMessage: message.slice(0, 500),
+      status: 'failed',
+      updatedAt: new Date(),
+    })
     .where(
       and(
         eq(assistantQuestions.id, input.questionId),
@@ -257,11 +280,14 @@ export async function failSqliteAssistantQuestion(
 
 function formatCell(value: CellValue | undefined): string {
   if (!value || value.type === 'empty') return '';
-  const text = value.type === 'json' ? JSON.stringify(value.value) : String(value.value);
+  const text =
+    value.type === 'json' ? JSON.stringify(value.value) : String(value.value);
   return text.replace(/[\t\n\r]+/g, ' ').slice(0, 500);
 }
 
-function toSummary(item: typeof assistantQuestions.$inferSelect): SqliteAssistantQuestion {
+function toSummary(
+  item: typeof assistantQuestions.$inferSelect
+): SqliteAssistantQuestion {
   return {
     answer: item.answer,
     connectorId: item.connectorId,

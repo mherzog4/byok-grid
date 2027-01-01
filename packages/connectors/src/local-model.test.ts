@@ -11,11 +11,19 @@ afterEach(() => vi.unstubAllGlobals());
 describe('local model connector', () => {
   it('is absent unless the operator configures a clean http(s) URL', () => {
     expect(readLocalModelBaseUrl({})).toBeNull();
-    expect(readLocalModelBaseUrl({ BYOK_GRID_LOCAL_MODEL_URL: 'http://127.0.0.1:11434/v1' })?.href).toBe(
-      'http://127.0.0.1:11434/v1/'
-    );
-    expect(() => readLocalModelBaseUrl({ BYOK_GRID_LOCAL_MODEL_URL: 'file:///etc/passwd' })).toThrow();
-    expect(() => readLocalModelBaseUrl({ BYOK_GRID_LOCAL_MODEL_URL: 'http://u:p@127.0.0.1/v1' })).toThrow();
+    expect(
+      readLocalModelBaseUrl({
+        BYOK_GRID_LOCAL_MODEL_URL: 'http://127.0.0.1:11434/v1',
+      })?.href
+    ).toBe('http://127.0.0.1:11434/v1/');
+    expect(() =>
+      readLocalModelBaseUrl({ BYOK_GRID_LOCAL_MODEL_URL: 'file:///etc/passwd' })
+    ).toThrow();
+    expect(() =>
+      readLocalModelBaseUrl({
+        BYOK_GRID_LOCAL_MODEL_URL: 'http://u:p@127.0.0.1/v1',
+      })
+    ).toThrow();
   });
 
   it('reaches only the configured origin', async () => {
@@ -25,8 +33,12 @@ describe('local model connector', () => {
     const egress = createLocalModelEgressFetch(base);
     await egress('http://127.0.0.1:11434/v1/chat/completions');
     expect(upstream).toHaveBeenCalledOnce();
-    await expect(egress('http://169.254.169.254/latest/meta-data')).rejects.toMatchObject({ code: 'policy' });
-    await expect(egress('http://127.0.0.1:6379/')).rejects.toMatchObject({ code: 'policy' });
+    await expect(
+      egress('http://169.254.169.254/latest/meta-data')
+    ).rejects.toMatchObject({ code: 'policy' });
+    await expect(egress('http://127.0.0.1:6379/')).rejects.toMatchObject({
+      code: 'policy',
+    });
     expect(upstream).toHaveBeenCalledOnce();
   });
 

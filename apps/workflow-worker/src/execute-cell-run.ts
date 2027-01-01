@@ -173,7 +173,8 @@ export async function executeSqliteCellRun(
               ),
               // Only the operator-configured local model may reach a private address.
               fetch:
-                execution.run.connectorId === 'local_model' && localModelEgressFetch
+                execution.run.connectorId === 'local_model' &&
+                localModelEgressFetch
                   ? localModelEgressFetch
                   : fetchImpl,
               idempotencyKey: execution.run.id,

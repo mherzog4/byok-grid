@@ -14,14 +14,20 @@ const isObject = (value: unknown): value is Json =>
  * lookup column can call: an absolute https server, no path parameters, and
  * at least one query parameter. Header/auth setup stays with the credential.
  */
-export function listOpenApiLookupOperations(document: unknown): OpenApiLookupOperation[] {
+export function listOpenApiLookupOperations(
+  document: unknown
+): OpenApiLookupOperation[] {
   if (!isObject(document) || !isObject(document.paths)) return [];
-  const server = Array.isArray(document.servers) ? document.servers.find(isObject) : undefined;
-  const serverUrl = typeof server?.url === 'string' ? server.url.replace(/\/+$/, '') : '';
+  const server = Array.isArray(document.servers)
+    ? document.servers.find(isObject)
+    : undefined;
+  const serverUrl =
+    typeof server?.url === 'string' ? server.url.replace(/\/+$/, '') : '';
   if (!serverUrl.startsWith('https://')) return [];
-  const refs = isObject(document.components) && isObject(document.components.parameters)
-    ? document.components.parameters
-    : {};
+  const refs =
+    isObject(document.components) && isObject(document.components.parameters)
+      ? document.components.parameters
+      : {};
   const resolve = (parameter: unknown): Json | undefined => {
     if (!isObject(parameter)) return undefined;
     if (typeof parameter.$ref !== 'string') return parameter;
@@ -36,9 +42,14 @@ export function listOpenApiLookupOperations(document: unknown): OpenApiLookupOpe
       ...(Array.isArray(item.get.parameters) ? item.get.parameters : []),
     ]
       .map(resolve)
-      .filter((parameter) => parameter?.in === 'query' && typeof parameter.name === 'string');
+      .filter(
+        (parameter) =>
+          parameter?.in === 'query' && typeof parameter.name === 'string'
+      );
     if (parameters.length === 0) continue;
-    const preferred = parameters.find((parameter) => parameter?.required === true) ?? parameters[0]!;
+    const preferred =
+      parameters.find((parameter) => parameter?.required === true) ??
+      parameters[0]!;
     const summary =
       typeof item.get.summary === 'string'
         ? item.get.summary

@@ -22,7 +22,10 @@ export async function GET(request: Request, context: RouteContext) {
     const history = await getSqliteCellHistory(sqliteDb, scope);
     return Response.json({
       ...history,
-      runs: history.runs.map((run) => ({ ...run, value: deriveRunCellValue(run) })),
+      runs: history.runs.map((run) => ({
+        ...run,
+        value: deriveRunCellValue(run),
+      })),
     });
   } catch (error) {
     return gridErrorResponse(error, request);
@@ -42,7 +45,10 @@ export async function POST(request: Request, context: RouteContext) {
   if (body instanceof Response) return body;
   const parsed = restoreSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: 'The restore request is invalid.' }, { status: 400 });
+    return Response.json(
+      { error: 'The restore request is invalid.' },
+      { status: 400 }
+    );
   }
   try {
     const scope = { ...(await context.params), userId: user.id };

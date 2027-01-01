@@ -2343,8 +2343,13 @@ export const providerBudgets = sqliteTable(
     ...sqliteTimestamps(),
   },
   (table) => [
-    primaryKey({ columns: [table.workspaceId, table.connectorId, table.period] }),
-    check('provider_budgets_valid_period', sql`${table.period} in ('day', 'month')`),
+    primaryKey({
+      columns: [table.workspaceId, table.connectorId, table.period],
+    }),
+    check(
+      'provider_budgets_valid_period',
+      sql`${table.period} in ('day', 'month')`
+    ),
     check(
       'provider_budgets_positive_limits',
       sql`(${table.maxRequests} is null or ${table.maxRequests} >= 0) and (${table.maxTokens} is null or ${table.maxTokens} >= 0)`
@@ -2365,12 +2370,16 @@ export const assistantQuestions = sqliteTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     tableId: text('table_id').notNull(),
-    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    userId: text('user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     credentialId: text('credential_id'),
     connectorId: text('connector_id').notNull(),
     question: text('question').notNull(),
     answer: text('answer'),
-    status: text('status', { enum: ['queued', 'running', 'succeeded', 'failed'] })
+    status: text('status', {
+      enum: ['queued', 'running', 'succeeded', 'failed'],
+    })
       .notNull()
       .default('queued'),
     errorMessage: text('error_message'),

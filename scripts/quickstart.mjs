@@ -15,20 +15,35 @@ if (!existsSync(envFile)) {
   const dataDir = path.join(root, 'data');
   mkdirSync(dataDir, { recursive: true });
   const template = readFileSync(path.join(root, '.env.example'), 'utf8')
-    .replace(/^BYOK_GRID_MASTER_KEY=$/m, `BYOK_GRID_MASTER_KEY=${randomBytes(32).toString('base64')}`)
+    .replace(
+      /^BYOK_GRID_MASTER_KEY=$/m,
+      `BYOK_GRID_MASTER_KEY=${randomBytes(32).toString('base64')}`
+    )
     .replace(/^BYOK_GRID_PUBLIC_URL=$/m, `BYOK_GRID_PUBLIC_URL=${baseUrl}`)
     // Absolute path: the web app, worker, and migrator run from different directories.
-    .replace(/^SQLITE_DATABASE_URL=.*$/m, `SQLITE_DATABASE_URL=file:${path.join(dataDir, 'byok-grid.sqlite')}`);
+    .replace(
+      /^SQLITE_DATABASE_URL=.*$/m,
+      `SQLITE_DATABASE_URL=file:${path.join(dataDir, 'byok-grid.sqlite')}`
+    );
   writeFileSync(envFile, template, { mode: 0o600 });
   console.log('Created .env with a new local master key.');
 }
 loadEnvFile(envFile);
 
-const migrate = spawnSync('npm', ['run', 'db:migrate'], { cwd: root, env: process.env, stdio: 'inherit' });
+const migrate = spawnSync('npm', ['run', 'db:migrate'], {
+  cwd: root,
+  env: process.env,
+  stdio: 'inherit',
+});
 if (migrate.status !== 0) process.exit(migrate.status ?? 1);
 
 // detached: the app gets its own process group, so stop() reaches turbo, next, and the worker.
-const app = spawn('npm', ['run', 'dev:workflows'], { cwd: root, detached: true, env: process.env, stdio: 'inherit' });
+const app = spawn('npm', ['run', 'dev:workflows'], {
+  cwd: root,
+  detached: true,
+  env: process.env,
+  stdio: 'inherit',
+});
 const stop = () => {
   try {
     process.kill(-app.pid, 'SIGINT');
@@ -45,8 +60,12 @@ try {
   stop();
   process.exit(1);
 }
-await seedSample().catch((error) => console.error(`Sample data was not added: ${error.message}`));
-console.log(`\nbyok-grid is ready: ${baseUrl}/app\nThe "Demo data" column runs with no key. Click Run, or "Try 5 rows".\n`);
+await seedSample().catch((error) =>
+  console.error(`Sample data was not added: ${error.message}`)
+);
+console.log(
+  `\nbyok-grid is ready: ${baseUrl}/app\nThe "Demo data" column runs with no key. Click Run, or "Try 5 rows".\n`
+);
 
 async function waitForHealth() {
   for (let attempt = 0; attempt < 120; attempt += 1) {
@@ -61,10 +80,16 @@ async function waitForHealth() {
 async function api(method, route, body) {
   const response = await fetch(`${baseUrl}${route}`, {
     method,
-    ...(body ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}),
+    ...(body
+      ? {
+          body: JSON.stringify(body),
+          headers: { 'content-type': 'application/json' },
+        }
+      : {}),
   });
   const json = await response.json();
-  if (!response.ok) throw new Error(json.error ?? `HTTP ${response.status} on ${route}`);
+  if (!response.ok)
+    throw new Error(json.error ?? `HTTP ${response.status} on ${route}`);
   return json;
 }
 
@@ -76,8 +101,17 @@ async function seedSample() {
   if (snapshot.rows.length > 0) return; // only seed an empty starter table
   const domain =
     snapshot.columns.find((column) => /domain/i.test(column.name)) ??
-    (await api('POST', `${base}/columns/input`, { name: 'Domain', valueType: 'text' }));
-  for (const value of ['acme.com', 'globex.com', 'initech.com', 'umbrella.com', 'hooli.com']) {
+    (await api('POST', `${base}/columns/input`, {
+      name: 'Domain',
+      valueType: 'text',
+    }));
+  for (const value of [
+    'acme.com',
+    'globex.com',
+    'initech.com',
+    'umbrella.com',
+    'hooli.com',
+  ]) {
     const row = await api('POST', `${base}/rows`, {});
     await api('PUT', `${base}/rows/${row.id}/cells/${domain.id}`, {
       expectedVersion: 0,

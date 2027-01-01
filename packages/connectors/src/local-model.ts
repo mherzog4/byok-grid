@@ -49,7 +49,11 @@ const DEFAULT_MODEL = 'llama3.2';
 
 const chatCompletionSchema = z.looseObject({
   choices: z
-    .array(z.looseObject({ message: z.looseObject({ content: z.string().nullable().optional() }) }))
+    .array(
+      z.looseObject({
+        message: z.looseObject({ content: z.string().nullable().optional() }),
+      })
+    )
     .min(1),
   id: z.string().optional(),
   model: z.string().optional(),
@@ -64,56 +68,68 @@ const chatCompletionSchema = z.looseObject({
 });
 
 export function createLocalModelConnector(baseUrl: URL) {
-  const generateTextAction: ConnectorAction<LlmTextInput, LlmTextOutput, null> = {
-    cellOutput: { path: ['text'], valueType: 'text' },
-    description:
-      'Generate one text enrichment with a model on your own machine or network. No data leaves the configured host.',
-    hostPolicy: { hosts: [baseUrl.hostname.toLowerCase()], kind: 'fixed' },
-    inputFields: llmTextInputFields('local', DEFAULT_MODEL),
-    inputSchema: llmTextInputSchema(DEFAULT_MODEL),
-    name: 'Generate Text',
-    outputSchema: llmTextOutputSchema,
-    async execute({ context, input }) {
-      const payload = await postLlmJson({
-        body: {
-          max_tokens: input.max_output_tokens,
-          messages: [
-            ...(input.instructions ? [{ content: input.instructions, role: 'system' }] : []),
-            { content: input.prompt, role: 'user' },
-          ],
-          model: input.model,
-          stream: false,
-        },
-        fetch: context.fetch,
-        headers: {},
-        maxResponseBytes: context.maxResponseBytes,
-        provider: 'The local model',
-        signal: context.abortSignal,
-        url: new URL('chat/completions', baseUrl).toString(),
-      });
-      const parsed = chatCompletionSchema.safeParse(payload);
-      if (!parsed.success) {
-        throw new ConnectorError('upstream', 'The local model returned an invalid chat completion.', false, {
-          cause: parsed.error,
+  const generateTextAction: ConnectorAction<LlmTextInput, LlmTextOutput, null> =
+    {
+      cellOutput: { path: ['text'], valueType: 'text' },
+      description:
+        'Generate one text enrichment with a model on your own machine or network. No data leaves the configured host.',
+      hostPolicy: { hosts: [baseUrl.hostname.toLowerCase()], kind: 'fixed' },
+      inputFields: llmTextInputFields('local', DEFAULT_MODEL),
+      inputSchema: llmTextInputSchema(DEFAULT_MODEL),
+      name: 'Generate Text',
+      outputSchema: llmTextOutputSchema,
+      async execute({ context, input }) {
+        const payload = await postLlmJson({
+          body: {
+            max_tokens: input.max_output_tokens,
+            messages: [
+              ...(input.instructions
+                ? [{ content: input.instructions, role: 'system' }]
+                : []),
+              { content: input.prompt, role: 'user' },
+            ],
+            model: input.model,
+            stream: false,
+          },
+          fetch: context.fetch,
+          headers: {},
+          maxResponseBytes: context.maxResponseBytes,
+          provider: 'The local model',
+          signal: context.abortSignal,
+          url: new URL('chat/completions', baseUrl).toString(),
         });
-      }
-      const usage = parsed.data.usage
-        ? {
-            inputTokens: parsed.data.usage.prompt_tokens,
-            outputTokens: parsed.data.usage.completion_tokens,
-            totalTokens:
-              parsed.data.usage.total_tokens ??
-              parsed.data.usage.prompt_tokens + parsed.data.usage.completion_tokens,
-          }
-        : null;
-      return {
-        model: parsed.data.model ?? input.model,
-        responseId: parsed.data.id ?? context.idempotencyKey,
-        text: requireLlmText('The local model', parsed.data.choices[0]?.message.content ?? ''),
-        usage,
-      };
-    },
-  };
+        const parsed = chatCompletionSchema.safeParse(payload);
+        if (!parsed.success) {
+          throw new ConnectorError(
+            'upstream',
+            'The local model returned an invalid chat completion.',
+            false,
+            {
+              cause: parsed.error,
+            }
+          );
+        }
+        const usage = parsed.data.usage
+          ? {
+              inputTokens: parsed.data.usage.prompt_tokens,
+              outputTokens: parsed.data.usage.completion_tokens,
+              totalTokens:
+                parsed.data.usage.total_tokens ??
+                parsed.data.usage.prompt_tokens +
+                  parsed.data.usage.completion_tokens,
+            }
+          : null;
+        return {
+          model: parsed.data.model ?? input.model,
+          responseId: parsed.data.id ?? context.idempotencyKey,
+          text: requireLlmText(
+            'The local model',
+            parsed.data.choices[0]?.message.content ?? ''
+          ),
+          usage,
+        };
+      },
+    };
 
   return defineConnector({
     actions: { generate_text: generateTextAction },
@@ -123,7 +139,8 @@ export function createLocalModelConnector(baseUrl: URL) {
     credentialSchema: z.null(),
     description: `Generate row-level AI enrichments with a local OpenAI-compatible model at ${baseUrl.origin}. Zero marginal cost; rows stay on your network.`,
     displayName: 'Local model',
-    documentationUrl: 'https://github.com/ollama/ollama/blob/main/docs/openai.md',
+    documentationUrl:
+      'https://github.com/ollama/ollama/blob/main/docs/openai.md',
     id: 'local_model',
     protocolVersion: CONNECTOR_PROTOCOL_VERSION,
     version: '1.0.0',
@@ -134,7 +151,9 @@ export function createLocalModelConnector(baseUrl: URL) {
  * Fetch for the local model only: allows exactly the configured origin and
  * refuses every other destination, including redirects.
  */
-export function createLocalModelEgressFetch(baseUrl: URL): typeof globalThis.fetch {
+export function createLocalModelEgressFetch(
+  baseUrl: URL
+): typeof globalThis.fetch {
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.origin !== baseUrl.origin) {

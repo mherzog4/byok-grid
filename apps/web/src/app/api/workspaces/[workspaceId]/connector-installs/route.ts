@@ -1,5 +1,8 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { listSqliteConnectorInstalls, setSqliteConnectorInstalled } from '@byok-grid/db';
+import {
+  listSqliteConnectorInstalls,
+  setSqliteConnectorInstalled,
+} from '@byok-grid/db';
 import { loadSandboxConnectorRegistry } from '@byok-grid/connectors';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
@@ -14,7 +17,10 @@ export async function GET(request: Request, context: RouteContext) {
   if (!user) return Response.json({ error: 'Unauthorized.' }, { status: 401 });
   try {
     return Response.json(
-      await listSqliteConnectorInstalls(sqliteDb, { ...(await context.params), userId: user.id })
+      await listSqliteConnectorInstalls(sqliteDb, {
+        ...(await context.params),
+        userId: user.id,
+      })
     );
   } catch (error) {
     return gridErrorResponse(error, request);
@@ -34,10 +40,14 @@ export async function PUT(request: Request, context: RouteContext) {
   if (body instanceof Response) return body;
   const parsed = installSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: 'The install request is invalid.' }, { status: 400 });
+    return Response.json(
+      { error: 'The install request is invalid.' },
+      { status: 400 }
+    );
   }
   const available = loadSandboxConnectorRegistry().some(
-    (connector) => connector.catalog && connector.manifest.id === parsed.data.connectorId
+    (connector) =>
+      connector.catalog && connector.manifest.id === parsed.data.connectorId
   );
   if (parsed.data.installed && !available) {
     return Response.json(

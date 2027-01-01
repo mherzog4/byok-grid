@@ -38,7 +38,8 @@ export function ColumnSettingsForm({
       ''
   );
   const [settings, setSettings] = useState<ColumnSettings>();
-  const [operator, setOperator] = useState<RunCondition['operator']>('is_not_empty');
+  const [operator, setOperator] =
+    useState<RunCondition['operator']>('is_not_empty');
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const base = `/api/workspaces/${workspaceId}/tables/${tableId}/columns/${columnId}`;
@@ -47,7 +48,10 @@ export function ColumnSettingsForm({
     if (!columnId) return;
     let cancelled = false;
     fetch(base)
-      .then((response) => response.json() as Promise<ColumnSettings & { error?: string }>)
+      .then(
+        (response) =>
+          response.json() as Promise<ColumnSettings & { error?: string }>
+      )
       .then((body) => {
         if (cancelled) return;
         if (body.error) return setError(body.error);
@@ -55,7 +59,9 @@ export function ColumnSettingsForm({
         setOperator(body.runCondition?.operator ?? 'is_not_empty');
         setError(undefined);
       })
-      .catch(() => !cancelled && setError('The column settings could not be loaded.'));
+      .catch(
+        () => !cancelled && setError('The column settings could not be loaded.')
+      );
     return () => {
       cancelled = true;
     };
@@ -66,10 +72,16 @@ export function ColumnSettingsForm({
     if (!settings) return;
     const data = new FormData(event.currentTarget);
     const conditionColumnId = String(data.get('conditionColumnId') ?? '');
-    const body: Record<string, unknown> = { name: String(data.get('name') ?? '') };
+    const body: Record<string, unknown> = {
+      name: String(data.get('name') ?? ''),
+    };
     if (settings.editable) {
       body.runCondition = conditionColumnId
-        ? { columnId: conditionColumnId, operator, value: String(data.get('conditionValue') ?? '') }
+        ? {
+            columnId: conditionColumnId,
+            operator,
+            value: String(data.get('conditionValue') ?? ''),
+          }
         : null;
       body.literalInputs = Object.fromEntries(
         Object.entries(settings.literalInputs).map(([key, original]) => {
@@ -91,7 +103,9 @@ export function ColumnSettingsForm({
       method: 'PATCH',
     });
     if (response.ok) return window.location.reload();
-    const failure = (await response.json().catch(() => ({}))) as { error?: string };
+    const failure = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
     setError(failure.error ?? 'The column could not be saved.');
     setPending(false);
   }
@@ -106,12 +120,23 @@ export function ColumnSettingsForm({
           <p className="eyebrow">EDIT COLUMN</p>
           <h2>Change a column</h2>
         </div>
-        <p>Rename a column, change its prompt or model, or let it run only on matching rows.</p>
+        <p>
+          Rename a column, change its prompt or model, or let it run only on
+          matching rows.
+        </p>
       </div>
-      <form className="enrichment-form" key={`${columnId}:${settings?.name ?? ''}`} method="post" onSubmit={save}>
+      <form
+        className="enrichment-form"
+        key={`${columnId}:${settings?.name ?? ''}`}
+        method="post"
+        onSubmit={save}
+      >
         <label>
           Column
-          <select onChange={(event) => setColumnId(event.target.value)} value={columnId}>
+          <select
+            onChange={(event) => setColumnId(event.target.value)}
+            value={columnId}
+          >
             {columns.map((column) => (
               <option key={column.id} value={column.id}>
                 {column.name}
@@ -123,13 +148,21 @@ export function ColumnSettingsForm({
           <>
             <label>
               Name
-              <input defaultValue={settings.name} maxLength={120} name="name" required />
+              <input
+                defaultValue={settings.name}
+                maxLength={120}
+                name="name"
+                required
+              />
             </label>
             {settings.editable ? (
               <>
                 <fieldset className="run-condition-fields">
                   <legend>Only run if</legend>
-                  <select defaultValue={settings.runCondition?.columnId ?? ''} name="conditionColumnId">
+                  <select
+                    defaultValue={settings.runCondition?.columnId ?? ''}
+                    name="conditionColumnId"
+                  >
                     <option value="">Every row (no condition)</option>
                     {otherColumns.map((column) => (
                       <option key={column.id} value={column.id}>
@@ -138,7 +171,11 @@ export function ColumnSettingsForm({
                     ))}
                   </select>
                   <select
-                    onChange={(event) => setOperator(event.target.value as RunCondition['operator'])}
+                    onChange={(event) =>
+                      setOperator(
+                        event.target.value as RunCondition['operator']
+                      )
+                    }
                     value={operator}
                   >
                     {operators.map(([value, label]) => (
@@ -147,7 +184,8 @@ export function ColumnSettingsForm({
                       </option>
                     ))}
                   </select>
-                  {operator === 'is_empty' || operator === 'is_not_empty' ? null : (
+                  {operator === 'is_empty' ||
+                  operator === 'is_not_empty' ? null : (
                     <input
                       defaultValue={settings.runCondition?.value ?? ''}
                       maxLength={500}
@@ -156,21 +194,33 @@ export function ColumnSettingsForm({
                       required
                     />
                   )}
-                  <small>A row that does not match is skipped. It costs nothing.</small>
+                  <small>
+                    A row that does not match is skipped. It costs nothing.
+                  </small>
                 </fieldset>
                 {Object.entries(settings.literalInputs).map(([key, value]) => (
                   <label key={key}>
                     {key}
                     <textarea
-                      defaultValue={typeof value === 'string' ? value : JSON.stringify(value)}
+                      defaultValue={
+                        typeof value === 'string'
+                          ? value
+                          : JSON.stringify(value)
+                      }
                       name={`literal:${key}`}
-                      rows={key.includes('prompt') || key.includes('instruction') ? 4 : 1}
+                      rows={
+                        key.includes('prompt') || key.includes('instruction')
+                          ? 4
+                          : 1
+                      }
                     />
                   </label>
                 ))}
               </>
             ) : (
-              <p className="muted">Only the name of this column type can change here.</p>
+              <p className="muted">
+                Only the name of this column type can change here.
+              </p>
             )}
             <button disabled={pending} type="submit">
               {pending ? 'Saving…' : 'Save column'}

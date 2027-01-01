@@ -89,7 +89,10 @@ describe('SQLite run insights', () => {
       rowId: row.id,
       value: { type: 'text', value: 'Acme' },
     });
-    const masterKey = parseMasterKey('insights-v1', randomBytes(32).toString('base64'));
+    const masterKey = parseMasterKey(
+      'insights-v1',
+      randomBytes(32).toString('base64')
+    );
     const credential = await createSqliteEncryptedCredential(handle.db, {
       connectorId: 'openai',
       masterKey,
@@ -130,7 +133,11 @@ describe('SQLite run insights', () => {
           model: 'gpt-5.6-luna',
           responseId: randomUUID(),
           text,
-          usage: { inputTokens: tokens - 1, outputTokens: 1, totalTokens: tokens },
+          usage: {
+            inputTokens: tokens - 1,
+            outputTokens: 1,
+            totalTokens: tokens,
+          },
         },
         value: { type: 'text', value: text },
       });
@@ -226,13 +233,22 @@ describe('SQLite run insights', () => {
     });
     await run('B2B', 5);
     expect(
-      await checkSqliteProviderBudget(handle.db, { connectorId: 'openai', workspaceId })
+      await checkSqliteProviderBudget(handle.db, {
+        connectorId: 'openai',
+        workspaceId,
+      })
     ).toBeNull();
     await run('B2B', 5);
     expect(
-      await checkSqliteProviderBudget(handle.db, { connectorId: 'openai', workspaceId })
+      await checkSqliteProviderBudget(handle.db, {
+        connectorId: 'openai',
+        workspaceId,
+      })
     ).toMatch(/request budget/);
-    const spend = await listSqliteProviderSpend(handle.db, { userId, workspaceId });
+    const spend = await listSqliteProviderSpend(handle.db, {
+      userId,
+      workspaceId,
+    });
     expect(spend).toContainEqual({
       budget: { maxRequests: 1, maxTokens: null },
       connectorId: 'openai',
@@ -243,10 +259,15 @@ describe('SQLite run insights', () => {
 
     // Retries are provider requests too: a run with 3 attempts counts 3 times.
     await handle.client.execute(
-      "update cell_runs set attempt = 3 where rowid = (select min(rowid) from cell_runs)"
+      'update cell_runs set attempt = 3 where rowid = (select min(rowid) from cell_runs)'
     );
-    const afterRetries = await listSqliteProviderSpend(handle.db, { userId, workspaceId });
-    expect(afterRetries.find((item) => item.period === 'day')?.requests).toBe(4);
+    const afterRetries = await listSqliteProviderSpend(handle.db, {
+      userId,
+      workspaceId,
+    });
+    expect(afterRetries.find((item) => item.period === 'day')?.requests).toBe(
+      4
+    );
   });
 
   it('measures waterfall providers and applies a new order', async () => {
@@ -256,11 +277,26 @@ describe('SQLite run insights', () => {
       inputColumnId: table.firstColumn.id,
       name: 'Domain waterfall',
       providers: [
-        { baseUrl: 'https://a.example.test/', credentialId: null, name: 'A', queryParameter: 'q', resultPath: 'body.x' },
-        { baseUrl: 'https://b.example.test/', credentialId: null, name: 'B', queryParameter: 'q', resultPath: 'body.x' },
+        {
+          baseUrl: 'https://a.example.test/',
+          credentialId: null,
+          name: 'A',
+          queryParameter: 'q',
+          resultPath: 'body.x',
+        },
+        {
+          baseUrl: 'https://b.example.test/',
+          credentialId: null,
+          name: 'B',
+          queryParameter: 'q',
+          resultPath: 'body.x',
+        },
       ],
     });
-    const before = await getSqliteWaterfallInsights(handle.db, { ...scope, columnId: waterfall.id });
+    const before = await getSqliteWaterfallInsights(handle.db, {
+      ...scope,
+      columnId: waterfall.id,
+    });
     const [a, b] = before.currentOrder as [string, string];
     for (let index = 0; index < 25; index += 1) {
       const queued = await queueSqliteEnrichmentCellRun(handle.db, {
@@ -284,27 +320,46 @@ describe('SQLite run insights', () => {
         value: { type: 'json', value: { ok: true } },
       });
     }
-    const insights = await getSqliteWaterfallInsights(handle.db, { ...scope, columnId: waterfall.id });
-    expect(insights.providers.find((item) => item.providerId === b)).toMatchObject({ attempts: 25, matches: 25 });
+    const insights = await getSqliteWaterfallInsights(handle.db, {
+      ...scope,
+      columnId: waterfall.id,
+    });
+    expect(
+      insights.providers.find((item) => item.providerId === b)
+    ).toMatchObject({ attempts: 25, matches: 25 });
     expect(insights.suggestedOrder).toEqual([b, a]);
     await reorderSqliteWaterfallProviders(handle.db, {
       ...scope,
       columnId: waterfall.id,
       providerIds: insights.suggestedOrder,
     });
-    const reordered = await getSqliteWaterfallInsights(handle.db, { ...scope, columnId: waterfall.id });
+    const reordered = await getSqliteWaterfallInsights(handle.db, {
+      ...scope,
+      columnId: waterfall.id,
+    });
     expect(reordered.currentOrder).toEqual([b, a]);
 
     // Waterfall columns take a run condition too, and keep the new order.
     await updateSqliteColumnSettings(handle.db, {
       ...scope,
       columnId: waterfall.id,
-      runCondition: { columnId: table.firstColumn.id, operator: 'is_empty', value: '' },
+      runCondition: {
+        columnId: table.firstColumn.id,
+        operator: 'is_empty',
+        value: '',
+      },
     });
     await expect(
-      queueSqliteEnrichmentCellRun(handle.db, { ...scope, columnId: waterfall.id, rowId: row.id })
+      queueSqliteEnrichmentCellRun(handle.db, {
+        ...scope,
+        columnId: waterfall.id,
+        rowId: row.id,
+      })
     ).rejects.toBeInstanceOf(SqliteEnrichmentConditionNotMetError);
-    const afterCondition = await getSqliteWaterfallInsights(handle.db, { ...scope, columnId: waterfall.id });
+    const afterCondition = await getSqliteWaterfallInsights(handle.db, {
+      ...scope,
+      columnId: waterfall.id,
+    });
     expect(afterCondition.currentOrder).toEqual([b, a]);
 
     // 25 waterfall runs with 2 provider attempts each = 50 HTTP requests.
@@ -316,10 +371,18 @@ describe('SQLite run insights', () => {
       userId,
       workspaceId,
     });
-    const spend = await listSqliteProviderSpend(handle.db, { userId, workspaceId });
-    expect(spend.find((item) => item.connectorId === 'http')?.requests).toBe(50);
+    const spend = await listSqliteProviderSpend(handle.db, {
+      userId,
+      workspaceId,
+    });
+    expect(spend.find((item) => item.connectorId === 'http')?.requests).toBe(
+      50
+    );
     expect(
-      await checkSqliteProviderBudget(handle.db, { connectorId: 'http', workspaceId })
+      await checkSqliteProviderBudget(handle.db, {
+        connectorId: 'http',
+        workspaceId,
+      })
     ).toBeNull();
     await setSqliteProviderBudget(handle.db, {
       connectorId: 'http',
@@ -330,7 +393,10 @@ describe('SQLite run insights', () => {
       workspaceId,
     });
     expect(
-      await checkSqliteProviderBudget(handle.db, { connectorId: 'http', workspaceId })
+      await checkSqliteProviderBudget(handle.db, {
+        connectorId: 'http',
+        workspaceId,
+      })
     ).toMatch(/request budget/);
     await expect(
       updateSqliteColumnSettings(handle.db, {
@@ -348,17 +414,29 @@ describe('SQLite run insights', () => {
       columnId: column.id,
       literalInputs: { model: 'gpt-5.6-sol' },
       name: 'Segment v2',
-      runCondition: { columnId: table.firstColumn.id, operator: 'equals', value: 'globex' },
+      runCondition: {
+        columnId: table.firstColumn.id,
+        operator: 'equals',
+        value: 'globex',
+      },
     });
     expect(updated.name).toBe('Segment v2');
     await expect(
-      queueSqliteEnrichmentCellRun(handle.db, { ...scope, columnId: column.id, rowId: row.id })
+      queueSqliteEnrichmentCellRun(handle.db, {
+        ...scope,
+        columnId: column.id,
+        rowId: row.id,
+      })
     ).rejects.toBeInstanceOf(SqliteEnrichmentConditionNotMetError);
 
     await updateSqliteColumnSettings(handle.db, {
       ...scope,
       columnId: column.id,
-      runCondition: { columnId: table.firstColumn.id, operator: 'equals', value: 'ACME' },
+      runCondition: {
+        columnId: table.firstColumn.id,
+        operator: 'equals',
+        value: 'ACME',
+      },
     });
     const queued = await queueSqliteEnrichmentCellRun(handle.db, {
       ...scope,
@@ -366,9 +444,14 @@ describe('SQLite run insights', () => {
       rowId: row.id,
     });
     const [stored] = await handle.client
-      .execute({ args: [queued.runId], sql: 'select input from cell_runs where id = ?' })
+      .execute({
+        args: [queued.runId],
+        sql: 'select input from cell_runs where id = ?',
+      })
       .then((result) => result.rows);
-    expect(JSON.parse(String(stored?.input))).toMatchObject({ model: 'gpt-5.6-sol' });
+    expect(JSON.parse(String(stored?.input))).toMatchObject({
+      model: 'gpt-5.6-sol',
+    });
 
     await expect(
       updateSqliteColumnSettings(handle.db, {
@@ -378,7 +461,11 @@ describe('SQLite run insights', () => {
       })
     ).rejects.toThrow('not an editable literal input');
     await expect(
-      updateSqliteColumnSettings(handle.db, { ...scope, columnId: column.id, name: 'Company' })
+      updateSqliteColumnSettings(handle.db, {
+        ...scope,
+        columnId: column.id,
+        name: 'Company',
+      })
     ).rejects.toBeInstanceOf(SqliteGridConflictError);
   });
 
@@ -394,9 +481,11 @@ describe('SQLite run insights', () => {
     expect(asked.status).toBe('queued');
     const outbox = await handle.client.execute({
       args: [asked.id],
-      sql: "select event_type from outbox_events where aggregate_id = ?",
+      sql: 'select event_type from outbox_events where aggregate_id = ?',
     });
-    expect(outbox.rows[0]?.event_type).toBe('table.assistant_question_requested');
+    expect(outbox.rows[0]?.event_type).toBe(
+      'table.assistant_question_requested'
+    );
 
     const execution = await startSqliteAssistantQuestion(handle.db, {
       questionId: asked.id,
@@ -404,10 +493,15 @@ describe('SQLite run insights', () => {
     });
     expect(execution?.credential?.id).toBe(credential.id);
     expect(execution?.prompt).toContain('Acme');
-    expect(execution?.prompt).toContain('Question: Which companies are listed?');
+    expect(execution?.prompt).toContain(
+      'Question: Which companies are listed?'
+    );
     // A second claim is a no-op: the question is already running.
     expect(
-      await startSqliteAssistantQuestion(handle.db, { questionId: asked.id, workspaceId })
+      await startSqliteAssistantQuestion(handle.db, {
+        questionId: asked.id,
+        workspaceId,
+      })
     ).toBeNull();
 
     await completeSqliteAssistantQuestion(handle.db, {
@@ -417,7 +511,11 @@ describe('SQLite run insights', () => {
       workspaceId,
     });
     const [answered] = await listSqliteAssistantQuestions(handle.db, scope);
-    expect(answered).toMatchObject({ answer: 'Acme.', status: 'succeeded', totalTokens: 40 });
+    expect(answered).toMatchObject({
+      answer: 'Acme.',
+      status: 'succeeded',
+      totalTokens: 40,
+    });
 
     await setSqliteProviderBudget(handle.db, {
       connectorId: 'openai',
@@ -428,7 +526,10 @@ describe('SQLite run insights', () => {
       workspaceId,
     });
     expect(
-      await checkSqliteProviderBudget(handle.db, { connectorId: 'openai', workspaceId })
+      await checkSqliteProviderBudget(handle.db, {
+        connectorId: 'openai',
+        workspaceId,
+      })
     ).toContain('token budget');
 
     await expect(
@@ -461,13 +562,30 @@ describe('SQLite run insights', () => {
 
   it('installs and removes a community connector for one workspace', async () => {
     const scope = { userId, workspaceId };
-    await setSqliteConnectorInstalled(handle.db, { ...scope, connectorId: 'acme_people', installed: true });
-    await setSqliteConnectorInstalled(handle.db, { ...scope, connectorId: 'acme_people', installed: true });
-    expect(await listSqliteConnectorInstalls(handle.db, scope)).toEqual(['acme_people']);
-    await setSqliteConnectorInstalled(handle.db, { ...scope, connectorId: 'acme_people', installed: false });
+    await setSqliteConnectorInstalled(handle.db, {
+      ...scope,
+      connectorId: 'acme_people',
+      installed: true,
+    });
+    await setSqliteConnectorInstalled(handle.db, {
+      ...scope,
+      connectorId: 'acme_people',
+      installed: true,
+    });
+    expect(await listSqliteConnectorInstalls(handle.db, scope)).toEqual([
+      'acme_people',
+    ]);
+    await setSqliteConnectorInstalled(handle.db, {
+      ...scope,
+      connectorId: 'acme_people',
+      installed: false,
+    });
     expect(await listSqliteConnectorInstalls(handle.db, scope)).toEqual([]);
     await expect(
-      listSqliteConnectorInstalls(handle.db, { userId: '00000000-0000-4000-8000-000000000799', workspaceId })
+      listSqliteConnectorInstalls(handle.db, {
+        userId: '00000000-0000-4000-8000-000000000799',
+        workspaceId,
+      })
     ).rejects.toThrow('not accessible');
   });
 });

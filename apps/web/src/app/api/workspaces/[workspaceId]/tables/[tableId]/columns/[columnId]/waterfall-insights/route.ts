@@ -26,7 +26,9 @@ export async function GET(request: Request, context: RouteContext) {
   }
 }
 
-const reorderSchema = z.object({ providerIds: z.array(z.uuid()).min(2).max(10) });
+const reorderSchema = z.object({
+  providerIds: z.array(z.uuid()).min(2).max(10),
+});
 
 /** Applies a provider order, usually the suggested one from GET. */
 export async function PUT(request: Request, context: RouteContext) {
@@ -36,7 +38,10 @@ export async function PUT(request: Request, context: RouteContext) {
   if (body instanceof Response) return body;
   const parsed = reorderSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: 'The provider order is invalid.' }, { status: 400 });
+    return Response.json(
+      { error: 'The provider order is invalid.' },
+      { status: 400 }
+    );
   }
   try {
     return Response.json(

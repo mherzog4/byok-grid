@@ -141,7 +141,11 @@ const builtInConnectorRegistry = [
 export const builtInConnectorManifests: readonly ConnectorManifest[] =
   builtInConnectorRegistry.map(({ manifest }) => manifest);
 
-const llmTextConnectors = [openAIConnector, anthropicConnector, openRouterConnector] as const;
+const llmTextConnectors = [
+  openAIConnector,
+  anthropicConnector,
+  openRouterConnector,
+] as const;
 
 const previousBuiltInVersions = new Map([
   ['http', '1.0.0'],
@@ -401,7 +405,10 @@ export async function executeBuiltInAction(args: {
       input: args.input,
     });
   }
-  if (args.connectorId === demoConnector.id && args.actionId === 'company_lookup') {
+  if (
+    args.connectorId === demoConnector.id &&
+    args.actionId === 'company_lookup'
+  ) {
     return executeAction({
       action: demoConnector.actions.company_lookup,
       context: args.context,
