@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+repo_root="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 chart_dir="${1:-deploy/helm/byok-grid}"
 default_render="$(mktemp)"
 full_render="$(mktemp)"
@@ -11,6 +12,8 @@ egress_render="$(mktemp)"
 trap 'rm -f "$default_render" "$full_render" "$digest_manifest" "$digest_values" "$digest_render" "$egress_render"' EXIT
 
 helm lint --strict "$chart_dir"
+test -f "$chart_dir/LICENSE"
+cmp -s "$repo_root/LICENSE" "$chart_dir/LICENSE"
 helm template byok-grid "$chart_dir" --namespace byok-grid >"$default_render"
 helm template byok-grid-full "$chart_dir" \
   --namespace byok-grid \

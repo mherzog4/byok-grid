@@ -2,6 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-08-01
+- Licensing update: 2027-01-01. The Apache-2.0 destination license recorded
+  below is superseded by the repository-wide MIT relicense. The optional
+  Airbyte adapter boundary remains.
 
 ## Context
 

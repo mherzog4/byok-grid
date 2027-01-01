@@ -1,12 +1,12 @@
 # `@byok-grid/connector-sdk`
 
-Apache-2.0-licensed protocol types and runtime helpers for BYOK Grid
+MIT-licensed protocol types and runtime helpers for BYOK Grid
 connectors. A connector declares strict credential, input, and output schemas;
 network policy; user-facing input bindings; and one or more executable actions.
 
 The SDK deliberately has no database, queue, Next.js, or provider dependency.
 Provider packages can therefore be developed and tested independently from the
-AGPL application. Protocol 1.1 supports row-varying column bindings and
+application. Protocol 1.1 supports row-varying column bindings and
 column-wide JSON literal bindings. Protocol 1.2 requires typed result semantics
 and a typed cell-output projection while retaining each action's full validated
 response for provenance. Protocol 1.1 manifests remain readable with the legacy
@@ -35,4 +35,4 @@ installation mechanism.
 
 `npm run build` emits ESM, declarations, declaration maps, and source maps to
 `dist`. The package publishes only those artifacts, this README, and the full
-Apache-2.0 license.
+MIT license.

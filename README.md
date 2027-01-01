@@ -36,7 +36,7 @@ status; supported stable versions and security support are defined in
   ciphertext;
 - a hardened HTTPS connector with host allowlists, bounded responses, and
   stable idempotency keys;
-- an Apache-2.0 versioned connector SDK with serializable JSON Schema
+- an MIT-licensed versioned connector SDK with serializable JSON Schema
   manifests, fixed provider host policies, column and literal input bindings,
   and typed grid outputs;
 - an optional publisher-signed, digest-pinned Wasmtime community-connector
@@ -67,7 +67,7 @@ status; supported stable versions and security support are defined in
 - token-scoped push ingestion for Airbyte or any ELT tool, with bounded bodies,
   exact-request idempotency, SQLite capability-scoped staging, ordered durable
   application, stable-key upserts, one-time tokens, and revocation;
-- a separately Apache-2.0-licensed Airbyte destination image implementing
+- an MIT-licensed Airbyte destination image implementing
   `spec`, authenticated `check`, batched `write`, safe HTTP retry, nested-value
   normalization, and application-complete state acknowledgement;
 - an optional non-root ClickHouse analytics projector with strict terminal
@@ -140,9 +140,9 @@ format supports richer editors later.
   internal PostgreSQL database belongs to Hatchet and is not application data.
 - **TypeScript workers** decrypt credentials just in time and execute trusted
   connectors outside the web request lifecycle.
-- **The connector SDK** separates Apache-2.0 manifests and execution contracts
-  from the AGPL application; installed provider actions define their own fixed
-  egress hosts.
+- **The connector SDK** provides MIT-licensed manifests and execution contracts
+  that stay independent of the application runtime; installed provider actions
+  define their own fixed egress hosts.
 - **Community connectors** execute in an optional Wasmtime sidecar without host
   imports. They describe HTTP effects that the guarded Node worker performs;
   installation requires an administrator-trusted Ed25519 publisher signature
@@ -444,3 +444,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a change and the
 Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 Suspected vulnerabilities must follow the private process in
 [SECURITY.md](SECURITY.md), never a public issue.
+
+## License
+
+BYOK Grid is licensed under the [MIT License](LICENSE). The same MIT terms
+apply to the application, connector SDK, connector packages, Airbyte
+destination, Helm chart, and container images.

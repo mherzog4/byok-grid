@@ -1,7 +1,7 @@
 # Release process
 
 BYOK Grid uses one application version for the repository and Helm chart. The
-Apache-licensed connector SDK keeps an independent package version. Tagged
+MIT-licensed connector SDK keeps an independent package version. Tagged
 application releases publish seven multi-platform GHCR images, a Helm chart,
 the connector SDK package, checksums, an exact image-digest manifest, and the
 validated fourteen-record image-smoke manifest.

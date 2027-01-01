@@ -1,10 +1,10 @@
 {
   "name": "@byok-grid/airbyte-destination",
   "version": "0.1.0",
-  "description": "Apache-2.0 Airbyte destination adapter for BYOK Grid push ingestion.",
+  "description": "MIT Airbyte destination adapter for BYOK Grid push ingestion.",
   "private": true,
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "bin": {
     "byok-grid-airbyte-destination": "./dist/cli.js"
   },
