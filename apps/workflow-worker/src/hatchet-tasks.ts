@@ -1,4 +1,5 @@
 import {
+  assistantQuestionInputSchema,
   bulkRunInputSchema,
   cellRunInputSchema,
   csvImportInputSchema,
@@ -9,6 +10,10 @@ import {
   workflowRunDispatchInputSchema,
   writebackDeliveryInputSchema,
 } from '@byok-grid/domain';
+import {
+  answerSqliteAssistantQuestion,
+  MAXIMUM_ASSISTANT_QUESTION_RETRIES,
+} from './answer-assistant-question';
 import {
   applySqliteCsvImport,
   MAXIMUM_CSV_IMPORT_RETRIES,
@@ -123,6 +128,16 @@ const executeSqliteWebhookDeliveryTask = workflowHatchet.task({
     ),
 });
 
+const answerSqliteAssistantQuestionTask = workflowHatchet.task({
+  name: 'answer-sqlite-assistant-question',
+  retries: MAXIMUM_ASSISTANT_QUESTION_RETRIES,
+  executionTimeout: '2m',
+  idempotency: idempotency('input.questionId', 7 * 86_400_000),
+  inputValidator: assistantQuestionInputSchema,
+  fn: (input) =>
+    answerSqliteAssistantQuestion(assistantQuestionInputSchema.parse(input)),
+});
+
 const executeSqliteWritebackDeliveryTask = workflowHatchet.task({
   name: 'execute-sqlite-writeback-delivery',
   retries: MAXIMUM_WRITEBACK_RETRIES,
@@ -169,6 +184,7 @@ export const hatchetTasks = [
   executeSqliteCellRunTask,
   executeSqliteSourceRunTask,
   executeSqliteWebhookDeliveryTask,
+  answerSqliteAssistantQuestionTask,
   executeSqliteWritebackDeliveryTask,
   processSqliteRowSettlementTask,
 ];

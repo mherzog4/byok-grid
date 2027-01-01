@@ -5,6 +5,7 @@ import { outboxEvents } from './schema';
 export const DISPATCHABLE_OUTBOX_EVENT_TYPES = [
   'cell.run_requested',
   'column.bulk_run_requested',
+  'table.assistant_question_requested',
   'table.csv_import_requested',
   'table.ingestion_batch_requested',
   'table.row_settled',

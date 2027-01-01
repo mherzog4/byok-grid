@@ -2,6 +2,211 @@
   {
     "actions": [
       {
+        "cellOutput": { "path": ["text"], "valueType": "text" },
+        "description": "Generate one text enrichment with the Anthropic Messages API and your own API key.",
+        "hostPolicy": { "hosts": ["api.anthropic.com"], "kind": "fixed" },
+        "id": "generate_text",
+        "inputFields": [
+          {
+            "description": "A text cell containing the row-specific prompt. Use a formula column to combine multiple fields.",
+            "key": "prompt",
+            "label": "Prompt column",
+            "required": true,
+            "source": "column"
+          },
+          {
+            "defaultValue": "claude-haiku-5-5",
+            "description": "A Claude model available to your key.",
+            "key": "model",
+            "label": "Model",
+            "required": true,
+            "source": "literal",
+            "valueType": "text"
+          },
+          {
+            "description": "Optional instructions applied consistently to every row in this column.",
+            "key": "instructions",
+            "label": "Instructions",
+            "multiline": true,
+            "required": false,
+            "source": "literal",
+            "valueType": "text"
+          },
+          {
+            "defaultValue": 1024,
+            "description": "Maximum generated tokens for each row.",
+            "key": "max_output_tokens",
+            "label": "Maximum output tokens",
+            "required": true,
+            "source": "literal",
+            "valueType": "number"
+          }
+        ],
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "instructions": {
+              "maxLength": 10000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "max_output_tokens": {
+              "default": 1024,
+              "maximum": 32768,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "model": {
+              "default": "claude-haiku-5-5",
+              "pattern": "^[A-Za-z0-9~][A-Za-z0-9._:/~-]{0,127}$",
+              "type": "string"
+            },
+            "prompt": { "maxLength": 100000, "minLength": 1, "type": "string" }
+          },
+          "required": ["max_output_tokens", "model", "prompt"],
+          "type": "object"
+        },
+        "name": "Generate Text",
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "model": { "type": "string" },
+            "responseId": { "type": "string" },
+            "text": { "type": "string" },
+            "usage": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "inputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["inputTokens", "outputTokens", "totalTokens"],
+                  "type": "object"
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["model", "responseId", "text", "usage"],
+          "type": "object"
+        },
+        "resultSemantics": { "kind": "always_match" }
+      }
+    ],
+    "category": "ai",
+    "credentialName": "Anthropic API key",
+    "credentialRequired": true,
+    "credentialSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": { "maxLength": 512, "minLength": 1, "type": "string" }
+      },
+      "required": ["apiKey"],
+      "type": "object"
+    },
+    "description": "Generate row-level AI enrichments with Claude through the Messages API using your own Anthropic key.",
+    "displayName": "Anthropic",
+    "documentationUrl": "https://docs.claude.com/en/api/messages",
+    "id": "anthropic",
+    "manifestSha256": "83ea3e9b96b4bfd2dea41bf9fa6153b6974e49e490b208b58e0947ad8fe7b6bf",
+    "protocolVersion": "1.2",
+    "version": "1.0.0"
+  },
+  {
+    "actions": [
+      {
+        "cellOutput": { "valueType": "json" },
+        "description": "Fake, deterministic company data for a domain. No network, no key, no cost.",
+        "hostPolicy": { "hosts": ["demo.byok-grid.invalid"], "kind": "fixed" },
+        "id": "company_lookup",
+        "inputFields": [
+          {
+            "description": "A text cell with a company domain, such as acme.com.",
+            "key": "domain",
+            "label": "Domain column",
+            "required": true,
+            "source": "column"
+          }
+        ],
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "domain": { "maxLength": 253, "minLength": 1, "type": "string" }
+          },
+          "required": ["domain"],
+          "type": "object"
+        },
+        "name": "Demo company lookup",
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "company": {
+              "additionalProperties": false,
+              "properties": {
+                "domain": { "type": "string" },
+                "employees": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "industry": { "type": "string" },
+                "name": { "type": "string" },
+                "segment": { "enum": ["B2B", "B2C"], "type": "string" }
+              },
+              "required": [
+                "domain",
+                "employees",
+                "industry",
+                "name",
+                "segment"
+              ],
+              "type": "object"
+            },
+            "demo": { "const": true, "type": "boolean" }
+          },
+          "required": ["company", "demo"],
+          "type": "object"
+        },
+        "resultSemantics": { "kind": "always_match" }
+      }
+    ],
+    "category": "data",
+    "credentialName": "No credential",
+    "credentialRequired": false,
+    "credentialSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "null"
+    },
+    "description": "Try enrichment in one minute: fake company data, no key, no network.",
+    "displayName": "Demo data",
+    "documentationUrl": "https://github.com/mherzog4/byok-grid/blob/main/docs/AGENTS_AND_CLI.md",
+    "id": "demo",
+    "manifestSha256": "4f6a19821ba36bed8c06845ee69a9d14c6c3786c1ab2baf15d27053b953e8c5a",
+    "protocolVersion": "1.2",
+    "version": "1.0.0"
+  },
+  {
+    "actions": [
+      {
         "cellOutput": { "valueType": "json" },
         "description": "Call a credential-free HTTPS URL with optional stored auth.",
         "hostPolicy": { "kind": "runtime" },
@@ -587,5 +792,135 @@
     "manifestSha256": "9091f411eb22f14dd39f7a6ddaf694d168658c527052e0cb83af00f1a6114c11",
     "protocolVersion": "1.2",
     "version": "1.1.0"
+  },
+  {
+    "actions": [
+      {
+        "cellOutput": { "path": ["text"], "valueType": "text" },
+        "description": "Generate one text enrichment with any OpenRouter model and your own OpenRouter key.",
+        "hostPolicy": { "hosts": ["openrouter.ai"], "kind": "fixed" },
+        "id": "generate_text",
+        "inputFields": [
+          {
+            "description": "A text cell containing the row-specific prompt. Use a formula column to combine multiple fields.",
+            "key": "prompt",
+            "label": "Prompt column",
+            "required": true,
+            "source": "column"
+          },
+          {
+            "defaultValue": "anthropic/claude-haiku-5-5",
+            "description": "A OpenRouter model available to your key.",
+            "key": "model",
+            "label": "Model",
+            "required": true,
+            "source": "literal",
+            "valueType": "text"
+          },
+          {
+            "description": "Optional instructions applied consistently to every row in this column.",
+            "key": "instructions",
+            "label": "Instructions",
+            "multiline": true,
+            "required": false,
+            "source": "literal",
+            "valueType": "text"
+          },
+          {
+            "defaultValue": 1024,
+            "description": "Maximum generated tokens for each row.",
+            "key": "max_output_tokens",
+            "label": "Maximum output tokens",
+            "required": true,
+            "source": "literal",
+            "valueType": "number"
+          }
+        ],
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "instructions": {
+              "maxLength": 10000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "max_output_tokens": {
+              "default": 1024,
+              "maximum": 32768,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "model": {
+              "default": "anthropic/claude-haiku-5-5",
+              "pattern": "^[A-Za-z0-9~][A-Za-z0-9._:/~-]{0,127}$",
+              "type": "string"
+            },
+            "prompt": { "maxLength": 100000, "minLength": 1, "type": "string" }
+          },
+          "required": ["max_output_tokens", "model", "prompt"],
+          "type": "object"
+        },
+        "name": "Generate Text",
+        "outputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "model": { "type": "string" },
+            "responseId": { "type": "string" },
+            "text": { "type": "string" },
+            "usage": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "inputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "totalTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["inputTokens", "outputTokens", "totalTokens"],
+                  "type": "object"
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["model", "responseId", "text", "usage"],
+          "type": "object"
+        },
+        "resultSemantics": { "kind": "always_match" }
+      }
+    ],
+    "category": "ai",
+    "credentialName": "OpenRouter API key",
+    "credentialRequired": true,
+    "credentialSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": { "maxLength": 512, "minLength": 1, "type": "string" }
+      },
+      "required": ["apiKey"],
+      "type": "object"
+    },
+    "description": "Generate row-level AI enrichments with hundreds of models through OpenRouter using your own key.",
+    "displayName": "OpenRouter",
+    "documentationUrl": "https://openrouter.ai/docs/api/reference/overview",
+    "id": "openrouter",
+    "manifestSha256": "50af75186cdadad68ac5aa074f3a054803d18108634beabbf35f2c0281c56f90",
+    "protocolVersion": "1.2",
+    "version": "1.0.0"
   }
 ]

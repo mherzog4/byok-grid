@@ -29,6 +29,10 @@
     "test": {
       "dependsOn": ["^build"],
       "env": [
+        "BYOK_GRID_ADDITIONAL_MASTER_KEYS",
+        "BYOK_GRID_MASTER_KEY",
+        "BYOK_GRID_MASTER_KEY_ID",
+        "HATCHET_CLIENT_TOKEN",
         "RLS_DATABASE_URL",
         "RLS_WORKER_DATABASE_URL",
         "RUN_NETWORK_E2E",
