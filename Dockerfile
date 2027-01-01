@@ -18,7 +18,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM ${DEBIAN_IMAGE} AS connector-runner
 RUN apt-get update && \
   apt-get install --only-upgrade --yes --no-install-recommends \
-    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && \
+    bsdutils libblkid1 libc-bin libc6 libmount1 \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g \
+    libsmartcols1 libuuid1 libzstd1 login mount passwd \
+    util-linux util-linux-extra zlib1g && \
   rm -rf /var/lib/apt/lists/*
 COPY --from=connector-runner-builder /tmp/connector-runner /usr/local/bin/connector-runner
 
@@ -53,7 +56,10 @@ RUN --mount=type=cache,target=/root/.npm \
 FROM ${NODE_IMAGE} AS node-runtime
 RUN apt-get update && \
   apt-get install --only-upgrade --yes --no-install-recommends \
-    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && \
+    bsdutils libblkid1 libc-bin libc6 libmount1 \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g \
+    libsmartcols1 libuuid1 libzstd1 login mount passwd \
+    util-linux util-linux-extra zlib1g && \
   rm -rf /var/lib/apt/lists/* && \
   rm -rf /usr/local/lib/node_modules/npm && \
   rm -f /usr/local/bin/npm /usr/local/bin/npx
