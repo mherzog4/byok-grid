@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "xstate": "5.33.4",
+    "xstate": "5.33.5",
     "zod": "4.6.7"
   }
 }
