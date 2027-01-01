@@ -389,6 +389,44 @@ describe('multi-architecture release image smoke', () => {
     });
   });
 
+  it('upgrades installed Debian security packages in both runtime bases', () => {
+    const dockerfile = readFileSync('Dockerfile', 'utf8');
+    const securityPackages = [
+      'bsdutils',
+      'libblkid1',
+      'libc-bin',
+      'libc6',
+      'libmount1',
+      'libpam-modules',
+      'libpam-modules-bin',
+      'libpam-runtime',
+      'libpam0g',
+      'libsmartcols1',
+      'libuuid1',
+      'libzstd1',
+      'login',
+      'mount',
+      'passwd',
+      'util-linux',
+      'util-linux-extra',
+      'zlib1g',
+    ];
+    for (const target of ['node-runtime', 'connector-runner']) {
+      const upgrade =
+        /apt-get install --only-upgrade --yes --no-install-recommends \\\n([\s\S]*?) &&/u.exec(
+          dockerStage(dockerfile, target)
+        );
+      assert.ok(upgrade, `${target}: missing targeted security upgrades`);
+      const packages = upgrade[1].replaceAll('\\\n', ' ').trim().split(/\s+/u);
+      for (const name of securityPackages) {
+        assert.ok(
+          packages.includes(name),
+          `${target}: missing upgrade ${name}`
+        );
+      }
+    }
+  });
+
   it('keeps the release matrix and workflow smoke contract closed', () => {
     assert.equal(releaseImages.schemaVersion, 1);
     assert.deepEqual(releaseTargets.sort(), [
