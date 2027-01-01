@@ -1,6 +1,10 @@
 'use client';
 
 import type { CredentialMetadata, GridSnapshot } from '@byok-grid/db';
+import {
+  listOpenApiLookupOperations,
+  type OpenApiLookupOperation,
+} from '@byok-grid/domain';
 import { type FormEvent, useState } from 'react';
 
 export function EnrichmentColumnForm({
@@ -16,6 +20,20 @@ export function EnrichmentColumnForm({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const [operations, setOperations] = useState<OpenApiLookupOperation[]>([]);
+  const [imported, setImported] = useState<OpenApiLookupOperation>();
+  const [specText, setSpecText] = useState('');
+
+  function readSpec() {
+    try {
+      const found = listOpenApiLookupOperations(JSON.parse(specText));
+      setOperations(found);
+      setImported(found[0]);
+      setError(found.length ? undefined : 'The spec has no https GET lookup with a query parameter.');
+    } catch {
+      setError('Paste an OpenAPI 3 document in JSON format.');
+    }
+  }
   const inputColumns = columns.filter((column) => column.kind !== 'function');
   const activeCredentials = credentials.filter(
     (credential) => !credential.revokedAt && credential.connectorId === 'http'
@@ -65,14 +83,51 @@ export function EnrichmentColumnForm({
         </div>
         <p>The source value is appended as one query parameter per run.</p>
       </div>
-      <form className="enrichment-form" method="post" onSubmit={create}>
+      <details className="openapi-import">
+        <summary>Import from an OpenAPI spec</summary>
+        <textarea
+          aria-label="OpenAPI JSON"
+          onChange={(event) => setSpecText(event.target.value)}
+          placeholder='{"openapi":"3.1.0","servers":[{"url":"https://…"}],"paths":{…}}'
+          rows={4}
+          value={specText}
+        />
+        <button onClick={readSpec} type="button">
+          Read spec
+        </button>
+        {operations.length > 0 ? (
+          <select
+            aria-label="Operation"
+            onChange={(event) => setImported(operations[Number(event.target.value)])}
+            value={imported ? operations.indexOf(imported) : 0}
+          >
+            {operations.map((operation, index) => (
+              <option key={operation.label} value={index}>
+                {operation.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </details>
+      <form
+        className="enrichment-form"
+        key={imported?.label ?? 'manual'}
+        method="post"
+        onSubmit={create}
+      >
         <label>
           Column name
-          <input name="name" placeholder="Firmographics" required />
+          <input
+            defaultValue={imported?.label.split(' · ')[1] ?? ''}
+            name="name"
+            placeholder="Firmographics"
+            required
+          />
         </label>
         <label>
           HTTPS endpoint
           <input
+            defaultValue={imported?.baseUrl ?? ''}
             name="baseUrl"
             placeholder="https://api.example.com/company"
             required
@@ -91,7 +146,12 @@ export function EnrichmentColumnForm({
         </label>
         <label>
           Query parameter
-          <input name="queryParameter" placeholder="domain" required />
+          <input
+            defaultValue={imported?.queryParameter ?? ''}
+            name="queryParameter"
+            placeholder="domain"
+            required
+          />
         </label>
         <label>
           Credential

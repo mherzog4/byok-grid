@@ -15,6 +15,7 @@ export function ConnectorColumnForm({
   columns,
   connectors,
   credentials,
+  initialSelection,
   readiness,
   tableId,
   workspaceId,
@@ -22,6 +23,7 @@ export function ConnectorColumnForm({
   columns: SqliteGridSnapshot['columns'];
   connectors: readonly ConnectorCapability[];
   credentials: SqliteCredentialMetadata[];
+  initialSelection?: string | undefined;
   readiness: ConnectorActionReadiness[];
   tableId: string;
   workspaceId: string;
@@ -36,9 +38,11 @@ export function ConnectorColumnForm({
   const initialAction =
     actions.find(({ unsupportedReason }) => !unsupportedReason) ?? actions[0];
   const [selection, setSelection] = useState(
-    initialAction
-      ? `${initialAction.connector.id}:${initialAction.action.id}`
-      : ''
+    initialSelection && actions.some(({ action, connector }) => `${connector.id}:${action.id}` === initialSelection)
+      ? initialSelection
+      : initialAction
+        ? `${initialAction.connector.id}:${initialAction.action.id}`
+        : ''
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();

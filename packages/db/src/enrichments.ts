@@ -5,7 +5,9 @@ import {
 import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
 import {
   connectorActionColumnConfigurationSchema,
+  evaluateRunCondition,
   httpEnrichmentColumnConfigurationSchema,
+  runConditionSchema,
   httpWaterfallColumnConfigurationSchema,
   type CellRunInput,
   type CellValue,
@@ -32,6 +34,8 @@ import {
 
 export class EnrichmentAccessError extends Error {}
 export class EnrichmentValidationError extends Error {}
+/** The column's run condition is false for this row: nothing is queued or spent. */
+export class EnrichmentConditionNotMetError extends EnrichmentValidationError {}
 
 interface EnrichmentScope {
   tableId: string;
@@ -614,6 +618,42 @@ async function queueEnrichmentCellRunForConfiguration(
   input: EnrichmentTargetScope,
   rawConfiguration: Readonly<Record<string, unknown>>
 ): Promise<{ cellId: string; runId: string; status: 'queued' }> {
+  // One gate for every enrichment kind: a false condition queues and spends nothing.
+  const runCondition = runConditionSchema
+    .nullable()
+    .safeParse(rawConfiguration.runCondition ?? null);
+  if (runCondition.success && runCondition.data) {
+    const [conditionCell] = await tx
+      .select()
+      .from(cells)
+      .where(
+        and(
+          eq(cells.rowId, input.rowId),
+          eq(cells.columnId, runCondition.data.columnId),
+          eq(cells.tableId, input.tableId),
+          eq(cells.workspaceId, input.workspaceId)
+        )
+      )
+      .limit(1);
+    const conditionText =
+      !conditionCell || conditionCell.valueType === 'empty'
+        ? null
+        : conditionCell.valueType === 'json'
+          ? JSON.stringify(conditionCell.valueJson)
+          : conditionCell.valueType === 'timestamp'
+            ? (conditionCell.valueTimestamp?.toISOString() ?? null)
+            : String(
+                conditionCell.valueText ??
+                  conditionCell.valueNumber ??
+                  conditionCell.valueBoolean ??
+                  ''
+              );
+    if (!evaluateRunCondition(runCondition.data, conditionText)) {
+      throw new EnrichmentConditionNotMetError(
+        'The column run condition is not met for this row.'
+      );
+    }
+  }
   const waterfallConfiguration =
     httpWaterfallColumnConfigurationSchema.safeParse(rawConfiguration);
   if (waterfallConfiguration.success) {

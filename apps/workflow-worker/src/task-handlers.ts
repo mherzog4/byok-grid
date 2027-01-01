@@ -4,6 +4,7 @@ import type {
 } from '@byok-grid/db';
 import type { JsonObject } from '@hatchet-dev/typescript-sdk/v1';
 import {
+  assistantQuestionInputSchema,
   bulkRunInputSchema,
   cellRunInputSchema,
   csvImportInputSchema,
@@ -14,6 +15,10 @@ import {
   workflowRunDispatchInputSchema,
   writebackDeliveryInputSchema,
 } from '@byok-grid/domain';
+import {
+  answerSqliteAssistantQuestion,
+  MAXIMUM_ASSISTANT_QUESTION_RETRIES,
+} from './answer-assistant-question';
 import {
   applySqliteCsvImport,
   MAXIMUM_CSV_IMPORT_RETRIES,
@@ -58,6 +63,7 @@ export interface ResolvedWorkerTask {
 }
 
 export type WorkerTaskName =
+  | 'answer-sqlite-assistant-question'
   | 'apply-sqlite-csv-import'
   | 'apply-sqlite-ingestion-batch'
   | 'execute-sqlite-cell-run'
@@ -71,6 +77,7 @@ export type WorkerTaskName =
 const maximumRetriesByEventType = {
   'cell.run_requested': MAXIMUM_SQLITE_CELL_RUN_RETRIES,
   'column.bulk_run_requested': MAXIMUM_BULK_RUN_RETRIES,
+  'table.assistant_question_requested': MAXIMUM_ASSISTANT_QUESTION_RETRIES,
   'table.csv_import_requested': MAXIMUM_CSV_IMPORT_RETRIES,
   'table.ingestion_batch_requested': MAXIMUM_INGESTION_BATCH_RETRIES,
   'table.row_settled': MAXIMUM_ROW_SETTLEMENT_RETRIES,
@@ -122,6 +129,14 @@ export function resolveWorkerTask(
         execute: () => runSqliteRowSettlement(input, retryCount),
         input,
         name: 'process-sqlite-row-settlement',
+      };
+    }
+    case 'table.assistant_question_requested': {
+      const input = assistantQuestionInputSchema.parse(event.payload);
+      return {
+        execute: () => answerSqliteAssistantQuestion(input),
+        input,
+        name: 'answer-sqlite-assistant-question',
       };
     }
     case 'table.csv_import_requested': {

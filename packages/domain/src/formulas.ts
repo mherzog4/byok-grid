@@ -11,6 +11,7 @@ export const formulaFunctionSchema = z.enum([
   'concat',
   'divide',
   'equals',
+  'get',
   'if',
   'lower',
   'multiply',
@@ -227,6 +228,18 @@ function evaluateCall(
           JSON.stringify(left.value) === JSON.stringify(right.value),
       };
     }
+    case 'get': {
+      const [source, path] = args;
+      if (!source || source.type !== 'json' || path?.type !== 'text')
+        return emptyValue();
+      const found = readJsonPath(source.value, path.value);
+      if (found === undefined || found === null || found === '')
+        return emptyValue();
+      return {
+        type: 'text',
+        value: typeof found === 'string' ? found : JSON.stringify(found),
+      };
+    }
     case 'if': {
       const [condition, whenTrue, whenFalse] = args;
       if (!condition || condition.type !== 'boolean') return emptyValue();
@@ -274,6 +287,18 @@ function inferType(
           return 'number';
         case 'equals':
           return 'boolean';
+        case 'get':
+          // ponytail: GET always yields text so the column type is static; convert the column for numbers.
+          assertTypes(expression.function, types.slice(0, 1), ['json', 'empty']);
+          if (
+            expression.args[1]?.type !== 'literal' ||
+            expression.args[1].value.type !== 'text'
+          ) {
+            throw new FormulaDefinitionError(
+              'GET requires a text path literal such as "company.domain".'
+            );
+          }
+          return 'text';
         case 'coalesce': {
           const concreteTypes = new Set(
             types.filter((type) => type !== 'empty')
@@ -310,6 +335,7 @@ function assertArity(fn: FormulaFunction, count: number): void {
   const exact: Partial<Record<FormulaFunction, number>> = {
     divide: 2,
     equals: 2,
+    get: 2,
     if: 3,
     lower: 1,
     multiply: 2,
@@ -370,6 +396,25 @@ function cellValueToText(value: CellValue): string {
     case 'json':
       return JSON.stringify(value.value);
   }
+}
+
+/** Reads `a.b.0.c` from parsed JSON. Returns undefined for a missing segment. */
+export function readJsonPath(value: unknown, path: string): unknown {
+  let current = value;
+  for (const segment of path.split('.').filter(Boolean)) {
+    if (Array.isArray(current) && /^\d+$/.test(segment)) {
+      current = current[Number(segment)];
+    } else if (
+      current !== null &&
+      typeof current === 'object' &&
+      Object.hasOwn(current, segment)
+    ) {
+      current = (current as Record<string, unknown>)[segment];
+    } else {
+      return undefined;
+    }
+  }
+  return current;
 }
 
 function emptyValue(): CellValue {

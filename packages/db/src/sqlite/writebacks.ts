@@ -374,6 +374,86 @@ export async function queueSqliteWritebackDelivery(
   });
 }
 
+export interface SqliteWritebackPreview {
+  changes: Array<{ after: string; before: string | null; property: string }>;
+  lastSentAt: Date | null;
+  properties: Record<string, string>;
+  recordId: string;
+  /** True when the CRM already holds every value from the last successful delivery. */
+  unchanged: boolean;
+}
+
+/**
+ * Dry run: build the exact payload a delivery would send for one row and diff
+ * it against the last successful delivery of the same record. Sends nothing.
+ */
+export async function previewSqliteWritebackDelivery(
+  db: SqliteDatabase,
+  input: SqliteWritebackScope & { destinationId: string; rowId: string }
+): Promise<SqliteWritebackPreview> {
+  await assertSqliteWritebackTableAccess(db, input);
+  const [target] = await db
+    .select({ destination: writebackDestinations, row: rows })
+    .from(writebackDestinations)
+    .innerJoin(
+      rows,
+      and(
+        eq(rows.id, input.rowId),
+        eq(rows.tableId, writebackDestinations.tableId),
+        eq(rows.workspaceId, writebackDestinations.workspaceId)
+      )
+    )
+    .where(
+      and(
+        eq(writebackDestinations.id, input.destinationId),
+        eq(writebackDestinations.tableId, input.tableId),
+        eq(writebackDestinations.workspaceId, input.workspaceId),
+        isNull(rows.archivedAt)
+      )
+    )
+    .limit(1);
+  if (!target) {
+    throw new SqliteWritebackAccessError(
+      'The row or writeback destination is not accessible.'
+    );
+  }
+  const { payload } = await prepareSqliteWritebackDelivery(db, {
+    deliveryId: crypto.randomUUID(),
+    destination: target.destination,
+    row: target.row,
+    tableId: input.tableId,
+    workspaceId: input.workspaceId,
+  });
+  const [last] = await db
+    .select({ finishedAt: writebackDeliveries.finishedAt, payload: writebackDeliveries.payload })
+    .from(writebackDeliveries)
+    .where(
+      and(
+        eq(writebackDeliveries.destinationId, input.destinationId),
+        eq(writebackDeliveries.rowId, input.rowId),
+        eq(writebackDeliveries.workspaceId, input.workspaceId),
+        eq(writebackDeliveries.status, 'succeeded')
+      )
+    )
+    .orderBy(desc(writebackDeliveries.createdAt))
+    .limit(1);
+  const lastPayload = last ? writebackPayloadSchema.safeParse(last.payload) : null;
+  const before =
+    lastPayload?.success && lastPayload.data.recordId === payload.recordId
+      ? lastPayload.data.properties
+      : {};
+  const changes = Object.entries(payload.properties)
+    .filter(([property, after]) => before[property] !== after)
+    .map(([property, after]) => ({ after, before: before[property] ?? null, property }));
+  return {
+    changes,
+    lastSentAt: last?.finishedAt ?? null,
+    properties: payload.properties,
+    recordId: payload.recordId,
+    unchanged: changes.length === 0,
+  };
+}
+
 export type SettledSqliteWritebackResult =
   | { candidateCount: number; kind: 'blocked'; limit: number }
   | { kind: 'queued'; queuedCount: number };

@@ -15,6 +15,14 @@ import { httpConnector } from './http';
 import { hubSpotConnector } from './hubspot';
 import { hunterConnector } from './hunter';
 import { openAIConnector } from './openai';
+import { anthropicConnector } from './anthropic';
+import { demoConnector } from './demo';
+import { openRouterConnector } from './openrouter';
+import {
+  createLocalModelConnector,
+  createLocalModelEgressFetch,
+  readLocalModelBaseUrl,
+} from './local-model';
 import { webhookSigningCredentialSchema } from './webhook';
 import {
   loadSandboxConnectorRegistry,
@@ -40,6 +48,25 @@ export {
   openAICredentialSchema,
   OpenAIProviderUnavailableError,
 } from './openai';
+export { anthropicConnector, anthropicCredentialSchema } from './anthropic';
+export { demoConnector } from './demo';
+export { openRouterConnector, openRouterCredentialSchema } from './openrouter';
+export { llmTextOutputSchema, type LlmTextOutput } from './llm-text';
+export {
+  createLocalModelConnector,
+  createLocalModelEgressFetch,
+  readLocalModelBaseUrl,
+} from './local-model';
+
+// ponytail: read once at startup; restart the web and worker after changing it.
+const localModelBaseUrl = readLocalModelBaseUrl();
+const localModelConnector = localModelBaseUrl
+  ? createLocalModelConnector(localModelBaseUrl)
+  : null;
+/** Present only when the operator configured BYOK_GRID_LOCAL_MODEL_URL. */
+export const localModelEgressFetch = localModelBaseUrl
+  ? createLocalModelEgressFetch(localModelBaseUrl)
+  : null;
 export {
   webhookSigningCredentialSchema,
   type WebhookSigningCredential,
@@ -89,10 +116,32 @@ const builtInConnectorRegistry = [
     definition: openAIConnector,
     manifest: createConnectorManifest(openAIConnector),
   },
+  {
+    definition: anthropicConnector,
+    manifest: createConnectorManifest(anthropicConnector),
+  },
+  {
+    definition: openRouterConnector,
+    manifest: createConnectorManifest(openRouterConnector),
+  },
+  {
+    definition: demoConnector,
+    manifest: createConnectorManifest(demoConnector),
+  },
+  ...(localModelConnector
+    ? [
+        {
+          definition: localModelConnector,
+          manifest: createConnectorManifest(localModelConnector),
+        },
+      ]
+    : []),
 ] as const;
 
 export const builtInConnectorManifests: readonly ConnectorManifest[] =
   builtInConnectorRegistry.map(({ manifest }) => manifest);
+
+const llmTextConnectors = [openAIConnector, anthropicConnector, openRouterConnector] as const;
 
 const previousBuiltInVersions = new Map([
   ['http', '1.0.0'],
@@ -279,10 +328,14 @@ export function getSandboxConnector(
 }
 
 export function getBuiltInCredentialSchema(connectorId: string) {
-  const installed = builtInConnectorRegistry.find(
-    ({ definition }) => definition.id === connectorId
-  );
-  if (installed) return installed.definition.credentialSchema;
+  // Keyless connectors (demo, local model) store no credential.
+  const keyed = [
+    httpConnector,
+    hubSpotConnector,
+    hunterConnector,
+    ...llmTextConnectors,
+  ].find((definition) => definition.id === connectorId);
+  if (keyed) return keyed.credentialSchema;
   if (connectorId === 'webhook') return webhookSigningCredentialSchema;
   return undefined;
 }
@@ -336,6 +389,27 @@ export async function executeBuiltInAction(args: {
       input: args.input,
     });
   }
+  const llm = llmTextConnectors.find(
+    (connector) => connector.id === args.connectorId
+  );
+  if (llm && args.actionId === 'generate_text') {
+    return executeAction({
+      action: llm.actions.generate_text,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: llm.credentialSchema,
+      input: args.input,
+    });
+  }
+  if (args.connectorId === demoConnector.id && args.actionId === 'company_lookup') {
+    return executeAction({
+      action: demoConnector.actions.company_lookup,
+      context: args.context,
+      credential: args.credential,
+      credentialSchema: demoConnector.credentialSchema,
+      input: args.input,
+    });
+  }
   if (
     args.connectorId === hubSpotConnector.id &&
     args.actionId === 'search_changed_contacts'
@@ -361,14 +435,15 @@ export async function executeBuiltInAction(args: {
     });
   }
   if (
-    args.connectorId === openAIConnector.id &&
+    localModelConnector &&
+    args.connectorId === localModelConnector.id &&
     args.actionId === 'generate_text'
   ) {
     return executeAction({
-      action: openAIConnector.actions.generate_text,
+      action: localModelConnector.actions.generate_text,
       context: args.context,
       credential: args.credential,
-      credentialSchema: openAIConnector.credentialSchema,
+      credentialSchema: localModelConnector.credentialSchema,
       input: args.input,
     });
   }

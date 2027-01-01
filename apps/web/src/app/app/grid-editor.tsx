@@ -20,7 +20,14 @@ import {
 import type { RedactedRunEvidence } from '@byok-grid/security';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { CellDetailPanel } from './cell-detail-panel';
 import {
   appendGridPage,
   findUnconsumedGridRowFocus,
@@ -100,6 +107,32 @@ export function GridEditor({
   const [startingBulk, setStartingBulk] = useState(false);
   const [cancellingBulk, setCancellingBulk] = useState(false);
   const gridScrollRef = useRef<HTMLElement>(null);
+  const [detailCell, setDetailCell] = useState<{
+    columnId: string;
+    rowId: string;
+  }>();
+  const hiddenColumnsKey = `byok-grid:hidden-columns:${initial.table.id}`;
+  const [hiddenColumnIds, setHiddenColumnIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(
+        window.localStorage.getItem(hiddenColumnsKey) ?? '[]'
+      ) as unknown;
+      setHiddenColumnIds(
+        Array.isArray(stored)
+          ? stored.filter((id): id is string => typeof id === 'string')
+          : []
+      );
+    } catch {
+      setHiddenColumnIds([]);
+    }
+  }, [hiddenColumnsKey]);
+
+  function setHiddenColumns(next: string[]) {
+    setHiddenColumnIds(next);
+    window.localStorage.setItem(hiddenColumnsKey, JSON.stringify(next));
+  }
   const focusedRowRef = useRef<HTMLDivElement>(null);
   const focusedRowDetailRef = useRef<HTMLElement>(null);
   const focusRequestRef = useRef(focusRequest);
@@ -174,9 +207,13 @@ export function GridEditor({
     activeWebhookDestinations.length > 0 ||
     activeWritebackDestinations.length > 0;
   const outboundActionWidth = hasOutboundActions ? 170 : 0;
+  const visibleColumns = snapshot.columns.filter(
+    (column) => !hiddenColumnIds.includes(column.id)
+  );
+  const hiddenCount = snapshot.columns.length - visibleColumns.length;
   const minimumGridWidth =
-    52 + snapshot.columns.length * 190 + outboundActionWidth;
-  const gridTemplateColumns = `52px repeat(${snapshot.columns.length}, minmax(190px, 1fr))${outboundActionWidth ? ' 170px' : ''}`;
+    52 + visibleColumns.length * 190 + outboundActionWidth;
+  const gridTemplateColumns = `52px repeat(${visibleColumns.length}, minmax(190px, 1fr))${outboundActionWidth ? ' 170px' : ''}`;
   // TanStack Virtual owns mutable scroll measurements; this component does not
   // pass its returned functions into compiler-memoized children.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -400,7 +437,7 @@ export function GridEditor({
     }
   }
 
-  async function previewBulkRun() {
+  async function previewBulkRun(rowLimit = bulkRowLimit) {
     if (!bulkColumnId) return;
     setPreviewingBulk(true);
     setBulkPreview(undefined);
@@ -409,7 +446,7 @@ export function GridEditor({
     try {
       const query = new URLSearchParams({
         mode: bulkMode,
-        rowLimit: String(bulkRowLimit),
+        rowLimit: String(rowLimit),
       });
       if (snapshot.activeView) query.set('view', snapshot.activeView.id);
       if (snapshot.searchQuery) query.set('search', snapshot.searchQuery);
@@ -720,6 +757,29 @@ export function GridEditor({
     setDeliveryNotice(undefined);
     setError(undefined);
     try {
+      // Dry run first: show the exact diff, and send nothing when the CRM is current.
+      const previewResponse = await fetch(
+        `${baseUrl}/writebacks/${writebackDestinationId}/preview?rowId=${encodeURIComponent(rowId)}`
+      );
+      const preview = (await previewResponse.json()) as {
+        changes?: Array<{ after: string; before: string | null; property: string }>;
+        error?: string;
+        recordId?: string;
+        unchanged?: boolean;
+      };
+      if (!previewResponse.ok) {
+        throw new Error(preview.error ?? 'The writeback dry run failed.');
+      }
+      if (preview.unchanged) {
+        setDeliveryNotice('No change since the last HubSpot update. Nothing was sent.');
+        return;
+      }
+      const diff = (preview.changes ?? [])
+        .map(({ after, before, property }) => `${property}: ${before ?? '(not sent before)'} → ${after}`)
+        .join('\n');
+      if (!window.confirm(`Update HubSpot contact ${preview.recordId}?\n\n${diff}`)) {
+        return;
+      }
       const response = await fetch(
         `${baseUrl}/writebacks/${writebackDestinationId}/deliveries`,
         {
@@ -744,6 +804,61 @@ export function GridEditor({
     } finally {
       setDeliveringRow(undefined);
     }
+  }
+
+  function focusGridSlot(rowIndex: number, columnIndex: number) {
+    const find = () =>
+      gridScrollRef.current?.querySelector<HTMLElement>(
+        `[data-grid-row="${rowIndex}"][data-grid-col="${columnIndex}"]`
+      );
+    const focus = (slot: HTMLElement) =>
+      slot
+        .querySelector<HTMLElement>('input, select, textarea, button, [tabindex]')
+        ?.focus();
+    const slot = find();
+    if (slot) return focus(slot);
+    // The target row is outside the virtual window: scroll, then focus.
+    rowVirtualizer.scrollToIndex(rowIndex);
+    requestAnimationFrame(() => {
+      const scrolled = find();
+      if (scrolled) focus(scrolled);
+    });
+  }
+
+  /** Spreadsheet-style arrow navigation. Left/Right keep caret moves inside text. */
+  function onGridKeyDown(event: KeyboardEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    const slot = target.closest<HTMLElement>('[data-grid-row]');
+    if (!slot || event.altKey || event.metaKey || event.ctrlKey) return;
+    const caret =
+      target instanceof HTMLInputElement && target.selectionStart !== null
+        ? {
+            atEnd: target.selectionEnd === target.value.length,
+            atStart: target.selectionStart === 0 && target.selectionEnd === 0,
+          }
+        : { atEnd: true, atStart: true };
+    let rowDelta = 0;
+    let columnDelta = 0;
+    if (event.key === 'ArrowUp') rowDelta = -1;
+    else if (event.key === 'ArrowDown') rowDelta = 1;
+    else if (event.key === 'ArrowLeft' && caret.atStart) columnDelta = -1;
+    else if (event.key === 'ArrowRight' && caret.atEnd) columnDelta = 1;
+    else if (event.key === 'Enter' && target instanceof HTMLInputElement)
+      rowDelta = 1;
+    else return;
+    if (target instanceof HTMLSelectElement && rowDelta !== 0) return;
+    const rowIndex = Number(slot.dataset.gridRow) + rowDelta;
+    const columnIndex = Number(slot.dataset.gridCol) + columnDelta;
+    if (
+      rowIndex < 0 ||
+      columnIndex < 0 ||
+      rowIndex >= snapshot.rows.length ||
+      columnIndex >= visibleColumns.length
+    ) {
+      return;
+    }
+    event.preventDefault();
+    focusGridSlot(rowIndex, columnIndex);
   }
 
   return (
@@ -861,6 +976,17 @@ export function GridEditor({
                 type="button"
               >
                 {previewingBulk ? 'Checking…' : 'Preview run'}
+              </button>
+              <button
+                disabled={previewingBulk || startingBulk}
+                onClick={() => {
+                  setBulkRowLimit(5);
+                  void previewBulkRun(5);
+                }}
+                title="Preview a 5-row test run before you spend on the full table"
+                type="button"
+              >
+                Try 5 rows
               </button>
             </div>
           ) : null}
@@ -1075,9 +1201,18 @@ export function GridEditor({
         </section>
       ) : null}
 
+      {hiddenCount > 0 ? (
+        <div className="grid-notice">
+          {hiddenCount} hidden column{hiddenCount === 1 ? '' : 's'}.{' '}
+          <button onClick={() => setHiddenColumns([])} type="button">
+            Show all columns
+          </button>
+        </div>
+      ) : null}
       <section
         className="editable-grid"
         aria-label={snapshot.table.name}
+        onKeyDown={onGridKeyDown}
         ref={gridScrollRef}
       >
         <div
@@ -1088,8 +1223,25 @@ export function GridEditor({
           }}
         >
           <span>#</span>
-          {snapshot.columns.map((column) => (
+          {visibleColumns.map((column) => (
             <span className="grid-column-heading" key={column.id}>
+              <button
+                aria-label={`Hide column ${column.name}`}
+                className="column-hide-button"
+                onClick={() => setHiddenColumns([...hiddenColumnIds, column.id])}
+                title="Hide column"
+                type="button"
+              >
+                ×
+              </button>
+              <a
+                aria-label={`Edit column ${column.name}`}
+                className="column-hide-button"
+                href={`/app?workspace=${encodeURIComponent(snapshot.workspaceId)}&table=${encodeURIComponent(snapshot.table.id)}&panel=columns&edit=${encodeURIComponent(column.id)}#column-settings`}
+                title="Edit column"
+              >
+                ✎
+              </a>
               {column.name}
               {column.kind === 'input' ? (
                 <small>{formatColumnType(column.valueType)}</small>
@@ -1137,34 +1289,10 @@ export function GridEditor({
             {rowVirtualizer.getVirtualItems().map((virtualRow) => {
               const row = snapshot.rows[virtualRow.index]!;
               const rowIndex = virtualRow.index;
-              return (
-                <div
-                  aria-label={
-                    row.id === activeFocusedRowId
-                      ? `Focused row ${rowIndex + 1} in ${snapshot.table.name}`
-                      : undefined
-                  }
-                  className={`editable-grid-row virtual-grid-row${
-                    row.id === activeFocusedRowId ? ' focused-row' : ''
-                  }`}
-                  data-index={virtualRow.index}
-                  key={virtualRow.key}
-                  ref={(element) => {
-                    rowVirtualizer.measureElement(element);
-                    if (row.id === activeFocusedRowId) {
-                      focusedRowRef.current = element;
-                    }
-                  }}
-                  style={{
-                    gridTemplateColumns,
-                    minWidth: minimumGridWidth,
-                    transform: `translateY(${virtualRow.start}px)`,
-                  }}
-                  tabIndex={row.id === activeFocusedRowId ? -1 : undefined}
-                >
-                  <span className="row-number">{rowIndex + 1}</span>
-                  {snapshot.columns.map((column) => {
-                    const cell = row.cells[column.id];
+                  const renderCell = (
+                    column: GridSnapshot['columns'][number],
+                    cell: GridSnapshot['rows'][number]['cells'][string] | undefined
+                  ) => {
                     if (column.kind === 'connector') {
                       const connectorValue = formatCellValue(cell?.value);
                       const cellKey = `${row.id}:${column.id}`;
@@ -1249,12 +1377,22 @@ export function GridEditor({
                               ) : null}
                             </div>
                           ) : null}
+                          <button
+                            aria-label={`Details for ${column.name}`}
+                            onClick={() =>
+                              setDetailCell({ columnId: column.id, rowId: row.id })
+                            }
+                            title="Runs, provenance, and revert"
+                            type="button"
+                          >
+                            Details
+                          </button>
                         </div>
                       );
                     }
                     if (column.kind === 'formula') {
                       return (
-                        <div className="formula-cell" key={column.id}>
+                        <div className="formula-cell" key={column.id} tabIndex={-1}>
                           <span aria-hidden="true">ƒ</span>
                           <output>{formatCellValue(cell?.value)}</output>
                         </div>
@@ -1263,7 +1401,7 @@ export function GridEditor({
                     const cellKey = `${row.id}:${column.id}`;
                     if (column.kind !== 'input') {
                       return (
-                        <div className="formula-cell" key={column.id}>
+                        <div className="formula-cell" key={column.id} tabIndex={-1}>
                           <output>{formatCellValue(cell?.value)}</output>
                         </div>
                       );
@@ -1272,7 +1410,7 @@ export function GridEditor({
                       editableInputValueTypeSchema.safeParse(column.valueType);
                     if (!inputValueType.success) {
                       return (
-                        <div className="formula-cell" key={column.id}>
+                        <div className="formula-cell" key={column.id} tabIndex={-1}>
                           <output>Unsupported input type</output>
                         </div>
                       );
@@ -1297,6 +1435,45 @@ export function GridEditor({
                           })
                         }
                       />
+                    );
+                  };
+              return (
+                <div
+                  aria-label={
+                    row.id === activeFocusedRowId
+                      ? `Focused row ${rowIndex + 1} in ${snapshot.table.name}`
+                      : undefined
+                  }
+                  className={`editable-grid-row virtual-grid-row${
+                    row.id === activeFocusedRowId ? ' focused-row' : ''
+                  }`}
+                  data-index={virtualRow.index}
+                  key={virtualRow.key}
+                  ref={(element) => {
+                    rowVirtualizer.measureElement(element);
+                    if (row.id === activeFocusedRowId) {
+                      focusedRowRef.current = element;
+                    }
+                  }}
+                  style={{
+                    gridTemplateColumns,
+                    minWidth: minimumGridWidth,
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                  tabIndex={row.id === activeFocusedRowId ? -1 : undefined}
+                >
+                  <span className="row-number">{rowIndex + 1}</span>
+                  {visibleColumns.map((column, columnIndex) => {
+                    const cell = row.cells[column.id];
+                    return (
+                      <div
+                        className="grid-cell-slot"
+                        data-grid-col={columnIndex}
+                        data-grid-row={rowIndex}
+                        key={column.id}
+                      >
+                        {renderCell(column, cell)}
+                      </div>
                     );
                   })}
                   {hasOutboundActions ? (
@@ -1334,6 +1511,16 @@ export function GridEditor({
             {loadingMore ? 'Loading…' : 'Load 100 more'}
           </button>
         </div>
+      ) : null}
+      {detailCell ? (
+        <CellDetailPanel
+          baseUrl={baseUrl}
+          columnId={detailCell.columnId}
+          key={`${detailCell.rowId}:${detailCell.columnId}`}
+          onChanged={() => void refreshRow(detailCell.rowId)}
+          onClose={() => setDetailCell(undefined)}
+          rowId={detailCell.rowId}
+        />
       ) : null}
     </>
   );

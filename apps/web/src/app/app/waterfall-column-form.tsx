@@ -16,6 +16,8 @@ export function WaterfallColumnForm({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const [providerCount, setProviderCount] = useState(2);
+  const providerSlots = Array.from({ length: providerCount }, (_, index) => index + 1);
   const sourceColumns = columns.filter((column) => column.kind !== 'function');
   const activeCredentials = credentials.filter(
     (credential) => !credential.revokedAt && credential.connectorId === 'http'
@@ -27,7 +29,7 @@ export function WaterfallColumnForm({
     setPending(true);
     setError(undefined);
     try {
-      const providers = [1, 2].map((index) => {
+      const providers = providerSlots.map((index) => {
         const credentialId = String(data.get(`credentialId${index}`) ?? '');
         return {
           baseUrl: String(data.get(`baseUrl${index}`) ?? ''),
@@ -71,7 +73,7 @@ export function WaterfallColumnForm({
           <h2>Try providers in order</h2>
         </div>
         <p>
-          A missing result continues to provider two. Rate limits retry the
+          A missing result continues to the next provider. Rate limits retry the
           current provider.
         </p>
       </div>
@@ -105,7 +107,7 @@ export function WaterfallColumnForm({
           </label>
         </div>
         <div className="waterfall-providers">
-          {[1, 2].map((index) => (
+          {providerSlots.map((index) => (
             <fieldset key={index}>
               <legend>{index}. Provider</legend>
               <label>
@@ -156,6 +158,27 @@ export function WaterfallColumnForm({
               </label>
             </fieldset>
           ))}
+          <div className="waterfall-provider-count">
+            <button
+              disabled={providerCount >= 10}
+              onClick={() => setProviderCount((count) => Math.min(count + 1, 10))}
+              type="button"
+            >
+              + Add provider
+            </button>
+            {providerCount > 2 ? (
+              <button
+                onClick={() => setProviderCount((count) => Math.max(count - 1, 2))}
+                type="button"
+              >
+                Remove last provider
+              </button>
+            ) : null}
+            <small>
+              2–10 providers. After 20 runs per provider, “Quality and spend”
+              suggests the order with the fewest paid requests.
+            </small>
+          </div>
         </div>
         <div className="waterfall-submit">
           {error ? (
