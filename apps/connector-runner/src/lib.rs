@@ -441,7 +441,8 @@ pub fn verify_request_signature(
     now: i64,
 ) -> Result<()> {
     let timestamp = headers
-        .get("x-byok-grid-timestamp")
+        .get("x-byok-table-timestamp")
+        .or_else(|| headers.get("x-byok-grid-timestamp"))
         .context("missing request timestamp")?
         .to_str()?
         .parse::<i64>()
@@ -450,7 +451,8 @@ pub fn verify_request_signature(
         bail!("request timestamp is outside the allowed window");
     }
     let signature = headers
-        .get("x-byok-grid-signature")
+        .get("x-byok-table-signature")
+        .or_else(|| headers.get("x-byok-grid-signature"))
         .context("missing request signature")?
         .to_str()?;
     let signature = hex::decode(signature).context("invalid request signature")?;

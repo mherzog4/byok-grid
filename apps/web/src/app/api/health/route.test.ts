@@ -1,9 +1,9 @@
-import { assertSqliteMigrationsReady } from '@byok-grid/db';
+import { assertSqliteMigrationsReady } from '@byok-table/db';
 import { assertWebRuntimeConfiguration } from '@/lib/runtime-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 
-vi.mock('@byok-grid/db', () => ({
+vi.mock('@byok-table/db', () => ({
   assertSqliteMigrationsReady: vi.fn(),
 }));
 vi.mock('@/lib/runtime-config', () => ({

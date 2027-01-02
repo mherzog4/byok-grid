@@ -5,8 +5,8 @@ import {
   SqliteIngestionAccessError,
   SqliteIngestionConflictError,
   SqliteIngestionValidationError,
-} from '@byok-grid/db';
-import { MAXIMUM_INGESTION_BODY_BYTES } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { MAXIMUM_INGESTION_BODY_BYTES } from '@byok-table/domain';
 import { unexpectedApiErrorResponse } from './request-correlation';
 
 export class IngestionBodyTooLargeError extends Error {}

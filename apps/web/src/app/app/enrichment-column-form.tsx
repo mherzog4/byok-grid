@@ -1,10 +1,10 @@
 'use client';
 
-import type { CredentialMetadata, GridSnapshot } from '@byok-grid/db';
+import type { CredentialMetadata, GridSnapshot } from '@byok-table/db';
 import {
   listOpenApiLookupOperations,
   type OpenApiLookupOperation,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { type FormEvent, useState } from 'react';
 
 export function EnrichmentColumnForm({

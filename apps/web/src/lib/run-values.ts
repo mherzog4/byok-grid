@@ -1,8 +1,8 @@
 import {
   extractConnectorCellValue,
   getConnectorManifest,
-} from '@byok-grid/connectors';
-import type { CellValue } from '@byok-grid/domain';
+} from '@byok-table/connectors';
+import type { CellValue } from '@byok-table/domain';
 
 /**
  * Gives the cell value that a stored run output maps to. It uses the same

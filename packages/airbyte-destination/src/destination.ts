@@ -142,7 +142,7 @@ export class AirbyteDestinationWriter {
     const capability = this.#capabilityByRoute.get(key);
     if (!route || !capability) {
       throw new AirbyteDestinationProtocolError(
-        `No verified BYOK Grid endpoint exists for stream “${displayStream(record)}”.`
+        `No verified BYOK Table endpoint exists for stream “${displayStream(record)}”.`
       );
     }
     const normalized = normalizeRecord(record.data, capability.recordKeyField);

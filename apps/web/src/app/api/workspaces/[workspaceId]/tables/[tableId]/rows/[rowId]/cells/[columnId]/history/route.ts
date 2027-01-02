@@ -1,5 +1,5 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { getSqliteCellHistory, restoreSqliteCellFromRun } from '@byok-grid/db';
+import { getSqliteCellHistory, restoreSqliteCellFromRun } from '@byok-table/db';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { deriveRunCellValue } from '@/lib/run-values';
 import { sqliteDb } from '@/lib/sqlite-database';

@@ -141,7 +141,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "byok-grid-connector-runner"
+name = "byok-table-connector-runner"
 version = "0.1.0"
 dependencies = [
  "anyhow",

@@ -5,12 +5,12 @@ import {
   type CompiledWorkflowStep,
   type WorkflowNodeKind,
   type WorkflowRowReference,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   canWorkflowStepTransition,
   type WorkflowStepEvent,
   type WorkflowStepState,
-} from '@byok-grid/domain/workflow-step-transition';
+} from '@byok-table/domain/workflow-step-transition';
 import {
   and,
   asc,

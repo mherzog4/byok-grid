@@ -3,7 +3,7 @@ import {
   completeSqliteOutboxEvent,
   DISPATCHABLE_OUTBOX_EVENT_TYPES,
   retrySqliteOutboxEvent,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';

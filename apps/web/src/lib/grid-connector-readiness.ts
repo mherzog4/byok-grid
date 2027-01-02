@@ -1,10 +1,10 @@
-import { loadSandboxConnectorRegistry } from '@byok-grid/connectors';
+import { loadSandboxConnectorRegistry } from '@byok-table/connectors';
 import {
   latestSqliteWorkerHeartbeat,
   listSqliteConnectorColumnIdentities,
   listSqliteCredentialMetadata,
   listSqliteWorkspaceConnectorRevocations,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { projectConnectorColumnReadiness } from './connector-readiness';
 import { sqliteDb } from './sqlite-database';
 

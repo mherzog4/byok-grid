@@ -115,7 +115,7 @@ async function waitForApplication(
           ? `: ${safeDetail(status.errorMessage)}`
           : '';
       throw new AirbyteDestinationRequestError(
-        `BYOK Grid batch ${String(status.status)}${detail}`
+        `BYOK Table batch ${String(status.status)}${detail}`
       );
     }
     if (status.status !== 'queued' && status.status !== 'running') {
@@ -125,7 +125,7 @@ async function waitForApplication(
     }
     if (runtime.now() >= deadline) {
       throw new AirbyteDestinationRequestError(
-        `BYOK Grid did not apply the batch within ${timeoutSeconds} seconds.`
+        `BYOK Table did not apply the batch within ${timeoutSeconds} seconds.`
       );
     }
     await runtime.sleep(1_000);
@@ -146,7 +146,7 @@ async function guardedFetch(
         headers: {
           accept: 'application/json',
           authorization: `Bearer ${route.bearerToken}`,
-          'user-agent': 'byok-grid-airbyte-destination/0.1.0',
+          'user-agent': 'byok-table-airbyte-destination/0.1.0',
           ...(init.headers ?? {}),
         },
         redirect: 'manual',
@@ -154,12 +154,12 @@ async function guardedFetch(
       });
       if (response.status >= 300 && response.status < 400) {
         throw new AirbyteDestinationRequestError(
-          'BYOK Grid endpoints must not redirect.'
+          'BYOK Table endpoints must not redirect.'
         );
       }
       if (response.status !== 429 && response.status < 500) return response;
       lastError = new AirbyteDestinationRequestError(
-        `BYOK Grid returned retryable HTTP ${response.status}.`
+        `BYOK Table returned retryable HTTP ${response.status}.`
       );
       await response.body?.cancel();
       if (attempt < requestAttempts) {
@@ -172,7 +172,7 @@ async function guardedFetch(
     }
   }
   throw new AirbyteDestinationRequestError(
-    'BYOK Grid could not be reached after three attempts.',
+    'BYOK Table could not be reached after three attempts.',
     { cause: lastError }
   );
 }
@@ -184,12 +184,12 @@ async function readJsonObject(response: Response): Promise<JsonObject> {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw new AirbyteDestinationRequestError(
-      'BYOK Grid returned invalid JSON.'
+      'BYOK Table returned invalid JSON.'
     );
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new AirbyteDestinationRequestError(
-      'BYOK Grid returned an invalid JSON document.'
+      'BYOK Table returned an invalid JSON document.'
     );
   }
   return value as JsonObject;
@@ -203,7 +203,7 @@ async function readBoundedResponse(response: Response): Promise<Uint8Array> {
   ) {
     await response.body?.cancel();
     throw new AirbyteDestinationRequestError(
-      'BYOK Grid returned an oversized response.'
+      'BYOK Table returned an oversized response.'
     );
   }
   if (!response.body) return new Uint8Array();
@@ -217,7 +217,7 @@ async function readBoundedResponse(response: Response): Promise<Uint8Array> {
     if (length > maximumResponseBytes) {
       await reader.cancel();
       throw new AirbyteDestinationRequestError(
-        'BYOK Grid returned an oversized response.'
+        'BYOK Table returned an oversized response.'
       );
     }
     chunks.push(value);

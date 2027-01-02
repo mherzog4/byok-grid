@@ -1,7 +1,7 @@
 import {
   getBuiltInConnectorManifest,
   projectConnectorCapability,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   cellRuns,
   cells,
@@ -14,8 +14,8 @@ import {
   queueSqliteEnrichmentCellRun,
   writeSqliteGridCell,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
-import { parseMasterKeyRing } from '@byok-grid/security';
+} from '@byok-table/db';
+import { parseMasterKeyRing } from '@byok-table/security';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';

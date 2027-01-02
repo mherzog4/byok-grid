@@ -26,7 +26,11 @@ export function buildWebhookHeaders(input: {
   return {
     'content-type': 'application/json',
     'idempotency-key': input.deliveryId,
-    'user-agent': 'BYOK-Grid-Webhook/1.0',
+    'user-agent': 'BYOK-Table-Webhook/1.0',
+    'x-byok-table-delivery': input.deliveryId,
+    'x-byok-table-event': 'row.delivered',
+    'x-byok-table-signature': `v1=${signature}`,
+    'x-byok-table-timestamp': input.timestamp,
     'x-byok-grid-delivery': input.deliveryId,
     'x-byok-grid-event': 'row.delivered',
     'x-byok-grid-signature': `v1=${signature}`,

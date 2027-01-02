@@ -2,7 +2,7 @@ import {
   getBuiltInConnectorManifest,
   projectConnectorCapability,
   type ConnectorManifest,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import { describe, expect, it } from 'vitest';
 import {
   projectConnectorColumnReadiness,

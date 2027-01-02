@@ -5,11 +5,11 @@ import {
   type SqliteDatabase,
   type SqliteTemplateImportPreview,
   type SqliteTemplateImportResult,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   templateCredentialSelectionSchema,
   type TemplateBundle,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { z } from 'zod';
 import { readApiJsonBody } from '../../../../../lib/request-body';
 

@@ -1,4 +1,4 @@
-import { parseMasterKey } from '@byok-grid/security';
+import { parseMasterKey } from '@byok-table/security';
 import { and, eq, inArray } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

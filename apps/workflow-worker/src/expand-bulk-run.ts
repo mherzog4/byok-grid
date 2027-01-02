@@ -1,5 +1,5 @@
-import { expandSqliteBulkRunBatchChunk } from '@byok-grid/db';
-import type { BulkRunInput } from '@byok-grid/domain';
+import { expandSqliteBulkRunBatchChunk } from '@byok-table/db';
+import type { BulkRunInput } from '@byok-table/domain';
 import { workflowWorkerConfig } from './config';
 import { workflowDb } from './database';
 

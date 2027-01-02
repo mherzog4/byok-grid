@@ -11,8 +11,8 @@ import {
   workspaceMembers,
   workspaces,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
-import { parseMasterKey } from '@byok-grid/security';
+} from '@byok-table/db';
+import { parseMasterKey } from '@byok-table/security';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';

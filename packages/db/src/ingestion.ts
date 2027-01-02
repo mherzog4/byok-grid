@@ -3,7 +3,7 @@ import {
   planCsvColumns,
   type IngestionEndpointRequest,
   type NormalizedSourceBatch,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Database } from './client';

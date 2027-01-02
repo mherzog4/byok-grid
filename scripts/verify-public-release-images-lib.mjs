@@ -2,7 +2,7 @@ export const PUBLIC_RELEASE_IMAGES_MARKER =
   'BYOK_GRID_PUBLIC_RELEASE_IMAGES_VERIFIED';
 
 const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/u;
-const IMAGE_PATTERN = /^byok-grid-[a-z0-9-]+$/u;
+const IMAGE_PATTERN = /^byok-table-[a-z0-9-]+$/u;
 const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[A-Za-z-][0-9A-Za-z-]*))*))?$/u;
 
@@ -238,7 +238,7 @@ function validateRecord(record) {
   const repositoryMatch =
     typeof record?.repository === 'string'
       ? record.repository.match(
-          /^ghcr\.io\/(?<owner>[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?)\/(?<image>byok-grid-[a-z0-9-]+)$/u
+          /^ghcr\.io\/(?<owner>[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?)\/(?<image>byok-table-[a-z0-9-]+)$/u
         )
       : undefined;
   if (

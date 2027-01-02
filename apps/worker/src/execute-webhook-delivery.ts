@@ -5,7 +5,7 @@ import {
   guardedEgressFetch,
   WebhookHttpError,
   webhookSigningCredentialSchema,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   credentials,
   markWebhookDeliveryRunning,
@@ -14,17 +14,17 @@ import {
   webhookDeliveries,
   webhookDestinations,
   workspaceKeys,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   webhookDeliveryInputSchema,
   webhookDestinationRequestSchema,
   webhookPayloadSchema,
   type WebhookDeliveryInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';

@@ -1,6 +1,6 @@
-# Ideal Customer Profile: BYOK Grid
+# Ideal Customer Profile: BYOK Table
 
-Based on: 61 public quotes from 58 distinct accounts/reviewers (Reddit 21, Hacker News 13, G2 11, Trustpilot 7, X 7, Capterra 2) collected 2027-01-01 from users of Clay.com and adjacent tools; no BYOK Grid customer survey or analytics yet.
+Based on: 61 public quotes from 58 distinct accounts/reviewers (Reddit 21, Hacker News 13, G2 11, Trustpilot 7, X 7, Capterra 2) collected 2027-01-01 from users of Clay.com and adjacent tools; no BYOK Table customer survey or analytics yet.
 
 ## Primary ICP
 
@@ -29,7 +29,7 @@ Based on: 61 public quotes from 58 distinct accounts/reviewers (Reddit 21, Hacke
 ### Agencies & multi-user RevOps teams (Poorer fit today)
 - **Who:** Outbound agencies and RevOps managers who run high-volume enrichment and need to share tables or hand workflows to clients and teammates (11 of 61 public quotes: 5 agency, 6 RevOps/team).
 - **Trigger:** High client volume makes Clay credit costs painful.
-- **Main pain:** Needs multi-user collaboration, client handoff, and often Salesforce sync — which conflict with BYOK Grid's current single-user and HubSpot-only design (public quotes + repo facts).
+- **Main pain:** Needs multi-user collaboration, client handoff, and often Salesforce sync — which conflict with BYOK Table's current single-user and HubSpot-only design (public quotes + repo facts).
 - **Where they come from:** RevOps/agency communities and LinkedIn (assumption).
 
 ## SPICED
@@ -97,7 +97,7 @@ Based on: 61 public quotes from 58 distinct accounts/reviewers (Reddit 21, Hacke
 > "I host a local n8n server my pc for free, use google ai studio API pay as you go to scrape and I pull it into Notion." (Sales development representative)
 
 ### Why they chose us
-No BYOK Grid customer quotes yet (`pre-launch`). Revisit after first GitHub users/stargazers try the workspace.
+No BYOK Table customer quotes yet (`pre-launch`). Revisit after first GitHub users/stargazers try the workspace.
 
 ## Sources
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { executeAction } from '@byok-grid/connector-sdk';
+import { executeAction } from '@byok-table/connector-sdk';
 import { httpConnector } from './http';
 
 function context(fetch: typeof globalThis.fetch) {

@@ -1,7 +1,7 @@
 import {
   MAXIMUM_WORKFLOW_SIMULATION_FIXTURE_BYTES,
   type EditableInputValueType,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { createElement, type ChangeEvent, type ReactElement } from 'react';
 import {
   workflowSyntheticFixtureKey,

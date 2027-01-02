@@ -1,6 +1,6 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { writeSqliteGridCell } from '@byok-grid/db';
-import { editableCellValueSchema } from '@byok-grid/domain';
+import { writeSqliteGridCell } from '@byok-table/db';
+import { editableCellValueSchema } from '@byok-table/domain';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';

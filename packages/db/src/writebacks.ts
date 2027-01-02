@@ -15,7 +15,7 @@ import {
   type WritebackDestinationRequestInput,
   type WritebackDestinationUpdate,
   type WritebackTriggerMode,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import type { Database } from './client';

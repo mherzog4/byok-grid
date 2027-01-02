@@ -20,7 +20,7 @@ the worker would make the execution boundary implicit and difficult to extend.
 
 ## Decision
 
-`@byok-grid/connector-sdk` is an Apache-2.0 workspace package and protocol. A
+`@byok-table/connector-sdk` is an Apache-2.0 workspace package and protocol. A
 connector definition declares:
 
 - a stable connector ID, semantic connector version, and protocol version;

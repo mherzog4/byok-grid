@@ -13,13 +13,13 @@ import {
 } from './verify-published-release-lib.mjs';
 
 const version = '0.1.0-rc.1';
-const releaseNotes = `# BYOK Grid ${version}\n\nReviewed release notes.\n`;
+const releaseNotes = `# BYOK Table ${version}\n\nReviewed release notes.\n`;
 const assetNames = [
   'IMAGE_DIGESTS.txt',
   'IMAGE_SMOKE.jsonl',
   'SHA256SUMS',
-  'byok-grid-0.1.0-rc.1.tgz',
-  'byok-grid-connector-sdk-0.2.0.tgz',
+  'byok-table-0.1.0-rc.1.tgz',
+  'byok-table-connector-sdk-0.2.0.tgz',
   'values.digests.yaml',
 ];
 
@@ -239,7 +239,7 @@ async function withPublishedRelease(callback) {
     html_url: `https://github.com/mherzog4/byok-grid/releases/tag/v${version}`,
     id: 42,
     immutable: true,
-    name: `BYOK Grid ${version}`,
+    name: `BYOK Table ${version}`,
     prerelease: true,
     published_at: '2026-08-04T00:00:00.000Z',
     tag_name: `v${version}`,

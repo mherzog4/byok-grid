@@ -5,7 +5,7 @@ import type {
   SqliteColumnEvaluation,
   SqliteProviderSpend,
   SqliteWaterfallInsights,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { type FormEvent, useEffect, useState } from 'react';
 
 type Columns = GridSnapshot['columns'];

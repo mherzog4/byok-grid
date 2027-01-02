@@ -30,8 +30,8 @@ if (!semverPattern.test(requestedVersion)) {
 }
 
 const lockfile = readJson('package-lock.json');
-const chart = readFileSync('deploy/helm/byok-grid/Chart.yaml', 'utf8');
-const values = readFileSync('deploy/helm/byok-grid/values.yaml', 'utf8');
+const chart = readFileSync('deploy/helm/byok-table/Chart.yaml', 'utf8');
+const values = readFileSync('deploy/helm/byok-table/values.yaml', 'utf8');
 const dockerfile = readFileSync('Dockerfile', 'utf8');
 const ciWorkflow = readFileSync('.github/workflows/ci.yml', 'utf8');
 const compose = readFileSync('docker-compose.yml', 'utf8');
@@ -133,9 +133,11 @@ for (const entry of releaseImages.images) {
     typeof entry.target !== 'string' ||
     typeof entry.image !== 'string' ||
     !/^[a-z0-9][a-z0-9-]*$/.test(entry.target) ||
-    !/^byok-grid-[a-z0-9-]+$/.test(entry.image)
+    !/^byok-table-[a-z0-9-]+$/.test(entry.image)
   ) {
-    fail('Every release image needs a safe target and byok-grid-* image name.');
+    fail(
+      'Every release image needs a safe target and byok-table-* image name.'
+    );
   }
   if (targets.has(entry.target) || images.has(entry.image)) {
     fail(`Duplicate release image entry for ${entry.target}/${entry.image}.`);
@@ -240,7 +242,7 @@ for (const runtimeContract of [
 }
 
 for (const workerDependencyContract of [
-  'npm uninstall postgres drizzle-kit --workspace=@byok-grid/db',
+  'npm uninstall postgres drizzle-kit --workspace=@byok-table/db',
   'test ! -e /app/node_modules/postgres',
   'test ! -e /app/node_modules/drizzle-kit',
   'test ! -e /app/node_modules/@esbuild-kit/core-utils',
@@ -346,7 +348,7 @@ if (!releaseWorkflow.includes('needs: [verify, images, publish_images]')) {
 
 if (
   !releaseWorkflow.includes('--notes-file "docs/releases/v$VERSION.md"') ||
-  !githubReleasePublisher.includes('`BYOK Grid ${version}`') ||
+  !githubReleasePublisher.includes('`BYOK Table ${version}`') ||
   releaseWorkflow.includes('--generate-notes')
 ) {
   fail('The release must publish its reviewed, version-bound notes file.');
@@ -571,7 +573,7 @@ for (const evidencePackagingContract of [
 }
 
 if (
-  releaseWorkflow.includes('helm package deploy/helm/byok-grid') ||
+  releaseWorkflow.includes('helm package deploy/helm/byok-table') ||
   releaseWorkflow.includes('sha256sum ./*')
 ) {
   fail('Release packaging must not drift into untested inline workflow logic.');

@@ -1,4 +1,4 @@
-import { recordWorkerHeartbeat } from '@byok-grid/db/postgres';
+import { recordWorkerHeartbeat } from '@byok-table/db/postgres';
 import { setTimeout as delay } from 'node:timers/promises';
 import { db } from './database';
 

@@ -1,6 +1,6 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { createSqliteInputColumn } from '@byok-grid/db';
-import { createInputColumnRequestSchema } from '@byok-grid/domain';
+import { createSqliteInputColumn } from '@byok-table/db';
+import { createInputColumnRequestSchema } from '@byok-table/domain';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 

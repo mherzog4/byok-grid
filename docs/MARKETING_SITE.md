@@ -1,6 +1,6 @@
 # Marketing site
 
-The public BYOK Grid marketing site lives in `apps/marketing`. It is a separate
+The public BYOK Table marketing site lives in `apps/marketing`. It is a separate
 static-first Next.js application with no database, authentication, email, or
 access to the self-hosted product's secrets. It loads Google Analytics 4
 (`G-HL9MPBDDRB`) through the official `gtag.js` snippet and records `cta_click`
@@ -14,33 +14,33 @@ From the repository root:
 npm run dev:marketing
 ```
 
-Open <http://localhost:3001/byok-grid>. The app uses static export and
-`basePath: "/byok-grid"`, so it has no `next start` command. Next.js prefixes
-routes and assets with `/byok-grid` but still writes `index.html` at the root of
-`apps/marketing/out`, then copies that tree to `apps/marketing/out/byok-grid`
+Open <http://localhost:3001/byok-table>. The app uses static export and
+`basePath: "/byok-table"`, so it has no `next start` command. Next.js prefixes
+routes and assets with `/byok-table` but still writes `index.html` at the root of
+`apps/marketing/out`, then copies that tree to `apps/marketing/out/byok-table`
 so static hosts can serve the prefixed asset URLs. Validate
 the production output with:
 
 ```text
 npm run build:marketing
 npm run marketing:verify-static
-npm run lint --workspace=@byok-grid/marketing
-npm run typecheck --workspace=@byok-grid/marketing
+npm run lint --workspace=@byok-table/marketing
+npm run typecheck --workspace=@byok-table/marketing
 ```
 
 ## Vercel project
 
-Import `mherzog4/byok-grid` as a new Vercel project and set **Root Directory**
+Import `mherzog4/byok-table` as a new Vercel project and set **Root Directory**
 to `apps/marketing`. Vercel detects the Next.js and Turborepo configuration,
 uses the repository lockfile, and isolates this app's preview and production
 deployments from the self-hosted product app.
 
 The site requires no secret environment variables. Canonical, Open Graph, and
-JSON-LD URLs default to `https://mattherzog.xyz/byok-grid`. Set the
+JSON-LD URLs default to `https://mattherzog.xyz/byok-table`. Set the
 provider-neutral `NEXT_PUBLIC_SITE_URL` when a host needs an explicit canonical
 origin. Vercel's `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` remains a
 compatibility fallback. The Open Graph image is the static `public/og.png`
-asset, published at `https://mattherzog.xyz/byok-grid/og.png`. The checked-in
+asset, published at `https://mattherzog.xyz/byok-table/og.png`. The checked-in
 `vercel.json` keeps the security headers that the former runtime Next.js header
 configuration supplied.
 

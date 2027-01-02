@@ -1,24 +1,24 @@
 # Airbyte and ClickHouse self-hosting evaluation
 
 - Research snapshot: 2026-12-07
-- Decision scope: optional self-hosted modules for BYOK Grid
+- Decision scope: optional self-hosted modules for BYOK Table
 - Default authority: SQLite or remote libSQL
 
 ## Executive decision
 
-BYOK Grid must keep SQLite or remote libSQL as the sole authority for product
+BYOK Table must keep SQLite or remote libSQL as the sole authority for product
 state. Airbyte and ClickHouse must not be required for core writes, workflow
 execution, authorization, credentials, ingestion acknowledgements, or workspace
 erasure.
 
 The decisions are different for the two systems:
 
-| System                                | Decision                                                                                | Reason                                                                                                                                                                                                                                                |
-| ------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Self-hosted Airbyte platform          | **Do not integrate now. Reconsider later only as a user-owned external service.**       | The current BYOK Grid destination already supports bulk ingestion from Airbyte. Bundling the platform would add a Kubernetes control plane, a database, object storage, secret storage, connector job pods, upgrades, and an ELv2 licensing boundary. |
-| BYOK Grid Airbyte destination         | **Keep now.**                                                                           | It is a small, separate MIT-licensed image. It uses the public Airbyte protocol and the provider-neutral BYOK Grid push-ingestion API. It does not require the Airbyte platform in the core stack.                                                    |
-| Self-hosted ClickHouse                | **Keep now as an optional derived analytics module. Do not make it a default service.** | The repository has a separate projector, a strict event allowlist, and independent leases. The table is designed for rebuild, but the rebuild operation is not yet verified. This design isolates analytical scans without changing authority.        |
-| Bundled production ClickHouse cluster | **Do not integrate.**                                                                   | BYOK Grid should ship the projector contract, not operate an operator-owned analytical database. Production topology, replication, Keeper, storage, backup, retention, TLS, and upgrades remain operator duties.                                      |
+| System                                | Decision                                                                                | Reason                                                                                                                                                                                                                                                 |
+| ------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Self-hosted Airbyte platform          | **Do not integrate now. Reconsider later only as a user-owned external service.**       | The current BYOK Table destination already supports bulk ingestion from Airbyte. Bundling the platform would add a Kubernetes control plane, a database, object storage, secret storage, connector job pods, upgrades, and an ELv2 licensing boundary. |
+| BYOK Table Airbyte destination        | **Keep now.**                                                                           | It is a small, separate MIT-licensed image. It uses the public Airbyte protocol and the provider-neutral BYOK Table push-ingestion API. It does not require the Airbyte platform in the core stack.                                                    |
+| Self-hosted ClickHouse                | **Keep now as an optional derived analytics module. Do not make it a default service.** | The repository has a separate projector, a strict event allowlist, and independent leases. The table is designed for rebuild, but the rebuild operation is not yet verified. This design isolates analytical scans without changing authority.         |
+| Bundled production ClickHouse cluster | **Do not integrate.**                                                                   | BYOK Table should ship the projector contract, not operate an operator-owned analytical database. Production topology, replication, Keeper, storage, backup, retention, TLS, and upgrades remain operator duties.                                      |
 
 This decision preserves the small default stack. It also preserves a path for
 large ingestion catalogs and large analytical histories when a user has proved
@@ -26,7 +26,7 @@ that need.
 
 ## Decision matrix
 
-Scores are relative to the BYOK Grid default. `Low` is favorable for burden and
+Scores are relative to the BYOK Table default. `Low` is favorable for burden and
 risk. `High` is favorable for user value and fit.
 
 | Criterion                     | SQLite/libSQL only                                                             | User-owned Airbyte plus BYOK destination                                                                             | Optional ClickHouse projector                                                                             |
@@ -38,15 +38,15 @@ risk. `High` is favorable for user value and fit.
 | Runtime resource floor        | Low                                                                            | High; Airbyte recommends at least 4 CPUs and 8 GB RAM for normal local use                                           | Workload-dependent; official guidance says total memory should not be below 8 GB even for low data volume |
 | Extra stateful systems        | None                                                                           | Airbyte database, storage, secrets, and orchestration state                                                          | ClickHouse data, metadata, backups, and optional Keeper state for replicated topology                     |
 | Core-write dependency         | None                                                                           | Must remain none                                                                                                     | Must remain none                                                                                          |
-| Failure isolation             | Native                                                                         | Good only if Airbyte calls the push API and BYOK Grid does not call Airbyte in a core write path                     | Good in the current projector design                                                                      |
-| Secret exposure               | One BYOK Grid credential store                                                 | Airbyte stores source credentials and the BYOK endpoint token                                                        | Projector can access the SQLite/libSQL analytics outbox and receives ClickHouse credentials               |
+| Failure isolation             | Native                                                                         | Good only if Airbyte calls the push API and BYOK Table does not call Airbyte in a core write path                    | Good in the current projector design                                                                      |
+| Secret exposure               | One BYOK Table credential store                                                | Airbyte stores source credentials and the BYOK endpoint token                                                        | Projector can access the SQLite/libSQL analytics outbox and receives ClickHouse credentials               |
 | PII duplication               | No new system                                                                  | Potentially high because source records pass through connector pods; Airbyte also stores control-plane data and logs | Low in the current allowlisted metrics schema                                                             |
 | Backup and erasure scope      | One authoritative store                                                        | Adds Airbyte configuration, state, logs, and possible staged copies                                                  | Adds derived rows, ClickHouse backups, and merge-delayed physical deletion                                |
-| Upgrade burden                | BYOK Grid and SQLite/libSQL only                                               | High; platform, chart, `abctl`, connectors, and storage migrations can change independently                          | Medium to high; ClickHouse has frequent releases and requires tested upgrades                             |
-| Multi-architecture confidence | BYOK Grid release images cover `amd64` and `arm64`                             | Must be checked for the platform and for each connector image                                                        | Official server images support `amd64` and constrained `arm64` CPUs                                       |
+| Upgrade burden                | BYOK Table and SQLite/libSQL only                                              | High; platform, chart, `abctl`, connectors, and storage migrations can change independently                          | Medium to high; ClickHouse has frequent releases and requires tested upgrades                             |
+| Multi-architecture confidence | BYOK Table release images cover `amd64` and `arm64`                            | Must be checked for the platform and for each connector image                                                        | Official server images support `amd64` and constrained `arm64` CPUs                                       |
 | Recommended status            | **Default now**                                                                | **Platform later; destination now**                                                                                  | **Optional projector now**                                                                                |
 
-## Current BYOK Grid boundaries
+## Current BYOK Table boundaries
 
 ### SQLite/libSQL is authoritative
 
@@ -69,12 +69,12 @@ A module can be optional only when all of these rules stay true:
    row state, workflow state, spend limits, or deletion.
 3. The module must use a bounded interface with least-privilege credentials.
 4. The module must have an independent health, retry, upgrade, and backup path.
-5. BYOK Grid must continue to work when the module is absent or unavailable.
+5. BYOK Table must continue to work when the module is absent or unavailable.
 
 ### Airbyte destination seam
 
 [ADR 0023](adr/0023-token-scoped-push-ingestion.md) defines a provider-neutral
-push API. Each endpoint is table-scoped. BYOK Grid stores only the token digest.
+push API. Each endpoint is table-scoped. BYOK Table stores only the token digest.
 The API commits the accepted batch, staged records, and an outbox event in one
 SQLite/libSQL transaction. The worker applies the batch later.
 
@@ -82,13 +82,13 @@ The current Airbyte destination is a separate MIT-licensed image. It implements
 `spec`, `check`, and `write` without importing or shipping the Airbyte platform.
 It maps each stream to a table-scoped endpoint. It denies redirects, bounds
 responses, retries transient requests, polls the batch status, and emits an
-Airbyte `STATE` message only after prior BYOK Grid batches succeed. See the
+Airbyte `STATE` message only after prior BYOK Table batches succeed. See the
 [destination guide](../packages/airbyte-destination/README.md),
 [`destination.ts`](../packages/airbyte-destination/src/destination.ts), and
 [`client.ts`](../packages/airbyte-destination/src/client.ts).
 
 This seam is sufficient for the main Airbyte use case: a user-owned Airbyte
-source catalog can load records into BYOK Grid without database access.
+source catalog can load records into BYOK Table without database access.
 
 One durability gap needs a separate fix before a strong production support
 claim. The guide asks for an idempotency key that is stable for a sync job,
@@ -137,10 +137,10 @@ Airbyte Core gives a user a catalog of source and destination connectors,
 scheduled connections, schema discovery, state checkpoints, and APIs. Airbyte
 runs connector methods as workload pods. A sync pod runs the source,
 destination, and Airbyte orchestration or bookkeeping components. This is useful
-when BYOK Grid users need sources that the built-in HTTPS and trusted adapters
+when BYOK Table users need sources that the built-in HTTPS and trusted adapters
 do not cover. See Airbyte's official [workload and job architecture](https://docs.airbyte.com/platform/understanding-airbyte/jobs).
 
-The value is not in making Airbyte part of BYOK Grid authority. The value is in
+The value is not in making Airbyte part of BYOK Table authority. The value is in
 using Airbyte as an external bulk-movement system that writes through the BYOK
 Grid ingestion contract.
 
@@ -153,16 +153,16 @@ managed service. Airbyte's own [license FAQ](https://github.com/airbytehq/airbyt
 states that a product must not sell direct access to the Airbyte UI or API as an
 ELT or ETL service.
 
-Therefore, BYOK Grid must describe the Airbyte platform as an ELv2-licensed
+Therefore, BYOK Table must describe the Airbyte platform as an ELv2-licensed
 external dependency, not as part of the permissively licensed connector
-boundary. A hosted BYOK Grid product must get legal review before it
+boundary. A hosted BYOK Table product must get legal review before it
 bundles, operates, exposes, or resells Airbyte. A user-owned external deployment
 has a smaller legal and operational boundary.
 
 The separate [Airbyte Protocol repository](https://github.com/airbytehq/airbyte-protocol)
 uses the [MIT license](https://github.com/airbytehq/airbyte-protocol/blob/main/LICENSE).
 This supports the current language-neutral destination design. It does not
-require the BYOK Grid destination to depend on the Airbyte platform code or CDK.
+require the BYOK Table destination to depend on the Airbyte platform code or CDK.
 
 ### Deployment and resource burden
 
@@ -181,7 +181,7 @@ cluster for concurrent sync pods plus check and discovery pods. It also says to
 start with 4-core or 8-core nodes and at least 30 GB disk per node. See the
 official [scaling guide](https://github.com/airbytehq/airbyte/blob/master/docs/platform/operator-guides/scaling-airbyte.md).
 
-This burden conflicts with the BYOK Grid goal of a small default installation.
+This burden conflicts with the BYOK Table goal of a small default installation.
 It is acceptable only when a user explicitly chooses Airbyte for its connector
 catalog.
 
@@ -192,7 +192,7 @@ The supported self-managed API is under
 unsupported. Airbyte can change that internal API without warning. See the
 official [API documentation](https://docs.airbyte.com/developers/api-documentation).
 
-A future BYOK Grid control-plane bridge must use only the supported public API.
+A future BYOK Table control-plane bridge must use only the supported public API.
 It must store an encrypted Airbyte API credential and opaque Airbyte resource
 IDs. It must not read the Airbyte database or depend on internal APIs.
 
@@ -203,20 +203,20 @@ replacement for a secure secret store. See the official
 
 ### Secrets, PII, and evidence
 
-Airbyte must receive source credentials. It can also receive the BYOK Grid
+Airbyte must receive source credentials. It can also receive the BYOK Table
 endpoint token for the destination. Airbyte Core can use external secret
 managers, but its official secret-manager guide states that the default database
 storage path stores connector secrets in plaintext. It also warns that changing
 the secret-store configuration after connectors exist can break them. See the
 official [secret management guide](https://github.com/airbytehq/airbyte/blob/master/docs/platform/deploying-airbyte/integrations/secrets.md).
 
-A BYOK Grid integration must assume that source records and possible PII pass
+A BYOK Table integration must assume that source records and possible PII pass
 through Airbyte connector and orchestration pods. The operator must define log
 redaction, object-storage retention, database backup, and connector evidence.
-BYOK Grid cannot claim that workspace deletion erases Airbyte state, logs,
+BYOK Table cannot claim that workspace deletion erases Airbyte state, logs,
 backups, or source-side copies.
 
-The current destination minimizes the BYOK Grid secret scope. It needs only a
+The current destination minimizes the BYOK Table secret scope. It needs only a
 table endpoint URL and token. It does not need the SQLite/libSQL URL, workspace
 master key, or provider credentials.
 
@@ -249,9 +249,9 @@ readiness.
 Keep the current destination now. Consider a future external-service bridge
 only when all of these conditions are true:
 
-- users request managed connection setup or sync status inside BYOK Grid;
+- users request managed connection setup or sync status inside BYOK Table;
 - the supported public API covers the required operations;
-- the bridge does not expose Airbyte UI or API as a BYOK Grid managed service
+- the bridge does not expose Airbyte UI or API as a BYOK Table managed service
   without legal approval;
 - credentials remain encrypted in SQLite/libSQL and are decrypted only for the
   outbound API call;
@@ -306,7 +306,7 @@ recommends memory-to-CPU ratios of 4 GB per core for general-purpose workloads,
 compute-optimized workloads. See the official
 [sizing and hardware guide](https://clickhouse.com/docs/guides/sizing-and-hardware-recommendations).
 
-This is a material burden for a small BYOK Grid install. It is acceptable only
+This is a material burden for a small BYOK Table install. It is acceptable only
 as an opt-in system after SQLite analytics are not sufficient.
 
 ### Storage, backup, retention, and erasure
@@ -326,7 +326,7 @@ merges. See the official
 [mutation guide](https://github.com/ClickHouse/ClickHouse/blob/master/docs/get-started/quickstarts/mutations.mdx).
 A backup that was made before deletion can retain those rows until the operator
 deletes that backup under its retention policy. The official backup guide says
-that operators must define and test their backup and restore strategy. BYOK Grid
+that operators must define and test their backup and restore strategy. BYOK Table
 must include old backups in deletion and evidence procedures.
 
 ### Security and PII
@@ -341,9 +341,9 @@ Production traffic must use TLS. ClickHouse requires an HTTPS port and
 certificate configuration for TLS. See the official
 [TLS configuration guide](https://github.com/ClickHouse/clickhouse-docs/blob/main/docs/guides/sre/tls/configuring-tls.md).
 
-ClickHouse row policies must not become the BYOK Grid authorization boundary.
+ClickHouse row policies must not become the BYOK Table authorization boundary.
 The official guide states that row policies do not hide all row-count metadata
-and should be relied on only for read-only users. BYOK Grid application-facing
+and should be relied on only for read-only users. BYOK Table application-facing
 queries must authenticate in the web application and inject the authorized
 workspace ID.
 
@@ -378,7 +378,7 @@ Keep the current optional projector. Keep it disabled by default in Compose and
 Helm. Do not add ClickHouse to the web or workflow-worker dependency graph.
 Do not make projector readiness part of core readiness.
 
-BYOK Grid should continue to ship:
+BYOK Table should continue to ship:
 
 - the strict event contract;
 - the projector image;
@@ -387,7 +387,7 @@ BYOK Grid should continue to ship:
 - independent retry, health, and erasure checkpoints; and
 - documentation for least privilege, backup, retention, and rebuild.
 
-BYOK Grid should not ship a production ClickHouse cluster, Keeper cluster, or
+BYOK Table should not ship a production ClickHouse cluster, Keeper cluster, or
 ClickHouse Operator as a chart dependency.
 
 ## SQLite-only alternatives
@@ -470,7 +470,7 @@ Any future work must preserve these rules:
 9. **Add an Airbyte copy-erasure runbook.** Define operator steps for connection
    deletion, log and state retention, secret removal, backups, and evidence.
 10. **Design an authenticated analytics query API.** Accept no caller-provided
-    workspace authority. Resolve authorization in BYOK Grid and parameterize the
+    workspace authority. Resolve authorization in BYOK Table and parameterize the
     workspace ID in ClickHouse.
 11. **Re-evaluate the event schema.** Add a field or event type only when a named
     product query needs it. Review PII, retention, erasure, cardinality, and
@@ -478,7 +478,7 @@ Any future work must preserve these rules:
 
 ### Do not schedule without a new architecture decision
 
-- Bundling Airbyte Core into the BYOK Grid Compose or Helm default.
+- Bundling Airbyte Core into the BYOK Table Compose or Helm default.
 - Making Airbyte the source scheduler or ingestion authority.
 - Making ClickHouse the grid, workflow, authorization, or batch-status store.
 - Sending row contents, cell values, prompts, provider responses, or arbitrary

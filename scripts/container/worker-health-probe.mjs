@@ -37,7 +37,7 @@ export async function checkWorkerHealth(
 function workerHealthPort(environment) {
   return environment.WORKFLOW_EXECUTION_DRIVER === 'hatchet'
     ? environment.HATCHET_CLIENT_WORKER_HEALTHCHECK_PORT
-    : environment.BYOK_GRID_METRICS_PORT;
+    : environment.BYOK_TABLE_METRICS_PORT || environment.BYOK_GRID_METRICS_PORT;
 }
 
 function workerHealthUrl(rawPort) {

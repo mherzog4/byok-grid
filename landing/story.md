@@ -1,11 +1,11 @@
-# Brand story: BYOK Grid
+# Brand story: BYOK Table
 
 
 Based on: `landing/product.md`, `landing/features.md`, `landing/pages/homepage/brief.md`, `landing/research/icp.md`, `landing/competitors.md`, and `landing/proof/proof.md` (stage: `pre-launch`; no customer testimonials or analytics yet).
 
 ## One-liner
 
-> Technical GTM builders either bleed money on credit-metered enrichment platforms or lose months maintaining fragile DIY scripts. BYOK Grid gives you an MIT-licensed enrichment grid and visual workflow builder on your own API keys — so you own your entire GTM pipeline at raw provider cost.
+> Technical GTM builders either bleed money on credit-metered enrichment platforms or lose months maintaining fragile DIY scripts. BYOK Table gives you an MIT-licensed enrichment grid and visual workflow builder on your own API keys — so you own your entire GTM pipeline at raw provider cost.
 
 ## Character
 
@@ -108,5 +108,5 @@ Based on: `landing/product.md`, `landing/features.md`, `landing/pages/homepage/b
 
 ## Gaps
 
-- **No BYOK Grid customer testimonials yet (`pre-launch`):** Authority relies on verified codebase facts, MIT license, and built-in safety controls. Add real user quotes after initial GitHub adoption.
+- **No BYOK Table customer testimonials yet (`pre-launch`):** Authority relies on verified codebase facts, MIT license, and built-in safety controls. Add real user quotes after initial GitHub adoption.
 - **Live product visuals pending Step 11 (`lp-visuals`):** Pillars 2 & 3 will be much stronger with real screenshots or interactive views of the grid, 2–10 provider waterfall, React Flow canvas, and bulk-run preview.

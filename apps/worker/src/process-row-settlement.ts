@@ -1,11 +1,11 @@
 import {
   processRowSettlement,
   setRowSettlementWorkerFailure,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   rowSettlementInputSchema,
   type RowSettlementInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { z } from 'zod';
 import { config } from './config';

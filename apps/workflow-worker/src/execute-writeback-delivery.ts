@@ -6,7 +6,7 @@ import {
   hubSpotConnector,
   hubSpotCredentialSchema,
   HubSpotWritebackError,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   loadSqliteWritebackExecution,
   markSqliteSourceCredentialUsed,
@@ -16,15 +16,15 @@ import {
   setSqliteWritebackDeliveryWorkerFailure,
   SqliteConnectorRevokedError,
   type SqliteWritebackExecution,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   writebackPayloadSchema,
   type WritebackDeliveryInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { z } from 'zod';
 import { workflowMasterKeys } from './master-keys';

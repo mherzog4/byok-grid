@@ -3,7 +3,7 @@ import {
   ConnectorError,
   defineConnector,
   type ConnectorAction,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 

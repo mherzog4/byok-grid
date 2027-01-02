@@ -13,7 +13,7 @@ export function verifyReleaseNotes(source, version) {
     throw new ReleaseNotesError('A release version is required.');
   }
 
-  const expectedTitle = `# BYOK Grid ${version}`;
+  const expectedTitle = `# BYOK Table ${version}`;
   if (!source.startsWith(`${expectedTitle}\n`)) {
     throw new ReleaseNotesError(
       `Release notes must start with ${JSON.stringify(expectedTitle)}.`

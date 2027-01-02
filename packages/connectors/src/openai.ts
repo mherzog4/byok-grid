@@ -3,7 +3,7 @@ import {
   ConnectorError,
   defineConnector,
   type ConnectorAction,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 import { z } from 'zod';
 
 const OPENAI_API_HOST = 'api.openai.com';

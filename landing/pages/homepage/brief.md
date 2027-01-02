@@ -6,7 +6,7 @@
 
 ## Offer
 
-- **What they get:** Full open-source, self-hosted BYOK Grid workspace — editable typed enrichment grid, 2–10 provider waterfalls, React Flow visual workflows, 7 built-in connectors + OpenAPI/SDK/Wasm extensibility, 15-tool MCP server + CLI, local SQLite default + optional Hatchet/Airbyte/ClickHouse.
+- **What they get:** Full open-source, self-hosted BYOK Table workspace — editable typed enrichment grid, 2–10 provider waterfalls, React Flow visual workflows, 7 built-in connectors + OpenAPI/SDK/Wasm extensibility, 15-tool MCP server + CLI, local SQLite default + optional Hatchet/Airbyte/ClickHouse.
 - **Price:** Free, MIT-licensed open source. Users pay their own API providers directly with zero per-row credit markup.
 - **Trial / free tier:** Free forever, no account or sign-in required, with a demo-data quickstart and GTM template built in.
 - **Guarantee / risk reversal:** MIT-licensed, runs locally in minutes with zero lock-in, no credit card, and encrypted workspace-scoped keys on your own infrastructure.

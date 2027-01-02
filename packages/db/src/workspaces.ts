@@ -5,7 +5,7 @@ import {
   type WorkspacePurgeImpact,
   type WorkspacePurgeRequest,
   type WorkspacePurgeReason,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import type { Database } from './client';

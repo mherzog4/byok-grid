@@ -1,4 +1,4 @@
-import { queueDueSourceRuns } from '@byok-grid/db/postgres';
+import { queueDueSourceRuns } from '@byok-table/db/postgres';
 import { setTimeout as delay } from 'node:timers/promises';
 import { config } from './config';
 import { db } from './database';

@@ -3,7 +3,8 @@ import {
   ConnectorError,
   defineConnector,
   type ConnectorAction,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
+import { readBrandedEnvironmentValue } from '@byok-table/domain';
 import { z } from 'zod';
 import {
   llmTextInputFields,
@@ -18,7 +19,8 @@ import {
 /**
  * Opt-in local model (Ollama, LM Studio, vLLM, llama.cpp — any
  * OpenAI-compatible `/chat/completions`). The operator sets
- * BYOK_GRID_LOCAL_MODEL_URL, for example `http://127.0.0.1:11434/v1`.
+ * BYOK_TABLE_LOCAL_MODEL_URL, for example `http://127.0.0.1:11434/v1`.
+ * The legacy BYOK_GRID_LOCAL_MODEL_URL name is still accepted.
  *
  * This is the only built-in connector that may reach a private or loopback
  * address, and only the exact configured origin. Without the variable the
@@ -27,7 +29,10 @@ import {
 export function readLocalModelBaseUrl(
   environment: Record<string, string | undefined> = process.env
 ): URL | null {
-  const raw = environment.BYOK_GRID_LOCAL_MODEL_URL?.trim();
+  const raw = readBrandedEnvironmentValue(
+    environment,
+    'LOCAL_MODEL_URL'
+  )?.trim();
   if (!raw) return null;
   const url = new URL(raw);
   if (
@@ -38,7 +43,7 @@ export function readLocalModelBaseUrl(
     url.hash
   ) {
     throw new Error(
-      'BYOK_GRID_LOCAL_MODEL_URL must be an http(s) URL without credentials, query, or fragment.'
+      'BYOK_TABLE_LOCAL_MODEL_URL must be an http(s) URL without credentials, query, or fragment.'
     );
   }
   if (!url.pathname.endsWith('/')) url.pathname = `${url.pathname}/`;

@@ -1,4 +1,4 @@
-import type { SqliteBulkRunLimits } from '@byok-grid/db';
+import type { SqliteBulkRunLimits } from '@byok-table/db';
 import { z } from 'zod';
 
 const limitsSchema = z.object({

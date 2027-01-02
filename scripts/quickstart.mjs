@@ -16,14 +16,14 @@ if (!existsSync(envFile)) {
   mkdirSync(dataDir, { recursive: true });
   const template = readFileSync(path.join(root, '.env.example'), 'utf8')
     .replace(
-      /^BYOK_GRID_MASTER_KEY=$/m,
-      `BYOK_GRID_MASTER_KEY=${randomBytes(32).toString('base64')}`
+      /^BYOK_TABLE_MASTER_KEY=$/m,
+      `BYOK_TABLE_MASTER_KEY=${randomBytes(32).toString('base64')}`
     )
-    .replace(/^BYOK_GRID_PUBLIC_URL=$/m, `BYOK_GRID_PUBLIC_URL=${baseUrl}`)
+    .replace(/^BYOK_TABLE_PUBLIC_URL=$/m, `BYOK_TABLE_PUBLIC_URL=${baseUrl}`)
     // Absolute path: the web app, worker, and migrator run from different directories.
     .replace(
       /^SQLITE_DATABASE_URL=.*$/m,
-      `SQLITE_DATABASE_URL=file:${path.join(dataDir, 'byok-grid.sqlite')}`
+      `SQLITE_DATABASE_URL=file:${path.join(dataDir, 'byok-table.sqlite')}`
     );
   writeFileSync(envFile, template, { mode: 0o600 });
   console.log('Created .env with a new local master key.');
@@ -64,7 +64,7 @@ await seedSample().catch((error) =>
   console.error(`Sample data was not added: ${error.message}`)
 );
 console.log(
-  `\nbyok-grid is ready: ${baseUrl}/app\nThe "Demo data" column runs with no key. Click Run, or "Try 5 rows".\n`
+  `\nbyok-table is ready: ${baseUrl}/app\nThe "Demo data" column runs with no key. Click Run, or "Try 5 rows".\n`
 );
 
 async function waitForHealth() {

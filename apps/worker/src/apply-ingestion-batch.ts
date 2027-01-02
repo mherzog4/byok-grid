@@ -5,11 +5,11 @@ import {
   IngestionValidationError,
   markIngestionBatchRunning,
   setIngestionBatchWorkerFailure,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   ingestionBatchInputSchema,
   type IngestionBatchInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { setTimeout as delay } from 'node:timers/promises';
 import { db } from './database';

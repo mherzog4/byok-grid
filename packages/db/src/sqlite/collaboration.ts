@@ -4,7 +4,7 @@ import {
   hasWorkspacePermission,
   normalizeWorkspaceEmail,
   type WorkspaceRole,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';

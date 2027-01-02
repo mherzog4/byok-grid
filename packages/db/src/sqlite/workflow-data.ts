@@ -5,7 +5,7 @@ import {
   type GridViewFilterGroup,
   type WorkflowRowBatch,
   type WorkflowRowReference,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';

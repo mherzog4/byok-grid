@@ -1,4 +1,4 @@
-import { getSqliteGridRow } from '@byok-grid/db';
+import { getSqliteGridRow } from '@byok-table/db';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 

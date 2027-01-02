@@ -56,7 +56,7 @@ controller pod identity; prove the effective path before cutover.
 ## Egress contract
 
 Portable Kubernetes NetworkPolicy cannot select a DNS name, HTTP host, TLS SNI,
-or cloud service identity. BYOK Grid permits operator-selected libSQL, Hatchet,
+or cloud service identity. BYOK Table permits operator-selected libSQL, Hatchet,
 provider, webhook, and ClickHouse endpoints, so the chart does not invent
 unsafe IP ranges for them. Runtime egress isolation is therefore explicit:
 
@@ -117,8 +117,8 @@ Render the exact production values and inspect every peer before installation:
 
 ```text
 npm run helm:verify
-helm lint --strict deploy/helm/byok-grid -f values.production.yaml
-helm template byok-grid deploy/helm/byok-grid \
+helm lint --strict deploy/helm/byok-table -f values.production.yaml
+helm template byok-table deploy/helm/byok-table \
   --namespace byok-grid \
   --values values.production.yaml \
   --values values.digests.yaml

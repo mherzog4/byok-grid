@@ -6,6 +6,7 @@ import {
   entityIdSchema,
 } from './identifiers';
 
+export * from './branded-environment';
 export * from './cell-values';
 export * from './llm-connectors';
 export * from './column-conversion-policy';

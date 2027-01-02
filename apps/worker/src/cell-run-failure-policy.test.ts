@@ -2,8 +2,8 @@ import {
   ConnectorError,
   OpenAIProviderUnavailableError,
   VerifiedSandboxConnectorError,
-} from '@byok-grid/connectors';
-import { ConnectorRevokedError } from '@byok-grid/db/postgres';
+} from '@byok-table/connectors';
+import { ConnectorRevokedError } from '@byok-table/db/postgres';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { classifyCellRunFailure } from './cell-run-failure-policy';

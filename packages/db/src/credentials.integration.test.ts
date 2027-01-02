@@ -2,7 +2,7 @@ import {
   decryptCredential,
   parseMasterKey,
   unwrapWorkspaceKey,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { eq, inArray } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

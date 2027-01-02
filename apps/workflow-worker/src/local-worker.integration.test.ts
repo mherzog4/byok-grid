@@ -9,7 +9,7 @@ import {
   selectSqliteWorkflowRowBatch,
   writeSqliteGridCell,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';

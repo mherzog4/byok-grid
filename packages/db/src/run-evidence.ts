@@ -1,7 +1,7 @@
 import {
   projectRedactedRunEvidence,
   type RedactedRunEvidence,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import type { Database } from './client';
 import { cellRuns, cells, workspaceMembers } from './schema';

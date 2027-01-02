@@ -1,8 +1,8 @@
 import {
   getSqliteIngestionBatchStatus,
   hashSqliteIngestionToken,
-} from '@byok-grid/db';
-import { entityIdSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { entityIdSchema } from '@byok-table/domain';
 import { sqliteDb } from '@/lib/sqlite-database';
 import {
   ingestionErrorResponse,

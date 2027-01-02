@@ -1,4 +1,4 @@
-import { CsvImportDefinitionError, planCsvColumns } from '@byok-grid/domain';
+import { CsvImportDefinitionError, planCsvColumns } from '@byok-table/domain';
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from './client';
 import { recomputeDependentFormulasForRow } from './formulas';

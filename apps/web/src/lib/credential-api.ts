@@ -3,7 +3,7 @@ import {
   CredentialValidationError,
   SqliteCredentialAccessError,
   SqliteCredentialValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { unexpectedApiErrorResponse } from './request-correlation';
 
 export function credentialErrorResponse(

@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-const githubCtaHref = 'https://github.com/mherzog4/byok-grid';
+const githubCtaHref = 'https://github.com/mherzog4/byok-table';
 const githubCtaLabel = 'Clone on GitHub';
 
 type GtagFn = (...args: unknown[]) => void;

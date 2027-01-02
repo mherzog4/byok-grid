@@ -2,7 +2,7 @@ import {
   getSqliteIngestionEndpointCapability,
   hashSqliteIngestionToken,
   stageSqliteIngestionBatch,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   entityIdSchema,
   ingestionIdempotencyKeySchema,
@@ -10,7 +10,7 @@ import {
   MAXIMUM_INGESTION_RECORDS,
   normalizeIngestionEnvelope,
   SourceResponseError,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { createHash } from 'node:crypto';
 import { sqliteDb } from '@/lib/sqlite-database';
 import {

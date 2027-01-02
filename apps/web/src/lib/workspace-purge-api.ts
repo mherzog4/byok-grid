@@ -5,7 +5,7 @@ import {
   SqliteWorkspacePurgeAccessError,
   SqliteWorkspacePurgeConflictError,
   SqliteWorkspacePurgeValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { unexpectedApiErrorResponse } from './request-correlation';
 
 export function workspacePurgeErrorResponse(

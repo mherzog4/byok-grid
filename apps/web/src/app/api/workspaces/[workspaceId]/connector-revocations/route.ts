@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   createSqliteWorkspaceConnectorRevocation,
   listSqliteWorkspaceConnectorRevocations,
-} from '@byok-grid/db';
-import { createConnectorRevocationRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { createConnectorRevocationRequestSchema } from '@byok-table/domain';
 import { connectorRevocationErrorResponse } from '@/lib/connector-revocation-api';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

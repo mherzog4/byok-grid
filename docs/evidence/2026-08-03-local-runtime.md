@@ -94,7 +94,7 @@ against the signed reference registry, waited for the listener, and sent the
 same `SIGTERM` used by Kubernetes:
 
 ```text
-cargo test --locked --package byok-grid-connector-runner \
+cargo test --locked --package byok-table-connector-runner \
   --test signal_shutdown -- --nocapture
 ```
 

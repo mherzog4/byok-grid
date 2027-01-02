@@ -101,7 +101,7 @@ BYOK_GRID_CAPACITY_MAX_WORKFLOW_COMPLETION_P95_MS=30000
 BYOK_GRID_CAPACITY_MAX_WORKER_WRITE_RETRIES=5
 ```
 
-These numbers illustrate the schema only. They are not BYOK Grid performance
+These numbers illustrate the schema only. They are not BYOK Table performance
 promises. Choose values from the intended tenant shape, user concurrency,
 workflow arrival rate, infrastructure budget, and service-level objectives.
 

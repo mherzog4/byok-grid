@@ -3,8 +3,8 @@ import {
   archiveSqliteWorkspaceTable,
   previewSqliteTableArchive,
   restoreSqliteWorkspaceTable,
-} from '@byok-grid/db';
-import { schemaArchiveRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { schemaArchiveRequestSchema } from '@byok-table/domain';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 

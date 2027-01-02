@@ -1,5 +1,9 @@
-import { sqliteDatabaseConfigSchema } from '@byok-grid/db';
-import { parseMasterKeyRing } from '@byok-grid/security';
+import { sqliteDatabaseConfigSchema } from '@byok-table/db';
+import {
+  readBrandedEnvironmentValue,
+  readMasterKeyEnvironment,
+} from '@byok-table/domain';
+import { parseMasterKeyRing } from '@byok-table/security';
 import { isLoopbackHostname } from './runtime-origin';
 
 export class WebRuntimeConfigurationError extends Error {
@@ -13,10 +17,11 @@ export function assertWebRuntimeConfiguration(
   environment: NodeJS.ProcessEnv = process.env
 ): void {
   const issues: string[] = [];
-  const publicUrl = environment.BYOK_GRID_PUBLIC_URL;
+  const publicUrl = readBrandedEnvironmentValue(environment, 'PUBLIC_URL');
   const databaseUrl = environment.SQLITE_DATABASE_URL;
-  const masterKey = environment.BYOK_GRID_MASTER_KEY;
-  const masterKeyId = environment.BYOK_GRID_MASTER_KEY_ID;
+  const masterKeys = readMasterKeyEnvironment(environment);
+  const masterKey = masterKeys.MASTER_KEY;
+  const masterKeyId = masterKeys.MASTER_KEY_ID;
 
   if (publicUrl) validatePublicUrl(publicUrl, issues);
 
@@ -24,12 +29,12 @@ export function assertWebRuntimeConfiguration(
     ...(environment.SQLITE_AUTH_TOKEN
       ? { authToken: environment.SQLITE_AUTH_TOKEN }
       : {}),
-    mode: environment.BYOK_GRID_DATABASE_MODE,
+    mode: readBrandedEnvironmentValue(environment, 'DATABASE_MODE'),
     url: databaseUrl,
   });
   if (!databaseResult.success) {
     issues.push(
-      'SQLITE_DATABASE_URL must be a valid file:, :memory:, or libsql:// URL; BYOK_GRID_DATABASE_MODE=remote requires libsql://.'
+      'SQLITE_DATABASE_URL must be a valid file:, :memory:, or libsql:// URL; BYOK_TABLE_DATABASE_MODE=remote requires libsql://.'
     );
   } else if (
     databaseResult.data.url.startsWith('file:') &&
@@ -40,18 +45,18 @@ export function assertWebRuntimeConfiguration(
 
   if (!masterKey || !masterKeyId) {
     issues.push(
-      'BYOK_GRID_MASTER_KEY and BYOK_GRID_MASTER_KEY_ID are required.'
+      'BYOK_TABLE_MASTER_KEY and BYOK_TABLE_MASTER_KEY_ID are required.'
     );
   } else {
     try {
       parseMasterKeyRing(
         masterKeyId,
         masterKey,
-        environment.BYOK_GRID_ADDITIONAL_MASTER_KEYS
+        masterKeys.ADDITIONAL_MASTER_KEYS
       );
     } catch {
       issues.push(
-        'BYOK_GRID_MASTER_KEY, BYOK_GRID_MASTER_KEY_ID, and BYOK_GRID_ADDITIONAL_MASTER_KEYS form an invalid master-key configuration.'
+        'BYOK_TABLE_MASTER_KEY, BYOK_TABLE_MASTER_KEY_ID, and BYOK_TABLE_ADDITIONAL_MASTER_KEYS form an invalid master-key configuration.'
       );
     }
   }
@@ -66,7 +71,7 @@ function validatePublicUrl(value: string, issues: string[]): void {
   try {
     parsed = new URL(value);
   } catch {
-    issues.push('BYOK_GRID_PUBLIC_URL must be an absolute URL.');
+    issues.push('BYOK_TABLE_PUBLIC_URL must be an absolute URL.');
     return;
   }
 
@@ -76,15 +81,15 @@ function validatePublicUrl(value: string, issues: string[]): void {
     !(parsed.protocol === 'http:' && loopback)
   ) {
     issues.push(
-      'BYOK_GRID_PUBLIC_URL must use HTTPS unless it targets loopback.'
+      'BYOK_TABLE_PUBLIC_URL must use HTTPS unless it targets loopback.'
     );
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     issues.push(
-      'BYOK_GRID_PUBLIC_URL must not contain credentials, a query string, or a fragment.'
+      'BYOK_TABLE_PUBLIC_URL must not contain credentials, a query string, or a fragment.'
     );
   }
   if (parsed.pathname !== '/') {
-    issues.push('BYOK_GRID_PUBLIC_URL must be an origin without a path.');
+    issues.push('BYOK_TABLE_PUBLIC_URL must be an origin without a path.');
   }
 }

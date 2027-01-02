@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { withBrandedEnvironment } from '@byok-table/domain';
 import { z } from 'zod';
 
 const rootEnvFile = resolve(
@@ -30,9 +31,9 @@ const configSchema = z
       .min(1)
       .max(100)
       .default(50),
-    BYOK_GRID_MASTER_KEY: z.string().min(1),
-    BYOK_GRID_MASTER_KEY_ID: z.string().min(1),
-    BYOK_GRID_ADDITIONAL_MASTER_KEYS: z.preprocess(
+    BYOK_TABLE_MASTER_KEY: z.string().min(1),
+    BYOK_TABLE_MASTER_KEY_ID: z.string().min(1),
+    BYOK_TABLE_ADDITIONAL_MASTER_KEYS: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(1).optional()
     ),
@@ -67,4 +68,4 @@ const configSchema = z
     }
   });
 
-export const config = configSchema.parse(process.env);
+export const config = configSchema.parse(withBrandedEnvironment(process.env));

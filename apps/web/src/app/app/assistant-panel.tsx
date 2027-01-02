@@ -3,8 +3,8 @@
 import type {
   SqliteAssistantQuestion,
   SqliteCredentialMetadata,
-} from '@byok-grid/db';
-import { isLlmTextConnector } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { isLlmTextConnector } from '@byok-table/domain';
 import { type FormEvent, useEffect, useState } from 'react';
 
 /** "Ask this table": questions go to the worker, which holds the keys. */

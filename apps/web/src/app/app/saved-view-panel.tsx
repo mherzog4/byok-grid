@@ -1,7 +1,7 @@
 'use client';
 
-import type { GridSnapshot, SavedGridViewSummary } from '@byok-grid/db';
-import { savedGridViewRequestSchema } from '@byok-grid/domain';
+import type { GridSnapshot, SavedGridViewSummary } from '@byok-table/db';
+import { savedGridViewRequestSchema } from '@byok-table/domain';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {

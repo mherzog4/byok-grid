@@ -8,8 +8,8 @@ import {
   migrateSqliteDatabase,
   openSqliteDatabase,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
-import { parseMasterKey } from '@byok-grid/security';
+} from '@byok-table/db';
+import { parseMasterKey } from '@byok-table/security';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

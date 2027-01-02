@@ -1,14 +1,14 @@
 apiVersion: v2
-name: byok-grid
+name: byok-table
 description: >-
-  Vendor-neutral Kubernetes deployment for the open-source BYOK Grid control
+  Vendor-neutral Kubernetes deployment for the open-source BYOK Table control
   plane and workers
 type: application
 version: 0.1.0
 appVersion: 0.1.0
-home: https://github.com/mherzog4/byok-grid
+home: https://github.com/mherzog4/byok-table
 sources:
-  - https://github.com/mherzog4/byok-grid
+  - https://github.com/mherzog4/byok-table
 annotations:
   artifacthub.io/license: MIT
   artifacthub.io/prerelease: 'false'

@@ -9,7 +9,7 @@ import {
   rowSettlementInputSchema,
   type ConnectorRunMode,
   type RowSettlementInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from './client';
 import {

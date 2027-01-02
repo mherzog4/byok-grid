@@ -1,4 +1,4 @@
-# SEO brief: BYOK Grid
+# SEO brief: BYOK Table
 
 Based on: DataForSEO US keyword overview & live SERPs (2027-01-01, total cost $0.01726), Google Search Console for `sc-domain:mattherzog.xyz` (2025-09-01 to 2027-01-01; 0 impressions for Clay/enrichment/BYOK terms), `landing/research/icp.md`, `landing/competitors.md`, and `landing/story.md`.
 

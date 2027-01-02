@@ -8,7 +8,7 @@ import {
   SqliteEnrichmentConflictError,
   SqliteEnrichmentValidationError,
   SqliteBulkRunConflictError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { unexpectedApiErrorResponse } from './request-correlation';
 
 export function enrichmentErrorResponse(

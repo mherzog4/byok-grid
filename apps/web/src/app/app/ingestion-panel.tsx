@@ -3,7 +3,7 @@
 import type {
   CreatedSqliteIngestionEndpoint,
   SqliteIngestionEndpointSummary,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { type FormEvent, useState } from 'react';
 
 export function IngestionPanel({

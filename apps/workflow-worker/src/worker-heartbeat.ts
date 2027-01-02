@@ -1,8 +1,8 @@
 import {
   loadSandboxConnectorRegistry,
   observeSandboxRunnerHealth,
-} from '@byok-grid/connectors';
-import { recordSqliteWorkerHeartbeat } from '@byok-grid/db';
+} from '@byok-table/connectors';
+import { recordSqliteWorkerHeartbeat } from '@byok-table/db';
 import { setTimeout as delay } from 'node:timers/promises';
 import { workflowWorkerConfig } from './config';
 import { workflowDb } from './database';

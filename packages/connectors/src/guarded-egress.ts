@@ -6,7 +6,7 @@ import {
   interceptors,
   type RequestInit as UndiciRequestInit,
 } from 'undici';
-import { ConnectorError } from '@byok-grid/connector-sdk';
+import { ConnectorError } from '@byok-table/connector-sdk';
 
 const blockedAddresses = new BlockList();
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { GridSnapshot } from '@byok-grid/db';
+import type { GridSnapshot } from '@byok-table/db';
 import {
   inspectWorkflowPublishability,
   simulateWorkflowGraph,
@@ -12,7 +12,7 @@ import {
   type WorkflowNodeKind,
   type WorkflowSimulationFormulaColumn,
   type WorkflowSimulationOmittedTriggerReason,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   Background,
   BackgroundVariant,

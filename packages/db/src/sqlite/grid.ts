@@ -6,7 +6,7 @@ import {
   type CellValue,
   type ConnectorRunMode,
   type FormulaColumnConfiguration,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   and,
   asc,

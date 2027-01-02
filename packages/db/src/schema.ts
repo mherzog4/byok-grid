@@ -1,4 +1,4 @@
-import type { CryptoEnvelope } from '@byok-grid/security';
+import type { CryptoEnvelope } from '@byok-table/security';
 import type {
   BulkRunSelectionSnapshot,
   CellRunEvidence,
@@ -12,7 +12,7 @@ import type {
   WritebackPayload,
   WorkspacePurgeImpact,
   WorkspacePurgeReason,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { sql } from 'drizzle-orm';
 import {
   bigint,

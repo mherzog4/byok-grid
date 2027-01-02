@@ -1,6 +1,6 @@
 # Deployment master-key rotation
 
-BYOK Grid envelope-encrypts one random data key per workspace. Credentials and
+BYOK Table envelope-encrypts one random data key per workspace. Credentials and
 source cursors are encrypted by that workspace key; the deployment master key
 wraps only the workspace key. Rotation therefore rewraps one small envelope per
 workspace and does not decrypt or rewrite provider secrets, cursor plaintext,
@@ -10,9 +10,9 @@ workflow inputs, or cell data.
 
 Every web and workflow-worker replica must receive the same three values:
 
-- `BYOK_GRID_MASTER_KEY_ID`: the ID used for newly created workspace keys;
-- `BYOK_GRID_MASTER_KEY`: its canonical base64-encoded 32-byte key; and
-- `BYOK_GRID_ADDITIONAL_MASTER_KEYS`: an optional JSON object mapping old or
+- `BYOK_TABLE_MASTER_KEY_ID`: the ID used for newly created workspace keys;
+- `BYOK_TABLE_MASTER_KEY`: its canonical base64-encoded 32-byte key; and
+- `BYOK_TABLE_ADDITIONAL_MASTER_KEYS`: an optional JSON object mapping old or
   staged key IDs to canonical base64-encoded 32-byte keys.
 
 The additional set is decrypt-only and limited to eight keys and 4 KiB. The
@@ -30,7 +30,7 @@ in the secret manager; do not derive it from `old-v1`.
    backup-key archive for at least as long as any backup wrapped by it can be
    restored.
 2. Keep `old-v1` current and add `new-v2` to
-   `BYOK_GRID_ADDITIONAL_MASTER_KEYS`. Roll every web and worker replica. Prove
+   `BYOK_TABLE_ADDITIONAL_MASTER_KEYS`. Roll every web and worker replica. Prove
    readiness and a credential-backed provider canary. At this point old and new
    application versions can both read `old-v1` workspaces.
 3. Set `new-v2` as the current ID and key, and move `old-v1` into the additional

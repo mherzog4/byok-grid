@@ -4,15 +4,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-worker
+  name: {{ include "byok-table.fullname" . }}-worker
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
     app.kubernetes.io/component: worker
 spec:
   replicas: {{ .Values.worker.replicaCount }}
   selector:
     matchLabels:
-      {{- include "byok-grid.selectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
+      {{- include "byok-table.selectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -24,9 +24,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "byok-grid.selectorLabels" (dict "root" . "component" "worker") | nindent 8 }}
+        {{- include "byok-table.selectorLabels" (dict "root" . "component" "worker") | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "byok-grid.serviceAccountName" (list . "worker") }}
+      serviceAccountName: {{ include "byok-table.serviceAccountName" (list . "worker") }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
       securityContext:
@@ -42,7 +42,7 @@ spec:
       {{- end }}
       containers:
         - name: worker
-          image: {{ include "byok-grid.image" (list . "worker") | quote }}
+          image: {{ include "byok-table.image" (list . "worker") | quote }}
           imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -51,42 +51,42 @@ spec:
             readOnlyRootFilesystem: true
           envFrom:
             - configMapRef:
-                name: {{ include "byok-grid.fullname" . }}-config
+                name: {{ include "byok-table.fullname" . }}-config
           env:
-            - name: BYOK_GRID_DATABASE_MODE
+            - name: BYOK_TABLE_DATABASE_MODE
               value: remote
             - name: SQLITE_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.sqliteDatabaseUrl }}
             - name: SQLITE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.sqliteAuthToken }}
                   optional: true
-            - name: BYOK_GRID_MASTER_KEY
+            - name: BYOK_TABLE_MASTER_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.masterKey }}
-            - name: BYOK_GRID_ADDITIONAL_MASTER_KEYS
+            - name: BYOK_TABLE_ADDITIONAL_MASTER_KEYS
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.additionalMasterKeys }}
                   optional: true
             - name: HATCHET_CLIENT_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.hatchetClientToken }}
             {{- if .Values.connectorRunner.enabled }}
             - name: CONNECTOR_RUNNER_SHARED_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.connectorRunnerSharedSecret }}
             {{- end }}
           ports:

@@ -1,4 +1,4 @@
-import type { AnalyticsProjectionRow } from '@byok-grid/domain';
+import type { AnalyticsProjectionRow } from '@byok-table/domain';
 import { describe, expect, it } from 'vitest';
 import { ClickHouseProjectionClient } from './clickhouse';
 import { parseAnalyticsProjectorConfig } from './config';

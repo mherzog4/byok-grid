@@ -20,7 +20,7 @@ import {
  *   overwrite a newer human edit.
  */
 export function createGridMcpServer(api: GridApi) {
-  const server = new McpServer({ name: 'byok-grid', version: '0.1.0' });
+  const server = new McpServer({ name: 'byok-table', version: '0.1.0' });
   const id = z.string().uuid();
   const scope = { table_id: id, workspace_id: z.string().min(1) };
   const selection = {

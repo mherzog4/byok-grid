@@ -1,6 +1,6 @@
 # Features
 
-Verified on `mherzog4/byok-grid` `main` at commit `5102a69`. Every item is implemented on that branch; optional items need extra setup by the person hosting BYOK Grid. This list was compiled by reading the repository, without running the app.
+Verified on `mherzog4/byok-grid` `main` at commit `5102a69`. Every item is implemented on that branch; optional items need extra setup by the person hosting BYOK Table. This list was compiled by reading the repository, without running the app.
 
 ## Getting Started
 
@@ -38,7 +38,7 @@ Verified on `mherzog4/byok-grid` `main` at commit `5102a69`. Every item is imple
 - **Scheduled sources:** Pull HTTPS JSON data, with optional cursor pagination, manually or every 15 minutes, every hour, every 6 hours, or daily. Rows are inserted or updated by a stable key, and sources can be paused and resumed; missing records are kept by default and can optionally be archived after a complete snapshot. (`packages/domain/src/source-policy.ts`, `packages/db/src/sqlite/sources.ts`, `apps/workflow-worker/src/source-scheduler.ts`)
 - **HubSpot sync:** Sync changed HubSpot contacts incrementally, and write mapped columns back to HubSpot contacts manually or automatically for rows matching a filter. A preview shows which HubSpot properties would change before sending. (`packages/connectors/src/hubspot.ts`, `packages/db/src/sqlite/writebacks.ts`, `apps/web/src/app/app/writeback-panel.tsx`)
 - **Push ingestion:** Create a table-specific endpoint with a revocable token, shown once, that accepts up to 1,000 records or 5 MiB per batch from any data tool. (`packages/domain/src/ingestion-policy.ts`, `packages/db/src/sqlite/ingestion.ts`, `apps/web/src/app/app/ingestion-panel.tsx`)
-- **Airbyte destination (optional):** Send Airbyte streams into BYOK Grid tables with the bundled Airbyte destination. (`packages/airbyte-destination/README.md`, `packages/airbyte-destination/src/destination.ts`)
+- **Airbyte destination (optional):** Send Airbyte streams into BYOK Table tables with the bundled Airbyte destination. (`packages/airbyte-destination/README.md`, `packages/airbyte-destination/src/destination.ts`)
 - **Signed webhooks:** Send a row to an HTTPS endpoint as a signed webhook, manually or automatically when the row settles, and review delivery and retry history. (`packages/domain/src/webhook-policy.ts`, `apps/workflow-worker/src/execute-webhook-delivery.ts`, `apps/web/src/app/app/webhook-panel.tsx`)
 
 ## Visual Workflows
@@ -75,7 +75,7 @@ Verified on `mherzog4/byok-grid` `main` at commit `5102a69`. Every item is imple
 - **Encrypted credentials:** Store connector credentials encrypted with AES-256-GCM under workspace-specific keys, which are themselves wrapped by the deployment master key. Workers decrypt credentials when executing, and the host can rotate the master key. (`packages/security/src/index.ts`, `packages/db/src/sqlite/master-key-rotation.ts`)
 - **Restricted outbound requests:** Connector requests pin DNS results and reject private and reserved networks. The optional local model is limited to the one origin the host configures. (`packages/connectors/src/guarded-egress.ts`, `packages/connectors/src/local-model.ts`)
 - **Browser protections:** The app rejects cross-origin browser changes, applies a per-request content security policy and security headers, and limits request sizes. (`apps/web/src/lib/content-security-policy.ts`, `apps/web/src/lib/request-origin.ts`, `SECURITY.md`)
-- **Access control is the host's responsibility:** BYOK Grid has no built-in accounts or sessions, so the documented setup is to keep it on localhost or put it behind a VPN or identity-aware proxy. (`SECURITY.md`)
+- **Access control is the host's responsibility:** BYOK Table has no built-in accounts or sessions, so the documented setup is to keep it on localhost or put it behind a VPN or identity-aware proxy. (`SECURITY.md`)
 - **Vulnerability reporting:** Report security issues privately; security fixes target the latest stable release and the current development branch. (`SECURITY.md`)
 
 ## Deployment & Licensing

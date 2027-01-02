@@ -33,7 +33,7 @@ npm run release:verify-protection -- \
   --candidate REPLACE_WITH_40_CHARACTER_CANDIDATE_SHA \
   --digest-manifest /path/to/downloaded-release/IMAGE_DIGESTS.txt \
   --owner mherzog4 \
-  --repository mherzog4/byok-grid \
+  --repository mherzog4/byok-table \
   --output /private/evidence/v0.1.0-rc.2-release-protection.json
 ```
 

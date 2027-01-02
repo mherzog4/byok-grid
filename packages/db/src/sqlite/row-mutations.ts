@@ -4,7 +4,7 @@ import {
   MAXIMUM_WRITEBACK_DESTINATIONS_PER_TABLE,
   normalizeGridViewFilterTree,
   rowSettlementInputSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { SqliteTransaction } from './client';
 import {

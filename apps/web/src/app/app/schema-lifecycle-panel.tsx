@@ -7,8 +7,8 @@ import type {
   ColumnTypeConversionPreview,
   GridSnapshot,
   TableArchivePreview,
-} from '@byok-grid/db';
-import type { EditableInputValueType } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { EditableInputValueType } from '@byok-table/domain';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 

@@ -1,4 +1,7 @@
-import { ConnectorError, type ConnectorAction } from '@byok-grid/connector-sdk';
+import {
+  ConnectorError,
+  type ConnectorAction,
+} from '@byok-table/connector-sdk';
 import { z } from 'zod';
 
 /** Shared shape for every text-generation connector (OpenAI, Anthropic, OpenRouter). */

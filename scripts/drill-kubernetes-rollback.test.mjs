@@ -172,7 +172,7 @@ describe('Kubernetes rollback drill', () => {
     mutable.items.find(
       (item) => item.kind === 'Deployment'
     ).spec.template.spec.containers[0].image =
-      'ghcr.io/mherzog4/byok-grid-analytics-projector:latest';
+      'ghcr.io/mherzog4/byok-table-analytics-projector:latest';
     assert.throws(
       () => inspectRollbackWorkloads(mutable, config(), candidate),
       /expected immutable image/u
@@ -279,7 +279,7 @@ function manifest(character) {
   ]) {
     byTarget.set(target, {
       digest,
-      image: `ghcr.io/mherzog4/byok-grid-${target}@${digest}`,
+      image: `ghcr.io/mherzog4/byok-table-${target}@${digest}`,
     });
   }
   return { byTarget, sha256: character.repeat(64) };

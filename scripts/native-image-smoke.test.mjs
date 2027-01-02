@@ -365,7 +365,7 @@ function smokeRecord(target, platform) {
 }
 
 function targetForReference(reference) {
-  const image = reference.match(/\/(?<image>byok-grid-[a-z0-9-]+)@/u)?.groups
+  const image = reference.match(/\/(?<image>byok-table-[a-z0-9-]+)@/u)?.groups
     ?.image;
   return releaseConfig.images.find((entry) => entry.image === image)?.target;
 }

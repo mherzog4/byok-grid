@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: BYOK Grid brand
+name: BYOK Table brand
 description: "Quiet, direct and precise: a dark editorial page with off-white
   text, thin gray dividers and restrained blue highlights."
 colors:
@@ -135,13 +135,13 @@ components:
     textColor: "{colors.warning}"
 ---
 
-# BYOK Grid brand
+# BYOK Table brand
 
 Source: `mherzog4/xyz` through GitHub — `app/layout.tsx`, `app/global.css`, `app/page.tsx`, and `app/components/nav.tsx` — plus the live mattherzog.xyz homepage and /ooda, viewed on desktop and mobile. `app/tracekit/page.tsx` does not exist; `app/tracekit/landing.html` is the separate TraceKit landing page, whose near-black and amber palette is not used here. Draft rendered for the hero of `landing/pages/homepage/wireframe.html` in `landing/brand/hero.html`; awaiting confirmation.
 
 ## Overview
 
-BYOK Grid speaks to technical builders who want to own their work and act without waiting on someone else's permission. It should feel direct, technical and honest: calm, quiet and precise, like a well-edited technical notebook. Neutral dark surfaces and plain typography let the reader judge the facts for themselves. Reading areas are spacious, while data stays compact and orderly. When no token applies, choose the plainest option that makes the information clear.
+BYOK Table speaks to technical builders who want to own their work and act without waiting on someone else's permission. It should feel direct, technical and honest: calm, quiet and precise, like a well-edited technical notebook. Neutral dark surfaces and plain typography let the reader judge the facts for themselves. Reading areas are spacious, while data stays compact and orderly. When no token applies, choose the plainest option that makes the information clear.
 
 ## Colors
 
@@ -229,7 +229,7 @@ Note: on the live mattherzog.xyz, the body reports a system sans-serif fallback 
 
 ## Components
 
-- **Logo:** the wordmark "BYOK Grid" in Geist, 17px, weight 600, tight tracking. The existing favicon from `mherzog4/byok-grid` (`apps/marketing/src/app/icon.svg`) is saved as `landing/brand/icon.svg`. It is lime green, from the previous marketing style, so keep it as a browser favicon only unless confirmed; do not bring lime into the page.
+- **Logo:** the wordmark "BYOK Table" in Geist, 17px, weight 600, tight tracking. The existing favicon from `mherzog4/byok-grid` (`apps/marketing/src/app/icon.svg`) is saved as `landing/brand/icon.svg`. It is lime green, from the previous marketing style, so keep it as a browser favicon only unless confirmed; do not bring lime into the page.
 - **Main button (`button-main`):** off-white fill, dark text, 10px radius, at least 44px high, 0 20px padding. Hover changes the fill to white.
 - **Secondary button:** hover-surface fill, off-white text, 1px control border, same size as the main button. Hover turns the border blue. The nav action uses the secondary style, slightly smaller.
 - **Line next to the button:** 13–14px muted text, below or beside the buttons.
@@ -247,7 +247,7 @@ Note: on the live mattherzog.xyz, the body reports a system sans-serif fallback 
 - **How it works:** left-aligned section heading above four cards. Each card has a cropped product image at the top, a monospace step number, a title and muted body text. Commands are monospace.
 - **Promise strip:** a compact row bounded by 1px top and bottom lines, with four columns divided by vertical hairlines. No filled cards needed. On mobile it becomes a single column separated by horizontal lines.
 - **Features:** four alternating chapters. Text occupies about five columns and the product image about seven, with 64px between them. Each chapter starts with its monospace number and is separated from the next by a hairline. Mobile stacks text above the image.
-- **Comparison:** a left-aligned table with wrapping text, a surface-2 header and 1px row dividers. The BYOK Grid column sits on surface with off-white text; the DIY column uses muted text. The honest closing note is smaller muted text. On mobile each row stacks into a labeled block.
+- **Comparison:** a left-aligned table with wrapping text, a surface-2 header and 1px row dividers. The BYOK Table column sits on surface with off-white text; the DIY column uses muted text. The honest closing note is smaller muted text. On mobile each row stacks into a labeled block.
 - **Pricing:** one centered card, up to 720px wide, on surface with a 1px border. Price text is Geist and tabular; limitations are separated by a hairline, above the same two buttons and the reassurance line.
 - **FAQ:** a two-column desktop layout with the heading on the left and the accordion on the right, within a 1000px reading area; one column on mobile. Questions are separated by 1px lines and use simple plus/minus markers. Answers are muted.
 - **Final CTA:** a centered banner on the alternate dark panel, with a 1px border and 14px radius, the headline, body and both buttons. The product visual sits below the actions inside the same frame. No gradient or glowing background.
@@ -399,4 +399,4 @@ Note: on the live mattherzog.xyz, the body reports a system sans-serif fallback 
 
 ### Prompt for any agent
 
-> Design BYOK Grid pages to feel direct, technical, honest and calm, matching the dark editorial look of mattherzog.xyz. Use Geist Sans for headings and prose with tightly tracked semibold headings, and Geist Mono for code, labels and metadata. The page background is charcoal #141414, panels are #1c1c1e, text is #ececec with #f4f4f5 headings, secondary text is #a1a1aa, and 1px borders are #2a2a2e; main buttons are solid off-white, and blue #60a5fa appears only for selection and focus. Use flat surfaces with 8–14px corners and tabular numbers, keep the desktop hero headline on one line, preserve all locked copy, and never add gradients, neon glows or decorative effects.
+> Design BYOK Table pages to feel direct, technical, honest and calm, matching the dark editorial look of mattherzog.xyz. Use Geist Sans for headings and prose with tightly tracked semibold headings, and Geist Mono for code, labels and metadata. The page background is charcoal #141414, panels are #1c1c1e, text is #ececec with #f4f4f5 headings, secondary text is #a1a1aa, and 1px borders are #2a2a2e; main buttons are solid off-white, and blue #60a5fa appears only for selection and focus. Use flat surfaces with 8–14px corners and tabular numbers, keep the desktop hero headline on one line, preserve all locked copy, and never add gradients, neon glows or decorative effects.

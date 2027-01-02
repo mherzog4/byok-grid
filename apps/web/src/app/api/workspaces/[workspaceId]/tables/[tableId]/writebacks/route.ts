@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   createSqliteWritebackDestination,
   listSqliteWritebackDestinations,
-} from '@byok-grid/db';
-import { writebackDestinationRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { writebackDestinationRequestSchema } from '@byok-table/domain';
 import { getApiUser } from '@/lib/grid-api';
 import { writebackErrorResponse } from '@/lib/writeback-api';
 import { sqliteDb } from '@/lib/sqlite-database';

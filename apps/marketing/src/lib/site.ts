@@ -1,19 +1,19 @@
-export const repositoryUrl = 'https://github.com/mherzog4/byok-grid';
+export const repositoryUrl = 'https://github.com/mherzog4/byok-table';
 export const documentationUrl = `${repositoryUrl}#readme`;
 export const licenseUrl = `${repositoryUrl}/blob/main/LICENSE`;
 export const securityUrl = `${repositoryUrl}/blob/main/SECURITY.md`;
 export const authorUrl = 'https://mattherzog.xyz';
 
-export const marketingBasePath = '/byok-grid';
-export const canonicalSiteUrl = 'https://mattherzog.xyz/byok-grid';
+export const marketingBasePath = '/byok-table';
+export const canonicalSiteUrl = 'https://mattherzog.xyz/byok-table';
 export const openGraphImageUrl = `${canonicalSiteUrl}/og.png`;
 
 export const pageTitle =
-  'Open-Source Clay Alternative on Your API Keys | BYOK Grid';
+  'Open-Source Clay Alternative on Your API Keys | BYOK Table';
 export const pageDescription =
-  'BYOK Grid is a free, MIT-licensed Clay alternative for data enrichment. Build waterfalls and visual workflows, preview runs, and pay only your API providers.';
+  'BYOK Table is a free, MIT-licensed Clay alternative for data enrichment. Build waterfalls and visual workflows, preview runs, and pay only your API providers.';
 export const openGraphImageAlt =
-  'BYOK Grid: The open-source Clay alternative. Waterfall enrichment on your own API keys.';
+  'BYOK Table: The open-source Clay alternative. Waterfall enrichment on your own API keys.';
 
 export function siteUrl(): URL {
   const configured =

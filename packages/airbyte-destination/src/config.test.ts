@@ -113,6 +113,6 @@ describe('Airbyte destination configuration', () => {
         },
         config
       )
-    ).toThrow(/No BYOK Grid endpoint/i);
+    ).toThrow(/No BYOK Table endpoint/i);
   });
 });

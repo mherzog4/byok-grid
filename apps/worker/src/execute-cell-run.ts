@@ -9,7 +9,7 @@ import {
   httpConnector,
   projectConnectorCapability,
   type ConnectorCellValue,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   cellRuns,
   cells,
@@ -22,18 +22,18 @@ import {
   usageLedger,
   workspaceKeys,
   requireConnectorExecutionAllowed,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   cellRunInputSchema,
   httpWaterfallRunPlanSchema,
   MAXIMUM_CELL_RUN_ATTEMPTS,
   type CellRunInput,
   type CellRunResult,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -41,7 +41,7 @@ import { workerMasterKeys } from './master-keys';
 import { classifyCellRunFailure } from './cell-run-failure-policy';
 import { config } from './config';
 import { db } from './database';
-import { guardedEgressFetch } from '@byok-grid/connectors';
+import { guardedEgressFetch } from '@byok-table/connectors';
 import { hatchet } from './hatchet';
 import { executeWaterfallPlan } from './waterfall';
 import { providerUnitsForRun } from './usage';

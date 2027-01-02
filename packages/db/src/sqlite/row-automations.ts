@@ -3,7 +3,7 @@ import {
   decideAutomaticFanout,
   rowSettlementInputSchema,
   type RowSettlementInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, inArray, isNull, lte } from 'drizzle-orm';
 import {
   type SqliteDatabase,

@@ -1,6 +1,6 @@
 'use client';
 
-import type { InstalledSandboxConnectorSummary } from '@byok-grid/connectors';
+import type { InstalledSandboxConnectorSummary } from '@byok-table/connectors';
 import { useState } from 'react';
 
 /** Browse the operator's signed registry and install connectors into this workspace. */

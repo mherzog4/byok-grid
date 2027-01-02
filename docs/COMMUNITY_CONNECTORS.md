@@ -7,7 +7,7 @@ authoring or installing one.
 
 ## Registry contract
 
-Set `BYOK_GRID_CONNECTOR_REGISTRY_PATH` to an administrator-owned JSON file. A
+Set `BYOK_TABLE_CONNECTOR_REGISTRY_PATH` to an administrator-owned JSON file. A
 registry entry binds four things:
 
 - `artifact.path`: a path relative to the registry directory;
@@ -54,9 +54,9 @@ npm run connector:sign-registry -- acme_connectors_2026 \
 
 The signer creates or updates `registry.json.sig.json` and preserves signatures
 from other key IDs. Configure the public JSON map in both
-`BYOK_GRID_CONNECTOR_TRUST_KEYS` and `CONNECTOR_RUNNER_TRUST_KEYS`. A signature
+`BYOK_TABLE_CONNECTOR_TRUST_KEYS` and `CONNECTOR_RUNNER_TRUST_KEYS`. A signature
 from at least one configured key is required. Optional
-`BYOK_GRID_CONNECTOR_REGISTRY_SIGNATURE_PATH` and
+`BYOK_TABLE_CONNECTOR_REGISTRY_SIGNATURE_PATH` and
 `CONNECTOR_RUNNER_REGISTRY_SIGNATURE_PATH` values can move the detached file.
 
 For key rotation, add the new public key to both trust maps, sign the same
@@ -65,7 +65,7 @@ the old trust key only after every process trusts and verifies the new one.
 The detached format supports up to 32 distinct signatures.
 
 Unsigned registries fail closed. Local connector development can explicitly set
-both `BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY=true` and
+both `BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY=true` and
 `CONNECTOR_RUNNER_ALLOW_UNSIGNED_REGISTRY=true` while leaving both trust maps
 empty. Never use that mode with third-party artifacts or in production. If any
 trust key is configured, a valid signature is still required even when an
@@ -149,7 +149,7 @@ values to enter logs or API responses.
 The core-Wasm module exports `memory`, `alloc(i32) -> i32`, and
 `execute(i32, i32) -> i64`. `execute` returns the output pointer in the high 32
 bits and length in the low 32 bits. The JSON input and output envelopes are
-defined by sandbox protocol 1.1 in `@byok-grid/connector-sdk`. Existing
+defined by sandbox protocol 1.1 in `@byok-table/connector-sdk`. Existing
 protocol 1.1 manifests and sandbox protocol 1.0 artifacts remain supported;
 they keep their original versions and receive the legacy `always_match`
 manifest default.

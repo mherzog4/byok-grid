@@ -9,7 +9,7 @@ import {
   schemaArchiveRequestSchema,
   type EditableInputValueType,
   type WorkspaceRole,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { deserializeCellValue, serializeCellValue } from './cell-values';

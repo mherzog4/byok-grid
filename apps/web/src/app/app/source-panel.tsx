@@ -4,8 +4,8 @@ import type {
   SqliteCredentialMetadata,
   SqliteSourceRunSummary,
   SqliteSourceSummary,
-} from '@byok-grid/db';
-import type { SourceSchedule } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { SourceSchedule } from '@byok-table/domain';
 import { type FormEvent, useEffect, useState } from 'react';
 
 const scheduleLabels: Readonly<Record<SourceSchedule, string>> = {

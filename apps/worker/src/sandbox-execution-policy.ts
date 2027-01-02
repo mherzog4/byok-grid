@@ -3,7 +3,7 @@ import {
   getSandboxConnector,
   loadSandboxConnectorRegistry,
   type InstalledSandboxConnector,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 
 export function requirePinnedSandboxConnector(
   identity: {

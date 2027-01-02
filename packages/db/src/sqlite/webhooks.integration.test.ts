@@ -1,4 +1,4 @@
-import { parseMasterKey } from '@byok-grid/security';
+import { parseMasterKey } from '@byok-table/security';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
@@ -27,7 +27,7 @@ describe('SQLite outbound webhooks', () => {
   let masterKey: ReturnType<typeof parseMasterKey>;
 
   beforeEach(async () => {
-    databasePath = join(tmpdir(), `byok-grid-webhooks-${randomUUID()}.sqlite`);
+    databasePath = join(tmpdir(), `byok-table-webhooks-${randomUUID()}.sqlite`);
     handle = await openSqliteDatabase({ url: `file:${databasePath}` });
     await migrateSqliteDatabase(handle.db);
     await handle.client.executeMultiple(`

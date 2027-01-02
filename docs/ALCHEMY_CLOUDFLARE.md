@@ -37,7 +37,7 @@ token to the one target account:
 - **Production first create or delete:** grant **Admin** at the **Workers
   product** scope in the production account, plus **Zone > Zone > Read** and
   **Zone > Workers Routes > Write** for only the zone that contains
-  `BYOK_GRID_MARKETING_DOMAIN`. Creation must find the zone, and deletion must
+  `BYOK_TABLE_MARKETING_DOMAIN`. Creation must find the zone, and deletion must
   remove the domain route.
 - **Production updates after the Worker exists:** **Editor** for the production
   Worker is sufficient when the domain connection does not change. To add,
@@ -68,7 +68,7 @@ Official references:
 Do not provide these values to this profile:
 
 - `SQLITE_DATABASE_URL` or `SQLITE_AUTH_TOKEN`;
-- `BYOK_GRID_MASTER_KEY`;
+- `BYOK_TABLE_MASTER_KEY`;
 - Hatchet credentials;
 - connector credentials or provider keys.
 
@@ -84,9 +84,9 @@ npm run marketing:verify-static
 
 The final command proves that the export contains the home page, static 404
 page, `og.png` PNG file, `robots.txt`, `sitemap.xml`, and `_headers` security
-policy for every route. The marketing app is built with `basePath: "/byok-grid"`,
+policy for every route. The marketing app is built with `basePath: "/byok-table"`,
 so asset URLs in the HTML are prefixed. The marketing build then copies the
-export into `apps/marketing/out/byok-grid` for hosts that publish the directory
+export into `apps/marketing/out/byok-table` for hosts that publish the directory
 at the origin root.
 
 Continue to use `npm run dev:marketing` for normal local browser development.
@@ -97,8 +97,8 @@ emulator instead, run:
 npm run alchemy:dev -- --stage local
 ```
 
-Open <http://127.0.0.1:8788/byok-grid>, run the same static smoke checks, and
-stop the process with `Ctrl+C`. Confirm that `/byok-grid/og.png` returns
+Open <http://127.0.0.1:8788/byok-table>, run the same static smoke checks, and
+stop the process with `Ctrl+C`. Confirm that `/byok-table/og.png` returns
 `Content-Type: image/png`. Dev mode uses `.alchemy` local state, local workerd,
 and no Cloudflare profile or cloud resources.
 
@@ -124,14 +124,14 @@ Do not run concurrent deploys for one stage with this local state profile.
 A preview stage uses its generated `workers.dev` URL. The stack passes
 `domain: null` for every stage without a production domain. This explicitly
 detaches an old custom domain. The stack ignores
-`BYOK_GRID_MARKETING_DOMAIN` for every stage except `prod`, so a preview cannot
+`BYOK_TABLE_MARKETING_DOMAIN` for every stage except `prod`, so a preview cannot
 attach the production domain.
 
 Run the live smoke check after deployment:
 
-1. Confirm that `/byok-grid`, `/byok-grid/robots.txt`,
-   `/byok-grid/sitemap.xml`, and `/byok-grid/og.png` return `200`.
-2. Confirm that `/byok-grid/og.png` returns `Content-Type: image/png`.
+1. Confirm that `/byok-table`, `/byok-table/robots.txt`,
+   `/byok-table/sitemap.xml`, and `/byok-table/og.png` return `200`.
+2. Confirm that `/byok-table/og.png` returns `Content-Type: image/png`.
 3. Confirm that an unknown path returns the static `404.html` response.
 4. Confirm that the headers in `apps/marketing/public/_headers` are present.
 5. Confirm that no product API route is present.
@@ -148,11 +148,11 @@ stage must show a new create operation.
 
 ## Production stage
 
-Set `BYOK_GRID_MARKETING_DOMAIN` to a hostname without a protocol or path. It is
+Set `BYOK_TABLE_MARKETING_DOMAIN` to a hostname without a protocol or path. It is
 public deployment configuration, not a secret. Then use only the `prod` stage:
 
 ```text
-export BYOK_GRID_MARKETING_DOMAIN=www.example.com
+export BYOK_TABLE_MARKETING_DOMAIN=www.example.com
 export NEXT_PUBLIC_SITE_URL=https://www.example.com
 npm run alchemy:plan -- --stage prod --profile byok-grid-prod
 npm run alchemy:deploy -- --stage prod --profile byok-grid-prod
@@ -160,7 +160,7 @@ npm run alchemy:deploy -- --stage prod --profile byok-grid-prod
 
 `NEXT_PUBLIC_SITE_URL` sets canonical, Open Graph, robots, sitemap, and JSON-LD
 URLs. If it is absent, the marketing app uses
-`https://mattherzog.xyz/byok-grid`. The Alchemy stack passes both public URL variables as
+`https://mattherzog.xyz/byok-table`. The Alchemy stack passes both public URL variables as
 explicit build inputs. Their values are part of the build memo hash, so a URL
 change rebuilds the exported metadata. These variables are public and must not
 contain secrets.

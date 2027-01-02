@@ -1,6 +1,6 @@
-# `@byok-grid/connector-sdk`
+# `@byok-table/connector-sdk`
 
-MIT-licensed protocol types and runtime helpers for BYOK Grid
+MIT-licensed protocol types and runtime helpers for BYOK Table
 connectors. A connector declares strict credential, input, and output schemas;
 network policy; user-facing input bindings; and one or more executable actions.
 

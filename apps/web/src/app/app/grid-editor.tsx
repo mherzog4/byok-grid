@@ -5,7 +5,7 @@ import type {
   SqliteBulkRunPreview,
   SqliteWebhookDestinationSummary,
   SqliteWritebackDestinationSummary,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   editableInputValueTypeSchema,
   formatEditableCellDraft,
@@ -16,8 +16,8 @@ import {
   type BulkRunSelectionSnapshot,
   type CellValue,
   type EditableInputValueType,
-} from '@byok-grid/domain';
-import type { RedactedRunEvidence } from '@byok-grid/security';
+} from '@byok-table/domain';
+import type { RedactedRunEvidence } from '@byok-table/security';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRouter } from 'next/navigation';
 import {
@@ -111,14 +111,27 @@ export function GridEditor({
     columnId: string;
     rowId: string;
   }>();
-  const hiddenColumnsKey = `byok-grid:hidden-columns:${initial.table.id}`;
+  const hiddenColumnsKey = `byok-table:hidden-columns:${initial.table.id}`;
+  const legacyHiddenColumnsKey = `byok-grid:hidden-columns:${initial.table.id}`;
   const [hiddenColumnIds, setHiddenColumnIds] = useState<string[]>([]);
 
   useEffect(() => {
     try {
       const stored = JSON.parse(
-        window.localStorage.getItem(hiddenColumnsKey) ?? '[]'
+        window.localStorage.getItem(hiddenColumnsKey) ??
+          window.localStorage.getItem(legacyHiddenColumnsKey) ??
+          '[]'
       ) as unknown;
+      if (
+        window.localStorage.getItem(hiddenColumnsKey) === null &&
+        window.localStorage.getItem(legacyHiddenColumnsKey) !== null
+      ) {
+        window.localStorage.setItem(
+          hiddenColumnsKey,
+          window.localStorage.getItem(legacyHiddenColumnsKey) ?? '[]'
+        );
+        window.localStorage.removeItem(legacyHiddenColumnsKey);
+      }
       setHiddenColumnIds(
         Array.isArray(stored)
           ? stored.filter((id): id is string => typeof id === 'string')
@@ -127,7 +140,7 @@ export function GridEditor({
     } catch {
       setHiddenColumnIds([]);
     }
-  }, [hiddenColumnsKey]);
+  }, [hiddenColumnsKey, legacyHiddenColumnsKey]);
 
   function setHiddenColumns(next: string[]) {
     setHiddenColumnIds(next);

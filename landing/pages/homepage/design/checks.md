@@ -1,4 +1,4 @@
-# Final checks: homepage (BYOK Grid)
+# Final checks: homepage (BYOK Table)
 
 Step 13 of 14. Checked `design.html` on 2027-01-01 (ET). The page before the checks is `design/steps/13a-before-checks.html`; the checked page is `design/steps/13-checked.html`.
 
@@ -17,7 +17,7 @@ Fixes were applied directly, as the Step 13 request asked. All of them are in th
 - `check_design.py`: `Nothing to fix.` before and after the fixes.
 - `data-stand-in`: 0. `<img>`: 0 (all visuals are HTML/CSS/SVG).
 - Language: `<html lang="en">`. One `h1`; headings go h1 → h2 → h3 with no skipped level. Landmarks: header, nav (labelled), main, footer.
-- Title and meta description match `prototype.md` word for word: "Open-Source Clay Alternative on Your API Keys | BYOK Grid".
+- Title and meta description match `prototype.md` word for word: "Open-Source Clay Alternative on Your API Keys | BYOK Table".
 - H1 "The open-source Clay alternative" is 1 line at 1440px. Kept as it is.
 - Anchor links: `#quick-start` (6), `#features`, `#pricing`, `#faq` all point to existing ids. No duplicate ids.
 - External links (10, all GitHub or mattherzog.xyz) open in the same tab, so `rel="noopener noreferrer"` is not needed. None uses `target="_blank"`.
@@ -31,6 +31,6 @@ Fixes were applied directly, as the Step 13 request asked. All of them are in th
 ## Share image
 
 - `landing/pages/homepage/og.png` (copy: `/workspace/byok-og.png`): 1200×630 PNG, about 75 KB.
-- Dark `#141414` background, the "BYOK Grid" wordmark in Geist, the H1 "The open-source Clay alternative", the subline "Waterfall enrichment on your own API keys. MIT-licensed.", and the hero grid with row 2's waterfall (1 Hunter · miss → 2 Demo · match).
+- Dark `#141414` background, the "BYOK Table" wordmark in Geist, the H1 "The open-source Clay alternative", the subline "Waterfall enrichment on your own API keys. MIT-licensed.", and the hero grid with row 2's waterfall (1 Hunter · miss → 2 Demo · match).
 - No lime: brand.md says to keep the lime favicon out of the page. The headline is readable at 400px and 300px wide.
 - Source HTML: `landing/pages/homepage/share/og.html`.

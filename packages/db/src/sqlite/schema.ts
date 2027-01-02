@@ -15,8 +15,8 @@ import type {
   WorkflowDraftGraph,
   WorkflowGraph,
   WorkflowNodeKind,
-} from '@byok-grid/domain';
-import type { CryptoEnvelope } from '@byok-grid/security';
+} from '@byok-table/domain';
+import type { CryptoEnvelope } from '@byok-table/security';
 import { sql } from 'drizzle-orm';
 import {
   check,

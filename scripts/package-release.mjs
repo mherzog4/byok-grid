@@ -215,9 +215,9 @@ export function packageRelease({
     );
 
     chartCopy = mkdtempSync(join(parent, `.${basename(output)}.chart.tmp-`));
-    const reproducibleChart = join(chartCopy, 'byok-grid');
+    const reproducibleChart = join(chartCopy, 'byok-table');
     copyReproducibleChart(
-      join(root, 'deploy/helm/byok-grid'),
+      join(root, 'deploy/helm/byok-table'),
       reproducibleChart
     );
     runCommand(
@@ -242,7 +242,7 @@ export function packageRelease({
         '--cache',
         npmCache,
         'pack',
-        '--workspace=@byok-grid/connector-sdk',
+        '--workspace=@byok-table/connector-sdk',
         '--pack-destination',
         staging,
       ],
@@ -251,9 +251,9 @@ export function packageRelease({
     rmSync(npmCache, { force: true, recursive: true });
     npmCache = undefined;
 
-    requireArtifact(staging, `byok-grid-${version}.tgz`);
+    requireArtifact(staging, `byok-table-${version}.tgz`);
     const sdkPackages = readdirSync(staging).filter((name) =>
-      /^byok-grid-connector-sdk-[0-9].*\.tgz$/.test(name)
+      /^byok-table-connector-sdk-[0-9].*\.tgz$/.test(name)
     );
     if (sdkPackages.length !== 1) {
       throw new Error('Expected exactly one connector SDK package.');
@@ -325,7 +325,7 @@ function validateReleaseConfig(config) {
       typeof entry?.target !== 'string' ||
       typeof entry?.image !== 'string' ||
       !/^[a-z0-9][a-z0-9-]*$/.test(entry.target) ||
-      !/^byok-grid-[a-z0-9-]+$/.test(entry.image) ||
+      !/^byok-table-[a-z0-9-]+$/.test(entry.image) ||
       targets.has(entry.target) ||
       images.has(entry.image)
     ) {
@@ -354,7 +354,7 @@ export function releaseDigestTargets(manifest, releaseConfig) {
     .filter(Boolean);
   for (const line of lines) {
     const match = line.match(
-      /^ghcr\.io\/[A-Za-z0-9._-]+\/(?<image>byok-grid-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$/u
+      /^ghcr\.io\/[A-Za-z0-9._-]+\/(?<image>byok-table-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$/u
     );
     const target = match?.groups
       ? targetsByImage.get(match.groups.image)

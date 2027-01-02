@@ -60,7 +60,7 @@ function parseDigestManifest(source) {
 
   for (const line of lines) {
     const match = line.match(
-      /^(?<repository>ghcr\.io\/[A-Za-z0-9._-]+\/(?<image>byok-grid-[a-z0-9-]+))@(?<digest>sha256:[0-9a-f]{64})$/
+      /^(?<repository>ghcr\.io\/[A-Za-z0-9._-]+\/(?<image>byok-table-[a-z0-9-]+))@(?<digest>sha256:[0-9a-f]{64})$/
     );
     if (!match?.groups) {
       throw new Error(`Invalid immutable image reference: ${line}`);
@@ -88,7 +88,7 @@ function validateReleaseConfig(config) {
       typeof entry?.target !== 'string' ||
       typeof entry?.image !== 'string' ||
       !/^[a-z0-9][a-z0-9-]*$/.test(entry.target) ||
-      !/^byok-grid-[a-z0-9-]+$/.test(entry.image) ||
+      !/^byok-table-[a-z0-9-]+$/.test(entry.image) ||
       images.has(entry.target) ||
       imageNames.has(entry.image)
     ) {

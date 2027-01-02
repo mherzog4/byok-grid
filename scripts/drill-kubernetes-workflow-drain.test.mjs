@@ -34,14 +34,14 @@ describe('authenticated Kubernetes workflow drain drill', () => {
   it('targets the chart-owned worker deployment and container names', () => {
     const template = readFileSync(
       new URL(
-        '../deploy/helm/byok-grid/templates/worker-deployment.yaml',
+        '../deploy/helm/byok-table/templates/worker-deployment.yaml',
         import.meta.url
       ),
       'utf8'
     );
     assert.match(
       template,
-      /name: \{\{ include "byok-grid\.fullname" \. \}\}-worker/u
+      /name: \{\{ include "byok-table\.fullname" \. \}\}-worker/u
     );
     assert.match(template, /containers:\s+- name: worker/u);
     assert.equal(

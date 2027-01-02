@@ -6,7 +6,7 @@ apps/marketing/next-env.d.ts
 apps/web/next-env.d.ts
 coverage
 dist
-deploy/helm/byok-grid/templates
+deploy/helm/byok-table/templates
 node_modules
 package-lock.json
 packages/db/migrations/meta

@@ -2,9 +2,9 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ include "byok-grid.fullname" . }}
+  name: {{ include "byok-table.fullname" . }}
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -27,7 +27,7 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ include "byok-grid.fullname" $ }}-web
+                name: {{ include "byok-table.fullname" $ }}-web
                 port:
                   number: {{ $.Values.web.service.port }}
           {{- end }}

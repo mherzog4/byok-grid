@@ -2,12 +2,12 @@
 
 - **URL:** https://byok-grid.vercel.app
 - **Captured:** 2027-01-01
-- **Title tag:** BYOK Grid — Own the data. Bring the keys.
+- **Title tag:** BYOK Table — Own the data. Bring the keys.
 - **Meta description:** An open-source, SQLite-first enrichment grid with visual node workflows and provider keys you control.
 
 ## Nav
 
-BYOK Grid, Product, Open source, Docs, View on GitHub
+BYOK Table, Product, Open source, Docs, View on GitHub
 
 ## 1. Hero
 
@@ -107,4 +107,4 @@ Bring the keys. Keep the workflow.
 
 ## Footer
 
-BYOK Grid, Open-source enrichment workflows. Built to be forked., GitHub, Docs, License
+BYOK Table, Open-source enrichment workflows. Built to be forked., GitHub, Docs, License

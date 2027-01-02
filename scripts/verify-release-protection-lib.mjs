@@ -240,7 +240,7 @@ export function releaseProtectionRecordsFromManifest({
   const byImage = new Map();
   for (const line of lines) {
     const match = line.match(
-      /^ghcr\.io\/(?<owner>[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?)\/(?<image>byok-grid-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$/u
+      /^ghcr\.io\/(?<owner>[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?)\/(?<image>byok-table-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$/u
     );
     if (
       !match?.groups ||
@@ -259,7 +259,7 @@ export function releaseProtectionRecordsFromManifest({
       typeof entry.target !== 'string' ||
       !/^[a-z0-9][a-z0-9-]*$/u.test(entry.target) ||
       typeof entry.image !== 'string' ||
-      !/^byok-grid-[a-z0-9-]+$/u.test(entry.image) ||
+      !/^byok-table-[a-z0-9-]+$/u.test(entry.image) ||
       targets.has(entry.target) ||
       !byImage.has(entry.image)
     ) {

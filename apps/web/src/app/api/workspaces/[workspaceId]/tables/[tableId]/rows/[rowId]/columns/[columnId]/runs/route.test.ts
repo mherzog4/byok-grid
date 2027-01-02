@@ -8,7 +8,7 @@ import {
   outboxEvents,
   queueSqliteEnrichmentCellRun,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';

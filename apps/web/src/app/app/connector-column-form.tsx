@@ -3,11 +3,11 @@
 import type {
   ConnectorCapability,
   ConnectorLiteralInputField,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import type {
   SqliteCredentialMetadata,
   SqliteGridSnapshot,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import type { ConnectorActionReadiness } from '@/lib/connector-readiness';
 import { type FormEvent, useState } from 'react';
 

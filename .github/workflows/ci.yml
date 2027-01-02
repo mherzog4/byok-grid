@@ -33,10 +33,10 @@ jobs:
           --health-retries 10
 
     env:
-      BYOK_GRID_MASTER_KEY: Y2ktb25seS1ub3QtYS1wcm9kLWtleS0xMjM0NTY3ODk=
-      BYOK_GRID_MASTER_KEY_ID: ci-v1
+      BYOK_TABLE_MASTER_KEY: Y2ktb25seS1ub3QtYS1wcm9kLWtleS0xMjM0NTY3ODk=
+      BYOK_TABLE_MASTER_KEY_ID: ci-v1
       HATCHET_CLIENT_TOKEN: ci-compose-validation-only
-      SQLITE_DATABASE_URL: file:./data/byok-grid-ci.sqlite
+      SQLITE_DATABASE_URL: file:./data/byok-table-ci.sqlite
 
     steps:
       - name: Check out source
@@ -118,7 +118,7 @@ jobs:
           RLS_DATABASE_URL: postgresql://byok_grid_web:byok-grid-web-ci@127.0.0.1:5432/byok_grid
           RLS_WORKER_DATABASE_URL: postgresql://byok_grid_worker:byok-grid-worker-ci@127.0.0.1:5432/byok_grid
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/byok_grid
-        run: npm test --workspace=@byok-grid/db
+        run: npm test --workspace=@byok-table/db
 
       - name: Build production artifacts
         run: npm run build
@@ -131,13 +131,13 @@ jobs:
 
       - name: Build production container targets
         run: |
-          docker build --target web --tag byok-grid-web:ci .
-          docker build --target workflow-worker --tag byok-grid-workflow-worker:ci .
-          docker build --target migration --tag byok-grid-migration:ci .
-          docker build --target maintenance --tag byok-grid-maintenance:ci .
-          docker build --target connector-runner --tag byok-grid-connector-runner:ci .
-          docker build --target airbyte-destination --tag byok-grid-airbyte-destination:ci .
-          docker build --target analytics-projector --tag byok-grid-analytics-projector:ci .
+          docker build --target web --tag byok-table-web:ci .
+          docker build --target workflow-worker --tag byok-table-workflow-worker:ci .
+          docker build --target migration --tag byok-table-migration:ci .
+          docker build --target maintenance --tag byok-table-maintenance:ci .
+          docker build --target connector-runner --tag byok-table-connector-runner:ci .
+          docker build --target airbyte-destination --tag byok-table-airbyte-destination:ci .
+          docker build --target analytics-projector --tag byok-table-analytics-projector:ci .
 
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
@@ -151,13 +151,13 @@ jobs:
         run: |
           set -euo pipefail
           images=(
-            byok-grid-web:ci
-            byok-grid-workflow-worker:ci
-            byok-grid-migration:ci
-            byok-grid-maintenance:ci
-            byok-grid-connector-runner:ci
-            byok-grid-airbyte-destination:ci
-            byok-grid-analytics-projector:ci
+            byok-table-web:ci
+            byok-table-workflow-worker:ci
+            byok-table-migration:ci
+            byok-table-maintenance:ci
+            byok-table-connector-runner:ci
+            byok-table-airbyte-destination:ci
+            byok-table-analytics-projector:ci
           )
           for image in "${images[@]}"; do
             trivy image \
@@ -171,7 +171,7 @@ jobs:
 
       - name: Smoke connector runner startup
         run: |
-          output="$(docker run --rm byok-grid-connector-runner:ci \
+          output="$(docker run --rm byok-table-connector-runner:ci \
             --image-smoke)"
           test "$output" = \
             '{"marker":"BYOK_GRID_IMAGE_SMOKE_READY","target":"connector-runner"}'
@@ -182,27 +182,27 @@ jobs:
           maintenance_volume="byok-grid-ci-maintenance-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           trap 'docker volume rm --force "$maintenance_volume" >/dev/null' EXIT
           images=(
-            byok-grid-web:ci
-            byok-grid-workflow-worker:ci
-            byok-grid-migration:ci
-            byok-grid-maintenance:ci
-            byok-grid-airbyte-destination:ci
-            byok-grid-analytics-projector:ci
+            byok-table-web:ci
+            byok-table-workflow-worker:ci
+            byok-table-migration:ci
+            byok-table-maintenance:ci
+            byok-table-airbyte-destination:ci
+            byok-table-analytics-projector:ci
           )
           for image in "${images[@]}"; do
             docker run --rm --entrypoint sh "$image" -c 'test ! -e /usr/local/bin/npm && test ! -e /usr/local/bin/npx && test ! -e /usr/local/lib/node_modules/npm'
           done
-          docker run --rm --entrypoint node byok-grid-workflow-worker:ci -e "let leaked=false; try { require.resolve('postgres'); leaked=true } catch {} if (leaked) process.exit(1)"
-          docker run --rm --entrypoint node byok-grid-analytics-projector:ci -e "let leaked=false; try { require.resolve('postgres'); leaked=true } catch {} if (leaked) process.exit(1)"
-          docker run --rm --entrypoint node byok-grid-workflow-worker:ci -e "const { existsSync } = require('node:fs'); if (['/app/node_modules/drizzle-kit', '/app/node_modules/@esbuild-kit/core-utils', '/app/node_modules/@esbuild-kit/esm-loader'].some(existsSync)) process.exit(1)"
-          docker run --rm --entrypoint node byok-grid-workflow-worker:ci --import tsx --input-type=module -e "await import('./packages/connectors/src/sandbox-schema.ts')"
-          docker run --rm --entrypoint node byok-grid-workflow-worker:ci --import tsx --input-type=module -e "await import('./packages/db/src/sqlite/operational-metrics.ts'); await import('./apps/workflow-worker/src/operational-metrics.ts')"
-          docker run --rm --entrypoint node byok-grid-workflow-worker:ci -e "require.resolve('prom-client')"
+          docker run --rm --entrypoint node byok-table-workflow-worker:ci -e "let leaked=false; try { require.resolve('postgres'); leaked=true } catch {} if (leaked) process.exit(1)"
+          docker run --rm --entrypoint node byok-table-analytics-projector:ci -e "let leaked=false; try { require.resolve('postgres'); leaked=true } catch {} if (leaked) process.exit(1)"
+          docker run --rm --entrypoint node byok-table-workflow-worker:ci -e "const { existsSync } = require('node:fs'); if (['/app/node_modules/drizzle-kit', '/app/node_modules/@esbuild-kit/core-utils', '/app/node_modules/@esbuild-kit/esm-loader'].some(existsSync)) process.exit(1)"
+          docker run --rm --entrypoint node byok-table-workflow-worker:ci --import tsx --input-type=module -e "await import('./packages/connectors/src/sandbox-schema.ts')"
+          docker run --rm --entrypoint node byok-table-workflow-worker:ci --import tsx --input-type=module -e "await import('./packages/db/src/sqlite/operational-metrics.ts'); await import('./apps/workflow-worker/src/operational-metrics.ts')"
+          docker run --rm --entrypoint node byok-table-workflow-worker:ci -e "require.resolve('prom-client')"
           docker volume create "$maintenance_volume"
-          docker run --rm --volume "$maintenance_volume:/data" -e SQLITE_DATABASE_URL=file:/data/ci.sqlite byok-grid-migration:ci
-          docker run --rm --volume "$maintenance_volume:/data" -e SQLITE_DATABASE_URL=file:/data/ci.sqlite byok-grid-maintenance:ci backup /data/backups/ci.sqlite
-          docker run --rm --volume "$maintenance_volume:/data" byok-grid-maintenance:ci verify /data/backups/ci.sqlite
-          docker run --rm --volume "$maintenance_volume:/data" byok-grid-maintenance:ci restore /data/backups/ci.sqlite /data/restored/ci.sqlite
+          docker run --rm --volume "$maintenance_volume:/data" -e SQLITE_DATABASE_URL=file:/data/ci.sqlite byok-table-migration:ci
+          docker run --rm --volume "$maintenance_volume:/data" -e SQLITE_DATABASE_URL=file:/data/ci.sqlite byok-table-maintenance:ci backup /data/backups/ci.sqlite
+          docker run --rm --volume "$maintenance_volume:/data" byok-table-maintenance:ci verify /data/backups/ci.sqlite
+          docker run --rm --volume "$maintenance_volume:/data" byok-table-maintenance:ci restore /data/backups/ci.sqlite /data/restored/ci.sqlite
 
       - name: Verify connector SDK package contents
         run: npm run pack:connector-sdk

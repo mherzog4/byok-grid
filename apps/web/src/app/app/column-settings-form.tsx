@@ -1,7 +1,7 @@
 'use client';
 
-import type { RunCondition } from '@byok-grid/domain';
-import type { SqliteGridSnapshot } from '@byok-grid/db';
+import type { RunCondition } from '@byok-table/domain';
+import type { SqliteGridSnapshot } from '@byok-table/db';
 import { type FormEvent, useEffect, useState } from 'react';
 
 interface ColumnSettings {

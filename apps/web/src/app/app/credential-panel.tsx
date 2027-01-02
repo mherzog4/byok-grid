@@ -1,7 +1,7 @@
 'use client';
 
-import type { SqliteCredentialMetadata } from '@byok-grid/db';
-import { isLlmTextConnector } from '@byok-grid/domain';
+import type { SqliteCredentialMetadata } from '@byok-table/db';
+import { isLlmTextConnector } from '@byok-table/domain';
 import { type FormEvent, useState } from 'react';
 import {
   readDeclarativeCredential,

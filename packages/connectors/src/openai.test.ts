@@ -2,7 +2,7 @@ import {
   ConnectorError,
   executeAction,
   extractConnectorCellValue,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { openAIConnector } from './openai';
 

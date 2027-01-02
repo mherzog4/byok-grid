@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { workflowGraphSchema } from '@byok-grid/domain';
+import { workflowGraphSchema } from '@byok-table/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
 import { migrateSqliteDatabase } from './migrate';

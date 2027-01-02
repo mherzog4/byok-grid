@@ -6,7 +6,7 @@ import {
   type WebhookDestinationRequestInput,
   type WebhookDestinationUpdate,
   type WebhookTriggerMode,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from './client';
 import { deserializeCellValue } from './cell-values';

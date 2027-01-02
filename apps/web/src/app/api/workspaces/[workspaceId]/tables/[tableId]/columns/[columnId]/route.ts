@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   getSqliteColumnSettings,
   updateSqliteColumnSettings,
-} from '@byok-grid/db';
-import { runConditionSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { runConditionSchema } from '@byok-table/domain';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';

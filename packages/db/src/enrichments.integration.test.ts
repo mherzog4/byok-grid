@@ -1,4 +1,4 @@
-import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+import { builtInHttpConnectorIdentity } from '@byok-table/connectors/catalog';
 import { and, eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from './client';

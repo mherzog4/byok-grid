@@ -1,5 +1,8 @@
-import { cancelSqliteBulkRunBatch, getSqliteBulkRunBatch } from '@byok-grid/db';
-import { entityIdSchema } from '@byok-grid/domain';
+import {
+  cancelSqliteBulkRunBatch,
+  getSqliteBulkRunBatch,
+} from '@byok-table/db';
+import { entityIdSchema } from '@byok-table/domain';
 import { enrichmentErrorResponse } from '@/lib/enrichment-api';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

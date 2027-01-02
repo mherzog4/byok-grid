@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-BYOK Grid supports the latest published `0.1.x` stable patch. Prereleases and
+BYOK Table supports the latest published `0.1.x` stable patch. Prereleases and
 older `0.1.x` patches are not separate supported lines. Security fixes target
 the latest stable patch and the current development branch.
 
@@ -47,7 +47,7 @@ concurrent-request, slow-body, header, and connection limits. See
 `docs/API_SECURITY.md` for the exact transport contract and negative tests.
 
 Every unsafe `/api/*` request with browser provenance must match the configured
-`BYOK_GRID_PUBLIC_URL` origin, or the request origin when that setting is empty.
+`BYOK_TABLE_PUBLIC_URL` origin, or the request origin when that setting is empty.
 Mismatched browser mutations fail closed, while headless Bearer-capability
 clients remain supported when they send no browser metadata. The
 web server generates a fresh CSP nonce for every application response, requires
@@ -70,7 +70,7 @@ tenant identifiers to these events. Preserve the response ID through ingress
 and centralized logging, but never use it for authentication, authorization,
 tenancy, or idempotency.
 
-BYOK Grid ships no account or session boundary. Keep local use on loopback and
+BYOK Table ships no account or session boundary. Keep local use on loopback and
 place any broader deployment behind an operator-controlled VPN,
 identity-aware proxy, or equivalent ingress policy. Do not trust forwarded
 identity headers inside the application.
@@ -267,7 +267,7 @@ Automatic webhook delivery is opt-in per destination. Row changes first create
 a versioned settlement candidate; the worker sends only when that exact version
 is still current and has no queued or running cells. This prevents stale
 snapshots but does not prevent a receiver from creating an application-level
-loop by writing the same data back into BYOK Grid. Deployments should use
+loop by writing the same data back into BYOK Table. Deployments should use
 receiver idempotency, scoped credentials, and external rate limits as defense in
 depth. Failed and cancelled cells are considered terminal and are disclosed by
 status in the signed payload.
@@ -374,4 +374,4 @@ scoped repositories, composite foreign keys, immediate write transactions, and
 adversarial isolation tests. SQLite does not provide row-level security, so an
 omitted workspace predicate is a security bug. Treat a stolen SQLite file or
 libSQL credential as a full product-data compromise, and keep Hatchet's private
-database credentials entirely outside BYOK Grid runtimes.
+database credentials entirely outside BYOK Table runtimes.

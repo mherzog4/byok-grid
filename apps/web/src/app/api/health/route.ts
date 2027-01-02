@@ -1,4 +1,5 @@
-import { assertSqliteMigrationsReady } from '@byok-grid/db';
+import { assertSqliteMigrationsReady } from '@byok-table/db';
+import { readBrandedEnvironmentValue } from '@byok-table/domain';
 import { sqliteDatabase } from '@/lib/sqlite-database';
 import { assertWebRuntimeConfiguration } from '@/lib/runtime-config';
 import { NextResponse } from 'next/server';
@@ -34,8 +35,9 @@ export async function GET(request?: Request) {
 
 async function delayDrainProbe(request?: Request): Promise<void> {
   if (
-    process.env.BYOK_GRID_WEB_DRAIN_DRILL !== '1' ||
-    request?.headers.get('x-byok-grid-drain-probe') !== '1'
+    readBrandedEnvironmentValue(process.env, 'WEB_DRAIN_DRILL') !== '1' ||
+    (request?.headers.get('x-byok-table-drain-probe') !== '1' &&
+      request?.headers.get('x-byok-grid-drain-probe') !== '1')
   ) {
     return;
   }

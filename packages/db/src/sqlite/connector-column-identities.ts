@@ -1,7 +1,7 @@
 import {
   connectorActionColumnConfigurationSchema,
   httpEnrichmentColumnConfigurationSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { SqliteDatabase } from './client';
 import { columns, connectorColumnPins, workspaceMembers } from './schema';

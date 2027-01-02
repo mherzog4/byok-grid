@@ -3,7 +3,7 @@ import {
   encryptSourceCursor,
   parseMasterKey,
   unwrapWorkspaceKey,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from './client';

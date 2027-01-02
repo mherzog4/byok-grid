@@ -1,5 +1,5 @@
 {
-  "name": "@byok-grid/workflow-worker",
+  "name": "@byok-table/workflow-worker",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -13,10 +13,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@byok-grid/connectors": "*",
-    "@byok-grid/db": "*",
-    "@byok-grid/domain": "*",
-    "@byok-grid/security": "*",
+    "@byok-table/connectors": "*",
+    "@byok-table/db": "*",
+    "@byok-table/domain": "*",
+    "@byok-table/security": "*",
     "@hatchet-dev/typescript-sdk": "1.51.0",
     "drizzle-orm": "0.45.4",
     "effect": "4.2.1",

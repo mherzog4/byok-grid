@@ -7,7 +7,7 @@ import {
   workflowRuns,
   workflowStepRuns,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';

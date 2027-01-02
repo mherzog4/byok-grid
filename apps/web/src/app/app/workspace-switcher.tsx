@@ -1,6 +1,6 @@
 'use client';
 
-import type { WorkspaceSummary } from '@byok-grid/db';
+import type { WorkspaceSummary } from '@byok-table/db';
 import { useRouter } from 'next/navigation';
 
 export function WorkspaceSwitcher({

@@ -9,12 +9,12 @@ import {
   SqliteTemplateValidationError,
   templateInstallations,
   type SqliteDatabase,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   listConnectorCapabilities,
   loadSandboxConnectorRegistry,
-} from '@byok-grid/connectors';
-import { templateBundleSchema, type TemplateBundle } from '@byok-grid/domain';
+} from '@byok-table/connectors';
+import { templateBundleSchema, type TemplateBundle } from '@byok-table/domain';
 import { and, eq } from 'drizzle-orm';
 import { projectConnectorReadiness } from './connector-readiness';
 import byokGtmTemplateJson from '../../../../examples/templates/byok-gtm/template.json';

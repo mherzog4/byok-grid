@@ -5,7 +5,7 @@ import {
   SqliteGridAccessError,
   SqliteGridConflictError,
   SqliteGridValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { getLocalOwner } from './local-owner';
 import { unexpectedApiErrorResponse } from './request-correlation';
 

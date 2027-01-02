@@ -3,7 +3,7 @@ import {
   parseMasterKey,
   parseMasterKeyRing,
   unwrapWorkspaceKey,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { eq } from 'drizzle-orm';
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';

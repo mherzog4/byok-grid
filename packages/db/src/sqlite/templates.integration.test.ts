@@ -7,15 +7,15 @@ import {
   getConnectorManifest,
   loadSandboxConnectorRegistry,
   projectConnectorCapability,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   connectorActionColumnConfigurationSchema,
   formulaColumnConfigurationSchema,
   templateBundleSchema,
   workflowDefinitionRequestSchema,
   workflowGraphSchema,
-} from '@byok-grid/domain';
-import { parseMasterKey } from '@byok-grid/security';
+} from '@byok-table/domain';
+import { parseMasterKey } from '@byok-table/security';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';

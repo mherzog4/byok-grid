@@ -1,7 +1,7 @@
 import {
   listConnectorCapabilities,
   loadSandboxConnectorRegistry,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   getSqliteGridSnapshot,
   latestSqliteWorkerHeartbeat,
@@ -11,7 +11,7 @@ import {
   SqliteConnectorRevocationAccessError,
   SqliteCredentialAccessError,
   SqliteGridAccessError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   projectConnectorColumnReadiness,
   projectConnectorReadiness,

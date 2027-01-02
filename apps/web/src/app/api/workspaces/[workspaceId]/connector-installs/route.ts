@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   listSqliteConnectorInstalls,
   setSqliteConnectorInstalled,
-} from '@byok-grid/db';
-import { loadSandboxConnectorRegistry } from '@byok-grid/connectors';
+} from '@byok-table/db';
+import { loadSandboxConnectorRegistry } from '@byok-table/connectors';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';

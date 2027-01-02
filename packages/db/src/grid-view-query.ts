@@ -2,7 +2,7 @@ import {
   isGridViewFilterGroup,
   type GridViewFilter,
   type GridViewFilterGroup,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { cells, columns, rows } from './schema';
 

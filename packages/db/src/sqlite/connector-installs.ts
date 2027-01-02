@@ -1,4 +1,4 @@
-import { hasWorkspacePermission } from '@byok-grid/domain';
+import { hasWorkspacePermission } from '@byok-table/domain';
 import { and, eq } from 'drizzle-orm';
 import type { SqliteDatabase } from './client';
 import { SqliteGridAccessError } from './grid-errors';

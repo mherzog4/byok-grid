@@ -1,4 +1,4 @@
-import { openSqliteDatabase } from '@byok-grid/db';
+import { openSqliteDatabase } from '@byok-table/db';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { workflowWorkerConfig } from './config';
@@ -16,7 +16,7 @@ export const workflowDatabase = await openSqliteDatabase({
   ...(workflowWorkerConfig.SQLITE_AUTH_TOKEN
     ? { authToken: workflowWorkerConfig.SQLITE_AUTH_TOKEN }
     : {}),
-  mode: workflowWorkerConfig.BYOK_GRID_DATABASE_MODE,
+  mode: workflowWorkerConfig.BYOK_TABLE_DATABASE_MODE,
   url: workflowWorkerConfig.SQLITE_DATABASE_URL,
 });
 

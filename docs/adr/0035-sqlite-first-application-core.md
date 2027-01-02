@@ -80,7 +80,7 @@ isolation, lease claims, cancellation, idempotency, lifecycle operations, and a
 clean installation.
 
 The earlier PostgreSQL implementation and its opt-in tests remain as historical
-compatibility material under the explicit `@byok-grid/db/postgres` export. It is
+compatibility material under the explicit `@byok-table/db/postgres` export. It is
 not deployed by Compose or Helm and its migrations are never replayed against
 SQLite. A future supported import tool must verify row counts, identifiers,
 digests, timestamps, and encrypted credential bytes before claiming an

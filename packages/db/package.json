@@ -1,5 +1,5 @@
 {
-  "name": "@byok-grid/db",
+  "name": "@byok-table/db",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -29,9 +29,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@byok-grid/connectors": "*",
-    "@byok-grid/domain": "*",
-    "@byok-grid/security": "*",
+    "@byok-table/connectors": "*",
+    "@byok-table/domain": "*",
+    "@byok-table/security": "*",
     "@libsql/client": "^0.18.0",
     "drizzle-orm": "0.45.4"
   },

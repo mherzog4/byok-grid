@@ -1,5 +1,5 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { evaluateSqliteColumns } from '@byok-grid/db';
+import { evaluateSqliteColumns } from '@byok-table/db';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';

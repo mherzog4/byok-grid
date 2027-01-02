@@ -5,7 +5,7 @@ import {
   SqliteConnectorRevocationAccessError,
   SqliteConnectorRevocationConflictError,
   SqliteConnectorRevocationValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { unexpectedApiErrorResponse } from './request-correlation';
 
 export function connectorRevocationErrorResponse(

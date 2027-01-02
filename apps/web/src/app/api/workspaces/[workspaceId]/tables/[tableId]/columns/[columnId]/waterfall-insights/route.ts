@@ -2,7 +2,7 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   getSqliteWaterfallInsights,
   reorderSqliteWaterfallProviders,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';

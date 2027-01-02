@@ -7,11 +7,11 @@ import {
   retrySqliteAnalyticsEvents,
   retrySqliteWorkspaceAnalyticsErasure,
   type SqliteDatabase,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   AnalyticsEventValidationError,
   toAnalyticsProjectionRow,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import type { AnalyticsProjectorConfig } from './config';
 import {
   ClickHouseProjectionClient,

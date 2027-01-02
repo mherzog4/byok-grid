@@ -48,7 +48,7 @@ export const metadata: Metadata = {
         width: 1200,
       },
     ],
-    siteName: 'BYOK Grid',
+    siteName: 'BYOK Table',
     title: pageTitle,
     type: 'website',
     url: canonicalSiteUrl,

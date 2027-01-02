@@ -8,13 +8,13 @@ import {
   type SqliteClaimedWorkflowStep,
   type SqliteClaimedWorkflowStepExecution,
   type SqliteDatabase,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   readWorkflowRowBatchOutput,
   workflowNodeSchema,
   type CellRunInput,
   type WebhookDeliveryInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 
 /** Effects used by workflow steps after durable work has been queued. */
 export interface WorkflowStepAdapters {

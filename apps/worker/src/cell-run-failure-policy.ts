@@ -3,8 +3,8 @@ import {
   OpenAIProviderUnavailableError,
   VerifiedSandboxConnectorError,
   type VerifiedSandboxConnectorIdentity,
-} from '@byok-grid/connectors';
-import { ConnectorRevokedError } from '@byok-grid/db/postgres';
+} from '@byok-table/connectors';
+import { ConnectorRevokedError } from '@byok-table/db/postgres';
 import { z } from 'zod';
 
 export interface CellRunFailure {

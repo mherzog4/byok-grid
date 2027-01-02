@@ -4,7 +4,7 @@ import type {
   SqliteCredentialMetadata,
   SqliteTemplateImportPreview,
   SqliteTemplateImportResult,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import type { ConnectorActionReadiness } from '../../lib/connector-readiness';
 import {
   activeTemplateCredentials,

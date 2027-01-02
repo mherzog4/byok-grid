@@ -12,8 +12,8 @@ COPY apps/connector-runner/Cargo.toml apps/connector-runner/Cargo.toml
 COPY apps/connector-runner/src apps/connector-runner/src
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
   --mount=type=cache,target=/app/target \
-  cargo build --locked --release --package byok-grid-connector-runner && \
-  cp /app/target/release/byok-grid-connector-runner /tmp/connector-runner
+  cargo build --locked --release --package byok-table-connector-runner && \
+  cp /app/target/release/byok-table-connector-runner /tmp/connector-runner
 
 FROM ${DEBIAN_IMAGE} AS connector-runner
 RUN apt-get update && \
@@ -24,7 +24,7 @@ RUN apt-get update && \
     util-linux util-linux-extra zlib1g && \
   rm -rf /var/lib/apt/lists/*
 COPY --from=connector-runner-builder /tmp/connector-runner /usr/local/bin/connector-runner
-COPY LICENSE /usr/share/licenses/byok-grid/LICENSE
+COPY LICENSE /usr/share/licenses/byok-table/LICENSE
 
 LABEL org.opencontainers.image.licenses="MIT"
 ENV CONNECTOR_RUNNER_LISTEN=0.0.0.0:4319
@@ -72,7 +72,7 @@ COPY tsconfig.base.json ./
 COPY packages/connector-sdk/tsconfig.json packages/connector-sdk/tsconfig.json
 COPY packages/connector-sdk/tsconfig.build.json packages/connector-sdk/tsconfig.build.json
 COPY packages/connector-sdk/src packages/connector-sdk/src
-RUN npm run build --workspace=@byok-grid/connector-sdk
+RUN npm run build --workspace=@byok-table/connector-sdk
 
 FROM dependencies AS airbyte-destination-builder
 COPY tsconfig.base.json ./
@@ -80,7 +80,7 @@ COPY packages/airbyte-destination/package.json packages/airbyte-destination/pack
 COPY packages/airbyte-destination/tsconfig.json packages/airbyte-destination/tsconfig.json
 COPY packages/airbyte-destination/tsconfig.build.json packages/airbyte-destination/tsconfig.build.json
 COPY packages/airbyte-destination/src packages/airbyte-destination/src
-RUN npm run build --workspace=@byok-grid/airbyte-destination
+RUN npm run build --workspace=@byok-table/airbyte-destination
 
 FROM node-runtime AS airbyte-destination
 WORKDIR /airbyte
@@ -102,12 +102,12 @@ COPY . .
 # Next.js evaluates server modules while collecting routes, so the build uses a
 # throwaway migrated SQLite database. All deployment configuration remains
 # runtime-only, allowing one attested image digest to serve any operator origin.
-ENV SQLITE_DATABASE_URL=file:/tmp/byok-grid-build.sqlite
+ENV SQLITE_DATABASE_URL=file:/tmp/byok-table-build.sqlite
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN npm run db:sqlite:migrate --workspace=@byok-grid/db
+RUN npm run db:sqlite:migrate --workspace=@byok-table/db
 RUN --mount=type=cache,target=/app/apps/web/.next/cache \
-  npm run build --workspace=@byok-grid/web
+  npm run build --workspace=@byok-table/web
 
 FROM node-runtime AS web
 WORKDIR /app
@@ -137,7 +137,7 @@ RUN npm prune --omit=dev
 # Optional peers can retain development-only database tooling after pruning.
 # Remove the legacy PostgreSQL driver and Drizzle's schema generator explicitly,
 # then fail the build if their runtime trees survive.
-RUN npm uninstall postgres drizzle-kit --workspace=@byok-grid/db --ignore-scripts --no-audit --no-fund && \
+RUN npm uninstall postgres drizzle-kit --workspace=@byok-table/db --ignore-scripts --no-audit --no-fund && \
   test ! -e /app/node_modules/postgres && \
   test ! -e /app/node_modules/drizzle-kit && \
   test ! -e /app/node_modules/@esbuild-kit/core-utils && \

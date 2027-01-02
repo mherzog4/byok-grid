@@ -1,6 +1,6 @@
 'use client';
 
-import type { CellValue } from '@byok-grid/domain';
+import type { CellValue } from '@byok-table/domain';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 

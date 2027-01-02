@@ -6,13 +6,13 @@ import { generateHelmDigestValues } from './generate-helm-digest-values.mjs';
 const releaseConfig = {
   schemaVersion: 1,
   images: [
-    ['web', 'byok-grid-web'],
-    ['workflow-worker', 'byok-grid-workflow-worker'],
-    ['migration', 'byok-grid-migration'],
-    ['maintenance', 'byok-grid-maintenance'],
-    ['connector-runner', 'byok-grid-connector-runner'],
-    ['airbyte-destination', 'byok-grid-airbyte-destination'],
-    ['analytics-projector', 'byok-grid-analytics-projector'],
+    ['web', 'byok-table-web'],
+    ['workflow-worker', 'byok-table-workflow-worker'],
+    ['migration', 'byok-table-migration'],
+    ['maintenance', 'byok-table-maintenance'],
+    ['connector-runner', 'byok-table-connector-runner'],
+    ['airbyte-destination', 'byok-table-airbyte-destination'],
+    ['analytics-projector', 'byok-table-analytics-projector'],
   ].map(([target, image]) => ({ target, image })),
 };
 
@@ -32,7 +32,7 @@ test('generates chart values for every chart-owned image digest', () => {
   assert.match(values, /^connectorRunner:\n  image:\n/m);
   assert.match(
     values,
-    /repository: 'ghcr\.io\/mherzog4\/byok-grid-web'\n    tag: ''\n/
+    /repository: 'ghcr\.io\/mherzog4\/byok-table-web'\n    tag: ''\n/
   );
   assert.match(values, /digest: 'sha256:1{64}'/);
   assert.match(values, /digest: 'sha256:5{64}'/);
@@ -43,12 +43,12 @@ test('generates chart values for every chart-owned image digest', () => {
 test('rejects a missing release image before producing partial values', () => {
   const incomplete = validManifest
     .split('\n')
-    .filter((line) => !line.includes('byok-grid-web@'))
+    .filter((line) => !line.includes('byok-table-web@'))
     .join('\n');
 
   assert.throws(
     () => generateHelmDigestValues(incomplete, releaseConfig),
-    /missing web\/byok-grid-web/
+    /missing web\/byok-table-web/
   );
 });
 
@@ -56,7 +56,7 @@ test('rejects duplicate and mutable image references', () => {
   assert.throws(
     () =>
       generateHelmDigestValues(
-        `${validManifest}\n${manifestLine('byok-grid-web', '1')}`,
+        `${validManifest}\n${manifestLine('byok-table-web', '1')}`,
         releaseConfig
       ),
     /Duplicate digest record/

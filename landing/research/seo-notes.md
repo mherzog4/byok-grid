@@ -1,4 +1,4 @@
-# SEO working notes: BYOK Grid homepage
+# SEO working notes: BYOK Table homepage
 
 Status: waiting for Matt to confirm the primary keyword and FAQ questions. `landing/seo-brief.md` has not been written.
 
