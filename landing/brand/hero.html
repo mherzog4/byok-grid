@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BYOK Grid — brand hero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;family=Geist+Mono:wght@400..600&amp;display=swap" rel="stylesheet">
+<style>
+/* CSS starter from landing/brand.md */
+:root {
+  color-scheme: dark;
+  --color-primary: #f4f4f5;
+  --color-main-action: #f4f4f5;
+  --color-on-main-action: #141414;
+  --color-ink: #ececec;
+  --color-muted: #a1a1aa;
+  --color-background: #141414;
+  --color-surface: #1c1c1e;
+  --color-surface-2: #1f1f22;
+  --color-line: #2a2a2e;
+  --color-accent: #60a5fa;
+  --color-dark: #1b1b1e;
+  --color-line-panel: #323236;
+  --color-line-control: #48484f;
+  --color-surface-hover: #242428;
+  --color-text-secondary: #d4d4d8;
+  --color-active-background: #172554;
+  --color-accent-hover: #1e293b;
+  --color-white: #ffffff;
+  --color-link-underline: #71717a;
+  --color-link-underline-alt: #737373;
+  --color-link-underline-hover: #e5e5e5;
+  --color-anchor: #52525b;
+  --color-selection-source: #47a3f3;
+  --color-on-selection-source: #fefefe;
+  --color-success: #34d399;
+  --color-success-background: #0f2922;
+  --color-warning: #fbbf24;
+  --color-warning-background: #2b2111;
+  --color-diagram-edge: #8a8a94;
+  --color-diagram-pill-line: #3f3f46;
+  --color-diagram-pill-text: #e4e4e7;
+  --color-diagram-subtext: #b4b4bc;
+  --color-code-class: #4c97f8;
+  --color-code-string: #0fa295;
+  --color-code-keyword: #f47067;
+  --color-code-comment: #8b8b93;
+  --color-code-literal: #8b8cf0;
+  --color-code-property: #e8a06a;
+  /* Original names from mherzog4/xyz/app/global.css */
+  --bg: var(--color-background);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --border: var(--color-line);
+  --text: var(--color-ink);
+  --text-strong: var(--color-primary);
+  --muted: var(--color-muted);
+  --sh-class: var(--color-code-class);
+  --sh-identifier: var(--color-ink);
+  --sh-sign: var(--color-muted);
+  --sh-string: var(--color-code-string);
+  --sh-keyword: var(--color-code-keyword);
+  --sh-comment: var(--color-code-comment);
+  --sh-jsxliterals: var(--color-code-literal);
+  --sh-property: var(--color-code-property);
+  --sh-entity: var(--color-code-property);
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --text-display: 64px;
+  --weight-display: 600;
+  --leading-display: 1.1;
+  --tracking-display: -0.045em;
+  --family-display: var(--font-sans);
+  --text-h2: 40px;
+  --weight-h2: 600;
+  --leading-h2: 1.15;
+  --tracking-h2: -0.035em;
+  --family-h2: var(--font-sans);
+  --text-h3: 20px;
+  --weight-h3: 600;
+  --leading-h3: 1.3;
+  --tracking-h3: -0.02em;
+  --family-h3: var(--font-sans);
+  --text-lede: 18px;
+  --weight-lede: 400;
+  --leading-lede: 1.6;
+  --tracking-lede: normal;
+  --family-lede: var(--font-sans);
+  --text-body: 16px;
+  --weight-body: 400;
+  --leading-body: 1.65;
+  --tracking-body: normal;
+  --family-body: var(--font-sans);
+  --text-label: 12px;
+  --weight-label: 400;
+  --leading-label: 1.4;
+  --tracking-label: 0.08em;
+  --family-label: var(--font-mono);
+  --text-button: 14px;
+  --weight-button: 500;
+  --leading-button: 1.4;
+  --tracking-button: normal;
+  --family-button: var(--font-sans);
+  --text-code: 13px;
+  --weight-code: 400;
+  --leading-code: 1.5;
+  --tracking-code: normal;
+  --family-code: var(--font-mono);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-panel: 12px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 48px;
+  --space-section: 96px;
+  --content-width: 1200px;
+  --gutter: 32px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --text-display: 36px;
+    --text-h2: 30px;
+    --text-lede: 16px;
+    --space-section: 64px;
+    --gutter: 16px;
+  }
+}
+
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--text); }
+body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-sans); font-size:var(--text-body); line-height:var(--leading-body); -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums; }
+::selection { background:var(--color-accent); color:var(--bg); }
+a { color:inherit; text-decoration:none; }
+a:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; }
+.container { width:100%; max-width:calc(var(--content-width) + 2 * var(--gutter)); margin:0 auto; padding-inline:var(--gutter); }
+.top { border-bottom:1px solid var(--border); }
+nav { min-height:68px; display:flex; align-items:center; gap:var(--space-lg); }
+.wordmark { margin-right:auto; font-size:17px; font-weight:600; letter-spacing:-.03em; color:var(--text-strong); }
+.nav-links { display:flex; align-items:center; gap:28px; font-size:14px; }
+.nav-links a { color:var(--muted); display:inline-flex; align-items:center; min-height:44px; }
+.nav-links a:hover { color:var(--text-strong); text-decoration:underline; text-underline-offset:.4em; }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 20px; border:1px solid transparent; border-radius:var(--radius-md); font-family:var(--family-button); font-size:var(--text-button); font-weight:var(--weight-button); line-height:var(--leading-button); white-space:nowrap; transition:background-color .12s,border-color .12s; }
+.btn-main { background:var(--color-main-action); color:var(--color-on-main-action); }
+.btn-main:hover { background:var(--color-white); }
+.btn-secondary { background:var(--color-surface-hover); color:var(--text-strong); border-color:var(--color-line-control); }
+.btn-secondary:hover { border-color:var(--color-accent); }
+nav .btn { min-height:36px; padding:0 14px; font-size:13px; }
+.hero { padding:64px var(--gutter); text-align:center; }
+h1 { margin:0; color:var(--text-strong); font-family:var(--family-display); font-size:var(--text-display); font-weight:var(--weight-display); line-height:var(--leading-display); letter-spacing:var(--tracking-display); white-space:nowrap; }
+.lede { max-width:760px; margin:22px auto 0; color:var(--muted); font-size:var(--text-lede); line-height:var(--leading-lede); text-wrap:pretty; }
+.checks { list-style:none; padding:0; margin:24px 0 0; display:flex; justify-content:center; flex-wrap:wrap; gap:8px 24px; font-size:13px; color:var(--color-text-secondary); }
+.checks li { display:inline-flex; align-items:baseline; gap:7px; }
+.checks span { color:var(--muted); }
+.actions { margin-top:28px; display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
+.note { margin:12px 0 0; color:var(--muted); font-size:13px; }
+figure { margin:48px 0 0; text-align:left; min-width:0; }
+.product { border:1px solid var(--color-line-panel); border-radius:var(--radius-lg); background:var(--surface); overflow:hidden; }
+.product-head { height:48px; display:flex; align-items:center; gap:12px; padding:0 18px; border-bottom:1px solid var(--border); font-size:14px; }
+.product-title { font-weight:500; color:var(--text-strong); }
+.product-meta { font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+.tabs { margin-left:auto; display:flex; gap:4px; font-size:12px; }
+.tabs span { padding:4px 10px; border-radius:var(--radius-sm); color:var(--muted); border:1px solid transparent; }
+.tabs .current { color:var(--text-strong); background:var(--color-surface-hover); border-color:var(--border); }
+.product-body { display:grid; grid-template-columns:minmax(0,1fr) 260px; }
+table { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:13px; }
+th,td { height:52px; padding:0 12px; text-align:left; border-bottom:1px solid var(--border); border-right:1px solid var(--border); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+th { height:42px; background:var(--color-surface-2); color:var(--muted); font-weight:500; font-size:12px; }
+tbody tr:last-child td { border-bottom:0; }
+th:last-child,td:last-child { border-right:1px solid var(--border); }
+.idx { padding:0; text-align:center; color:var(--muted); font-family:var(--font-mono); font-size:11px; }
+.company { color:var(--text-strong); font-weight:500; }
+.mono { font-family:var(--font-mono); font-size:12px; }
+.dim { color:var(--muted); }
+.num { text-align:right; }
+.wf { background:var(--color-surface-2); }
+th.wf { color:var(--text-strong); box-shadow:inset 0 2px 0 var(--color-accent); }
+.email { display:block; color:var(--text); overflow:hidden; text-overflow:ellipsis; line-height:18px; }
+.source { display:block; color:var(--muted); font-family:var(--font-mono); font-size:10px; line-height:14px; }
+.selected { background:var(--color-active-background); outline:1px solid var(--color-accent); outline-offset:-1px; position:relative; z-index:1; }
+.selected .email { color:var(--color-white); }
+.selected .source { color:var(--color-text-secondary); }
+aside { background:var(--color-dark); padding:18px; min-width:0; }
+.aside-kicker { margin:0 0 4px; font-family:var(--font-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+aside h2 { margin:0; font-size:16px; line-height:1.3; font-weight:500; color:var(--text-strong); }
+aside p { font-size:12px; line-height:1.5; }
+.providers { list-style:none; padding:0; margin:16px 0 0; }
+.provider { display:grid; grid-template-columns:24px 1fr; gap:2px 6px; padding:11px 0; border-top:1px solid var(--border); }
+.provider:last-child { border-bottom:1px solid var(--border); }
+.provider-index { font-family:var(--font-mono); font-size:12px; color:var(--muted); line-height:20px; }
+.provider-name { font-size:13px; line-height:20px; color:var(--text-strong); font-weight:500; }
+.provider-state { grid-column:2; font-family:var(--font-mono); font-size:11px; color:var(--muted); }
+.provider-state.ok { color:var(--color-success); }
+.stop { margin:14px 0 0; color:var(--muted); }
+.product-foot { min-height:40px; padding:0 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--border); color:var(--muted); font-family:var(--font-mono); font-size:11px; }
+figcaption { display:flex; justify-content:flex-end; margin-top:8px; color:var(--muted); font-family:var(--font-mono); font-size:11px; }
+.dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--color-success); margin-right:7px; }
+@media(max-width:1000px){
+ .product-body { grid-template-columns:1fr; }
+ aside { border-top:1px solid var(--border); }
+ .hide-tablet { display:none; }
+ .email-col { width:auto !important; }
+}
+@media(max-width:900px){ h1 { white-space:normal; font-size:48px; text-wrap:balance; } }
+@media(max-width:640px){
+ nav { display:grid; grid-template-columns:1fr auto; gap:0 12px; padding-top:12px; }
+ .wordmark { grid-row:1; grid-column:1; }
+ nav .btn { grid-row:1; grid-column:2; align-self:center; }
+ .nav-links { grid-row:2; grid-column:1/-1; justify-content:space-between; gap:8px; font-size:13px; }
+ .hero { padding:36px var(--gutter) 40px; }
+ h1 { white-space:normal; font-size:var(--text-display); }
+ .lede { margin-top:16px; line-height:1.55; }
+ .checks { flex-direction:column; align-items:flex-start; width:100%; margin:20px auto 0; text-align:left; gap:6px; }
+ .actions { margin-top:22px; flex-wrap:nowrap; }
+ .actions .btn { flex:1; padding:0 10px; }
+ figure { margin-top:36px; }
+ .product-head,.product-foot { padding-inline:12px; }
+ .hide-mobile { display:none; }
+ th,td { padding:0 10px; }
+ th:last-child,td:last-child { border-right:0; }
+ col.idx { width:30px; }
+ col.email-col { width:55% !important; }
+ col.company-col { width:auto !important; }
+}
+@media(pointer:coarse){ nav .btn { min-height:44px; } }
+@media(prefers-reduced-motion:reduce){ * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+ <nav class="container" aria-label="Main navigation">
+  <span class="wordmark">BYOK Grid</span>
+  <div class="nav-links">
+   <a href="#quick-start">How it works</a>
+   <a href="#features">Features</a>
+   <a href="#pricing">Pricing</a>
+   <a href="#faq">FAQ</a>
+  </div>
+  <a class="btn btn-secondary" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+ </nav>
+</header>
+<main class="container hero">
+ <h1>The open-source Clay alternative</h1>
+ <p class="lede">BYOK Grid gives technical GTM engineers an editable grid for enriching account lists and a visual builder for GTM workflows. Fork it to change how it works. You host it yourself, and your data and AI providers bill you directly.</p>
+ <ul class="checks">
+ <li><span aria-hidden="true">✓</span>Waterfall enrichment across your own data providers</li>
+ <li><span aria-hidden="true">✓</span>Preview bulk runs before they call your providers</li>
+ <li><span aria-hidden="true">✓</span>Use the same tables in the grid, the CLI, and your coding agent</li>
+ </ul>
+ <div class="actions">
+  <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+  <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+ </div>
+ <p class="note">MIT-licensed. Try it with demo data, no account needed.</p>
+ <figure aria-label="Editable enrichment grid with company data and waterfall results">
+  <div class="product">
+   <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">6 rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+   <div class="product-body">
+    <table>
+     <colgroup><col class="idx" style="width:40px"><col class="company-col" style="width:180px"><col class="hide-tablet" style="width:210px"><col class="hide-mobile" style="width:104px"><col class="email-col" style="width:300px"></colgroup>
+     <thead><tr><th class="idx">#</th><th>Company</th><th class="hide-tablet">Domain</th><th class="num hide-mobile">Employees</th><th class="wf">Work email</th></tr></thead>
+     <tbody>
+      <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono dim hide-tablet">northwind.example</td><td class="mono num hide-mobile">1,240</td><td class="mono wf "><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+      <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono dim hide-tablet">harborworks.example</td><td class="mono num hide-mobile">320</td><td class="mono wf selected"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+      <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono dim hide-tablet">fieldnote.example</td><td class="mono num hide-mobile">85</td><td class="mono wf "><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+      <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono dim hide-tablet">arcandoak.example</td><td class="mono num hide-mobile">2,100</td><td class="mono wf "><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+      <tr><td class="idx">5</td><td class="company">Lumen Supply</td><td class="mono dim hide-tablet">lumensupply.example</td><td class="mono num hide-mobile">460</td><td class="mono wf "><span class="email">iris@lumensupply.example</span><span class="source">Hunter</span></td></tr>
+      <tr><td class="idx">6</td><td class="company">Parallel Studio</td><td class="mono dim hide-tablet">parallel.example</td><td class="mono num hide-mobile">64</td><td class="mono wf "><span class="email">noah@parallel.example</span><span class="source">Hunter</span></td></tr>
+     </tbody>
+    </table>
+    <aside>
+     <p class="aside-kicker">Waterfall column</p>
+     <h2>Work email</h2>
+     <p class="dim" style="margin:8px 0 0">Harbor Works · row 2</p>
+     <ol class="providers">
+      <li class="provider"><span class="provider-index">01</span><span class="provider-name">Hunter</span><span class="provider-state">No match</span></li>
+      <li class="provider"><span class="provider-index">02</span><span class="provider-name">Demo</span><span class="provider-state ok">✓ Found</span></li>
+      <li class="provider"><span class="provider-index">03</span><span class="provider-name">HTTPS lookup</span><span class="provider-state">Skipped</span></li>
+     </ol>
+     <p class="stop">Stops at the first match.</p>
+    </aside>
+   </div>
+   <div class="product-foot"><span><i class="dot"></i>6 of 6 enriched</span><span class="hide-mobile">Your own API keys</span></div>
+  </div>
+  <figcaption>stand-in</figcaption>
+ </figure>
+</main>
+</body>
+</html>

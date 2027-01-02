@@ -26,3 +26,6 @@ backups/
 .DS_Store
 .idea/
 .vscode/
+
+# Landing-page research dumps
+landing/research/data/

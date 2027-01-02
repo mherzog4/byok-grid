@@ -83,8 +83,11 @@ npm run marketing:verify-static
 ```
 
 The final command proves that the export contains the home page, static 404
-page, `opengraph-image.png` PNG file, `robots.txt`, `sitemap.xml`, and `_headers`
-security policy for every route.
+page, `og.png` PNG file, `robots.txt`, `sitemap.xml`, and `_headers` security
+policy for every route. The marketing app is built with `basePath: "/byok-grid"`,
+so asset URLs in the HTML are prefixed. The marketing build then copies the
+export into `apps/marketing/out/byok-grid` for hosts that publish the directory
+at the origin root.
 
 Continue to use `npm run dev:marketing` for normal local browser development.
 To exercise the exported files through Alchemy's local Cloudflare Worker
@@ -94,8 +97,8 @@ emulator instead, run:
 npm run alchemy:dev -- --stage local
 ```
 
-Open <http://127.0.0.1:8788>, run the same static smoke checks, and stop the
-process with `Ctrl+C`. Confirm that `/opengraph-image.png` returns
+Open <http://127.0.0.1:8788/byok-grid>, run the same static smoke checks, and
+stop the process with `Ctrl+C`. Confirm that `/byok-grid/og.png` returns
 `Content-Type: image/png`. Dev mode uses `.alchemy` local state, local workerd,
 and no Cloudflare profile or cloud resources.
 
@@ -126,9 +129,9 @@ attach the production domain.
 
 Run the live smoke check after deployment:
 
-1. Confirm that `/`, `/robots.txt`, `/sitemap.xml`, and
-   `/opengraph-image.png` return `200`.
-2. Confirm that `/opengraph-image.png` returns `Content-Type: image/png`.
+1. Confirm that `/byok-grid`, `/byok-grid/robots.txt`,
+   `/byok-grid/sitemap.xml`, and `/byok-grid/og.png` return `200`.
+2. Confirm that `/byok-grid/og.png` returns `Content-Type: image/png`.
 3. Confirm that an unknown path returns the static `404.html` response.
 4. Confirm that the headers in `apps/marketing/public/_headers` are present.
 5. Confirm that no product API route is present.
@@ -155,9 +158,9 @@ npm run alchemy:plan -- --stage prod --profile byok-grid-prod
 npm run alchemy:deploy -- --stage prod --profile byok-grid-prod
 ```
 
-`NEXT_PUBLIC_SITE_URL` sets canonical, Open Graph, robots, and sitemap URLs. If
-it is absent, the marketing app keeps the existing Vercel production URL as a
-compatibility fallback. The Alchemy stack passes both public URL variables as
+`NEXT_PUBLIC_SITE_URL` sets canonical, Open Graph, robots, sitemap, and JSON-LD
+URLs. If it is absent, the marketing app uses
+`https://mattherzog.xyz/byok-grid`. The Alchemy stack passes both public URL variables as
 explicit build inputs. Their values are part of the build memo hash, so a URL
 change rebuilds the exported metadata. These variables are public and must not
 contain secrets.

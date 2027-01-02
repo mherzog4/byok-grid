@@ -8,6 +8,7 @@ const buildRoot = existsSync(path.join(repositoryRoot, 'package.json'))
   : __dirname;
 
 const nextConfig: NextConfig = {
+  basePath: '/byok-grid',
   output: 'export',
   outputFileTracingRoot: buildRoot,
   poweredByHeader: false,

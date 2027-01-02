@@ -9,6 +9,12 @@ const requiredHeaders = [
   'Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()',
 ];
 
+const defaultCanonicalUrl = 'https://mattherzog.xyz/byok-grid';
+
+function firstCapture(text, pattern) {
+  return text.match(pattern)?.[1];
+}
+
 export function verifyMarketingStaticExport(outputDirectory) {
   for (const file of [
     'index.html',
@@ -22,9 +28,9 @@ export function verifyMarketingStaticExport(outputDirectory) {
     }
   }
 
-  const openGraphImage = 'opengraph-image.png';
+  const openGraphImage = 'og.png';
   if (!existsSync(path.join(outputDirectory, openGraphImage))) {
-    throw new Error('Marketing static export is missing opengraph-image.png.');
+    throw new Error('Marketing static export is missing og.png.');
   }
   const image = readFileSync(path.join(outputDirectory, openGraphImage));
   if (!image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
@@ -32,19 +38,43 @@ export function verifyMarketingStaticExport(outputDirectory) {
   }
 
   const index = readFileSync(path.join(outputDirectory, 'index.html'), 'utf8');
+  const exportedOpenGraphImage = firstCapture(
+    index,
+    /<meta\s+property="og:image"\s+content="([^"]+)"/u
+  );
+
+  const exportedCanonical = firstCapture(
+    index,
+    /<link\s+rel="canonical"\s+href="([^"]+)"/u
+  );
+  const canonical = exportedCanonical
+    ? URL.parse(exportedCanonical)
+    : undefined;
   if (
-    !index.includes('property="og:image"') ||
-    !index.includes(openGraphImage)
+    !canonical ||
+    canonical.protocol !== 'https:' ||
+    canonical.pathname !== '/byok-grid' ||
+    !index.includes('application/ld+json') ||
+    !index.includes('FAQPage') ||
+    !index.includes('"/byok-grid/')
   ) {
+    throw new Error(
+      'Marketing HTML is missing /byok-grid canonical, JSON-LD, or asset metadata.'
+    );
+  }
+
+  const canonicalUrl = canonical.toString().replace(/\/$/u, '');
+  if (exportedOpenGraphImage !== `${canonicalUrl}/og.png`) {
     throw new Error(
       'Marketing HTML does not reference the exported Open Graph image.'
     );
   }
 
   const robots = readFileSync(path.join(outputDirectory, 'robots.txt'), 'utf8');
+  const robotsSitemap = firstCapture(robots, /^Sitemap:\s+(\S+)\s*$/mu);
   if (
     !robots.includes('User-Agent: *') ||
-    !robots.includes('Sitemap: https://')
+    robotsSitemap !== `${canonicalUrl}/sitemap.xml`
   ) {
     throw new Error('Marketing robots.txt is incomplete.');
   }
@@ -53,8 +83,31 @@ export function verifyMarketingStaticExport(outputDirectory) {
     path.join(outputDirectory, 'sitemap.xml'),
     'utf8'
   );
-  if (!sitemap.includes('<urlset') || !sitemap.includes('<loc>https://')) {
+  const sitemapLoc = firstCapture(sitemap, /<loc>([^<]+)<\/loc>/u);
+  if (!sitemap.includes('<urlset') || sitemapLoc !== canonicalUrl) {
     throw new Error('Marketing sitemap.xml is incomplete.');
+  }
+
+  if (
+    !process.env.NEXT_PUBLIC_SITE_URL?.trim() &&
+    !process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL?.trim() &&
+    canonicalUrl !== defaultCanonicalUrl
+  ) {
+    throw new Error(
+      'Marketing HTML canonical URL must default to https://mattherzog.xyz/byok-grid.'
+    );
+  }
+
+  const nestedIndex = path.join(outputDirectory, 'byok-grid', 'index.html');
+  const nestedOpenGraphImage = path.join(
+    outputDirectory,
+    'byok-grid',
+    'og.png'
+  );
+  if (!existsSync(nestedIndex) || !existsSync(nestedOpenGraphImage)) {
+    throw new Error(
+      'Marketing static export is missing the /byok-grid host tree.'
+    );
   }
 
   const headers = readFileSync(path.join(outputDirectory, '_headers'), 'utf8');

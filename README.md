@@ -356,7 +356,7 @@ from which their workspace command runs.
 
 The public marketing website is an independent, static-first Next.js workspace
 with no database or product secrets. Run `npm run dev:marketing` and open
-<http://localhost:3001>. Its hosting and isolation boundary are documented in
+<http://localhost:3001/byok-grid>. Its hosting and isolation boundary are documented in
 [`docs/MARKETING_SITE.md`](docs/MARKETING_SITE.md). The optional, manual Alchemy
 Cloudflare static profile is documented in
 [`docs/ALCHEMY_CLOUDFLARE.md`](docs/ALCHEMY_CLOUDFLARE.md).

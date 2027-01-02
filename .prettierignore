@@ -1,6 +1,7 @@
 .data
 .next
 .vercel
+landing
 apps/marketing/next-env.d.ts
 apps/web/next-env.d.ts
 coverage

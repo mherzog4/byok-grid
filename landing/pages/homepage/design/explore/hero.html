@@ -1,0 +1,654 @@
+<!--
+  EXPLORATION TEMPLATE, lp-explore-design
+
+  Copy this file to landing/pages/<name>/design/explore/<nn>-<section>.html.
+  The first style block is the frame around the variants. Do not change it.
+  The second style block holds the brand and the variants:
+    1. the :root block of the CSS starter in landing/brand.md
+    2. the Base block of design.html, if the page has one
+    3. the CSS of each variant, scoped as .lp .va-, .lp .vb- and .lp .vc-
+  Put the Google Fonts link of the brand in the head. An @import after other CSS does not load.
+  Each .preview has the class lp, so the brand and the Base block apply inside it and not on the frame.
+  {{ CONTEXT }} is a data URI of the last 400px of design.html at 1440px wide, so each variant shows
+  under the section above it. In round hero, remove the three .preview-context images.
+
+  Title:     Hero: three ways to draw it       for example "Problem: three ways to draw it"
+  Section:   1. Nav and 2. Hero, layout centered     for example "4. Problem, layout cards"
+  Date:      January 1, 2027
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hero: three ways to draw it</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ch-brand: #3b3a52;
+      --ch-brand-soft: #ecebf2;
+      --ch-pick: #3a7771;
+      --ch-risk: #b8341f;
+      --ch-ink: #1a1a24;
+      --ch-ink-soft: #4a4a5a;
+      --ch-ink-mute: #7a7a8a;
+      --ch-line: #e6e4dc;
+      --ch-line-soft: #efeee7;
+      --ch-paper: #ffffff;
+      --ch-bg: #f7f6f1;
+      --ch-shadow: 0 4px 24px -8px rgba(20, 16, 70, 0.08), 0 2px 4px rgba(20, 16, 70, 0.03);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--ch-bg);
+      color: var(--ch-ink);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+
+    .doc { max-width: 1440px; margin: 0 auto; padding: 64px 40px 140px; }
+
+    .doc-header { border-bottom: 1px solid var(--ch-line); padding-bottom: 36px; margin-bottom: 72px; }
+    .doc-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--ch-brand); background: var(--ch-brand-soft);
+      padding: 6px 12px; border-radius: 999px; margin-bottom: 18px;
+    }
+    .doc-title {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 52px; line-height: 1.05; font-weight: 500; letter-spacing: -0.02em;
+      margin: 0 0 14px; color: var(--ch-ink);
+    }
+    .doc-subtitle { font-size: 18px; color: var(--ch-ink-soft); max-width: 760px; margin: 0 0 28px; line-height: 1.45; }
+    .doc-meta { display: flex; flex-wrap: wrap; gap: 24px; font-size: 13px; color: var(--ch-ink-mute); }
+    .doc-meta b { color: var(--ch-ink-soft); font-weight: 600; margin-right: 6px; }
+
+    .variant { margin-bottom: 96px; }
+    .variant-head { display: grid; grid-template-columns: 56px 1fr; gap: 18px; align-items: start; margin-bottom: 24px; }
+    .variant-letter {
+      width: 48px; height: 48px; border-radius: 999px;
+      background: var(--ch-ink); color: #fff;
+      font-family: 'Fraunces', Georgia, serif; font-size: 22px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .variant-name { margin: 4px 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.015em; color: var(--ch-ink); }
+    .variant-tradeoff { font-size: 15px; color: var(--ch-ink-soft); margin: 0; max-width: 820px; }
+    .variant-tradeoff b { color: var(--ch-brand); font-weight: 600; }
+
+    .preview-frame {
+      background: var(--ch-paper); border: 1px solid var(--ch-line); border-radius: 16px;
+      box-shadow: var(--ch-shadow); overflow: hidden; position: relative;
+    }
+    .preview-context { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--ch-line); }
+    .preview-frame-bar {
+      background: #faf9f5; border-bottom: 1px solid var(--ch-line-soft);
+      padding: 13px 16px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--ch-ink-mute); font-weight: 600;
+    }
+
+    .variant-analysis { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    .analysis-block { padding: 16px 18px; border: 1px solid var(--ch-line); border-radius: 10px; background: var(--ch-paper); }
+    .analysis-block h4 {
+      margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--ch-brand);
+    }
+    .analysis-block.is-risk h4 { color: var(--ch-risk); }
+    .analysis-block.is-pick h4 { color: var(--ch-pick); }
+    .analysis-block p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ch-ink-soft); }
+
+    .decision { margin-top: 110px; padding: 40px 44px; background: var(--ch-ink); color: #fff; border-radius: 20px; }
+    .decision h3 { font-family: 'Fraunces', Georgia, serif; font-size: 28px; font-weight: 500; margin: 0 0 8px; }
+    .decision-rec { color: rgba(255, 255, 255, 0.85); font-size: 16px; margin: 0 0 28px; max-width: 820px; }
+    .decision-rec b { color: #fff; }
+    .decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+    .decision-cell b {
+      display: block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6); margin-bottom: 6px; font-weight: 600;
+    }
+    .decision-cell span { font-size: 15px; color: rgba(255, 255, 255, 0.85); line-height: 1.45; }
+
+    @media (max-width: 900px) {
+      .doc { padding: 36px 16px 80px; }
+      .doc-title { font-size: 34px; }
+      .variant-head { grid-template-columns: 44px 1fr; gap: 12px; }
+      .variant-analysis { grid-template-columns: 1fr; }
+    }
+  </style>
+  <style>
+    :root {
+  color-scheme: dark;
+  --color-primary: #f4f4f5;
+  --color-main-action: #f4f4f5;
+  --color-on-main-action: #141414;
+  --color-ink: #ececec;
+  --color-muted: #a1a1aa;
+  --color-background: #141414;
+  --color-surface: #1c1c1e;
+  --color-surface-2: #1f1f22;
+  --color-line: #2a2a2e;
+  --color-accent: #60a5fa;
+  --color-dark: #1b1b1e;
+  --color-line-panel: #323236;
+  --color-line-control: #48484f;
+  --color-surface-hover: #242428;
+  --color-text-secondary: #d4d4d8;
+  --color-active-background: #172554;
+  --color-accent-hover: #1e293b;
+  --color-white: #ffffff;
+  --color-link-underline: #71717a;
+  --color-link-underline-alt: #737373;
+  --color-link-underline-hover: #e5e5e5;
+  --color-anchor: #52525b;
+  --color-selection-source: #47a3f3;
+  --color-on-selection-source: #fefefe;
+  --color-success: #34d399;
+  --color-success-background: #0f2922;
+  --color-warning: #fbbf24;
+  --color-warning-background: #2b2111;
+  --color-diagram-edge: #8a8a94;
+  --color-diagram-pill-line: #3f3f46;
+  --color-diagram-pill-text: #e4e4e7;
+  --color-diagram-subtext: #b4b4bc;
+  --color-code-class: #4c97f8;
+  --color-code-string: #0fa295;
+  --color-code-keyword: #f47067;
+  --color-code-comment: #8b8b93;
+  --color-code-literal: #8b8cf0;
+  --color-code-property: #e8a06a;
+  /* Original names from mherzog4/xyz/app/global.css */
+  --bg: var(--color-background);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --border: var(--color-line);
+  --text: var(--color-ink);
+  --text-strong: var(--color-primary);
+  --muted: var(--color-muted);
+  --sh-class: var(--color-code-class);
+  --sh-identifier: var(--color-ink);
+  --sh-sign: var(--color-muted);
+  --sh-string: var(--color-code-string);
+  --sh-keyword: var(--color-code-keyword);
+  --sh-comment: var(--color-code-comment);
+  --sh-jsxliterals: var(--color-code-literal);
+  --sh-property: var(--color-code-property);
+  --sh-entity: var(--color-code-property);
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --text-display: 64px;
+  --weight-display: 600;
+  --leading-display: 1.1;
+  --tracking-display: -0.045em;
+  --family-display: var(--font-sans);
+  --text-h2: 40px;
+  --weight-h2: 600;
+  --leading-h2: 1.15;
+  --tracking-h2: -0.035em;
+  --family-h2: var(--font-sans);
+  --text-h3: 20px;
+  --weight-h3: 600;
+  --leading-h3: 1.3;
+  --tracking-h3: -0.02em;
+  --family-h3: var(--font-sans);
+  --text-lede: 18px;
+  --weight-lede: 400;
+  --leading-lede: 1.6;
+  --tracking-lede: normal;
+  --family-lede: var(--font-sans);
+  --text-body: 16px;
+  --weight-body: 400;
+  --leading-body: 1.65;
+  --tracking-body: normal;
+  --family-body: var(--font-sans);
+  --text-label: 12px;
+  --weight-label: 400;
+  --leading-label: 1.4;
+  --tracking-label: 0.08em;
+  --family-label: var(--font-mono);
+  --text-button: 14px;
+  --weight-button: 500;
+  --leading-button: 1.4;
+  --tracking-button: normal;
+  --family-button: var(--font-sans);
+  --text-code: 13px;
+  --weight-code: 400;
+  --leading-code: 1.5;
+  --tracking-code: normal;
+  --family-code: var(--font-mono);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-panel: 12px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 48px;
+  --space-section: 96px;
+  --content-width: 1200px;
+  --gutter: 32px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --text-display: 36px;
+    --text-h2: 30px;
+    --text-lede: 16px;
+    --space-section: 64px;
+    --gutter: 16px;
+  }
+}
+
+    /* No design.html yet: the shared pieces below come from the approved Step 9 hero. */
+
+    
+/* Shared brand pieces, from the approved Step 9 hero */
+.lp { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: var(--text-body); line-height: var(--leading-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+.lp * { box-sizing: border-box; }
+.lp a { color: inherit; text-decoration: none; }
+.lp a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.lp .container { width: 100%; max-width: calc(var(--content-width) + 2 * var(--gutter)); margin: 0 auto; padding-inline: var(--gutter); }
+.lp .top { border-bottom: 1px solid var(--border); }
+.lp nav { min-height: 68px; display: flex; align-items: center; gap: var(--space-lg); }
+.lp .wordmark { margin-right: auto; font-size: 17px; font-weight: 600; letter-spacing: -.03em; color: var(--text-strong); }
+.lp .nav-links { display: flex; align-items: center; gap: 28px; font-size: 14px; }
+.lp .nav-links a { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
+.lp .nav-links a:hover { color: var(--text-strong); text-decoration: underline; text-underline-offset: .4em; }
+.lp .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: var(--radius-md); font-family: var(--family-button); font-size: var(--text-button); font-weight: var(--weight-button); line-height: var(--leading-button); white-space: nowrap; transition: background-color .12s, border-color .12s; }
+.lp .btn-main { background: var(--color-main-action); color: var(--color-on-main-action); }
+.lp .btn-main:hover { background: var(--color-white); }
+.lp .btn-secondary { background: var(--color-surface-hover); color: var(--text-strong); border-color: var(--color-line-control); }
+.lp .btn-secondary:hover { border-color: var(--color-accent); }
+.lp nav .btn { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.lp h1 { margin: 0; color: var(--text-strong); font-family: var(--family-display); font-size: var(--text-display); font-weight: var(--weight-display); line-height: var(--leading-display); letter-spacing: var(--tracking-display); white-space: nowrap; }
+.lp .lede { margin: 0; color: var(--muted); font-size: var(--text-lede); line-height: var(--leading-lede); text-wrap: pretty; }
+.lp .checks { list-style: none; padding: 0; margin: 0; font-size: 13px; color: var(--color-text-secondary); }
+.lp .checks li { display: flex; align-items: baseline; gap: 7px; }
+.lp .checks span { color: var(--muted); }
+.lp .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.lp .note { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.lp figure { margin: 0; text-align: left; min-width: 0; }
+.lp .product { border: 1px solid var(--color-line-panel); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.lp .product-head { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.lp .product-title { font-weight: 500; color: var(--text-strong); }
+.lp .product-meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.lp .tabs { margin-left: auto; display: flex; gap: 4px; font-size: 12px; }
+.lp .tabs span { padding: 4px 10px; border-radius: var(--radius-sm); color: var(--muted); border: 1px solid transparent; }
+.lp .tabs .current { color: var(--text-strong); background: var(--color-surface-hover); border-color: var(--border); }
+.lp .product-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; }
+.lp table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
+.lp th, .lp td { height: 52px; padding: 0 12px; text-align: left; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp th { height: 42px; background: var(--color-surface-2); color: var(--muted); font-weight: 500; font-size: 12px; }
+.lp tbody tr:last-child td { border-bottom: 0; }
+.lp .idx { padding: 0; text-align: center; color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.lp .company { color: var(--text-strong); font-weight: 500; }
+.lp .mono { font-family: var(--font-mono); font-size: 12px; }
+.lp .dim { color: var(--muted); }
+.lp .num { text-align: right; }
+.lp .wf { background: var(--color-surface-2); }
+.lp th.wf { color: var(--text-strong); box-shadow: inset 0 2px 0 var(--color-accent); }
+.lp .email { display: block; color: var(--text); overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.lp .source { display: block; color: var(--muted); font-family: var(--font-mono); font-size: 10px; line-height: 14px; }
+.lp .selected { background: var(--color-active-background); outline: 1px solid var(--color-accent); outline-offset: -1px; position: relative; z-index: 1; }
+.lp .selected .email { color: var(--color-white); }
+.lp .selected .source { color: var(--color-text-secondary); }
+.lp aside { background: var(--color-dark); padding: 18px; min-width: 0; }
+.lp .aside-kicker { margin: 0 0 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lp aside h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 500; color: var(--text-strong); }
+.lp aside p { font-size: 12px; line-height: 1.5; }
+.lp .aside-row { margin: 8px 0 0; }
+.lp .providers { list-style: none; padding: 0; margin: 16px 0 0; }
+.lp .provider { display: grid; grid-template-columns: 24px 1fr; gap: 2px 6px; padding: 11px 0; border-top: 1px solid var(--border); }
+.lp .provider:last-child { border-bottom: 1px solid var(--border); }
+.lp .provider-index { font-family: var(--font-mono); font-size: 12px; color: var(--muted); line-height: 20px; }
+.lp .provider-name { font-size: 13px; line-height: 20px; color: var(--text-strong); font-weight: 500; }
+.lp .provider-state { grid-column: 2; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.lp .provider-state.ok { color: var(--color-success); }
+.lp .stop { margin: 14px 0 0; color: var(--muted); }
+.lp .product-foot { min-height: 40px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.lp .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-success); margin-right: 7px; }
+
+/* A — the approved Step 9 hero, centered */
+.lp .va-hero { padding-top: 64px; padding-bottom: 56px; text-align: center; }
+.lp .va-hero .lede { max-width: 760px; margin: 22px auto 0; }
+.lp .va-hero .checks { margin: 24px 0 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; }
+.lp .va-hero .checks li { display: inline-flex; }
+.lp .va-hero .actions { margin-top: 28px; justify-content: center; }
+.lp .va-figure { margin: 48px 0 0; }
+
+/* B — headline across the top, then copy on the left and the grid on the right */
+.lp .vb-hero { padding-top: 56px; padding-bottom: 56px; text-align: left; }
+.lp .vb-hero h1 { text-align: left; }
+.lp .vb-split { margin-top: 28px; display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 40px; align-items: stretch; }
+.lp .vb-copy { padding-top: 6px; display: flex; flex-direction: column; }
+.lp .vb-copy .lede { font-size: 17px; }
+.lp .vb-copy .checks { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; padding-top: 22px; border-top: 1px solid var(--border); }
+.lp .vb-copy .actions { margin-top: 28px; }
+.lp .vb-figure { min-width: 0; }
+.lp .vb-figure .product { height: 100%; display: flex; flex-direction: column; }
+.lp .vb-figure .product-body { grid-template-columns: minmax(0, 1fr) 210px; flex: 1; }
+.lp .vb-figure .hide-tablet { display: none; }
+.lp .vb-figure col.company-col { width: 150px !important; }
+.lp .vb-figure col.email-col { width: auto !important; }
+.lp .vb-figure th, .lp .vb-figure td { padding: 0 10px; }
+
+/* C — one framed workspace: the copy sits in the top of the frame, the grid fills the rest */
+.lp .vc-hero { padding-top: 40px; padding-bottom: 48px; }
+.lp .vc-canvas { border: 1px solid var(--color-line-panel); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.lp .vc-copy { padding: 48px 40px 40px; text-align: center; }
+.lp .vc-copy .lede { max-width: 760px; margin: 20px auto 0; }
+.lp .vc-copy .checks { margin: 22px 0 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; }
+.lp .vc-copy .checks li { display: inline-flex; }
+.lp .vc-copy .actions { margin-top: 26px; justify-content: center; }
+.lp .vc-figure .product { border: 0; border-top: 1px solid var(--color-line-panel); border-radius: 0; background: var(--bg); }
+.lp .vc-figure .product-head { background: var(--surface); }
+.lp .vc-figure aside { background: var(--color-dark); }
+
+@media (max-width: 1000px) {
+  .lp .product-body, .lp .vb-figure .product-body { grid-template-columns: 1fr; }
+  .lp aside { border-top: 1px solid var(--border); }
+  .lp .hide-tablet { display: none; }
+  .lp .vb-split { grid-template-columns: 1fr; gap: 32px; }
+}
+@media (max-width: 900px) {
+  .lp h1 { white-space: normal; font-size: 48px; text-wrap: balance; }
+}
+@media (max-width: 640px) {
+  .lp nav { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding-top: 12px; }
+  .lp .wordmark { grid-row: 1; grid-column: 1; }
+  .lp nav .btn { grid-row: 1; grid-column: 2; align-self: center; }
+  .lp .nav-links { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .lp h1 { white-space: normal; font-size: var(--text-display); }
+  .lp .va-hero { padding-top: 36px; padding-bottom: 40px; }
+  .lp .va-hero .lede { margin-top: 16px; line-height: 1.55; }
+  .lp .va-hero .checks, .lp .vc-copy .checks { flex-direction: column; align-items: flex-start; width: 100%; margin-top: 20px; text-align: left; gap: 6px; }
+  .lp .actions { margin-top: 22px; flex-wrap: nowrap; }
+  .lp .actions .btn { flex: 1; padding: 0 10px; }
+  .lp .va-figure { margin-top: 36px; }
+  .lp .vb-hero { padding-top: 36px; padding-bottom: 40px; }
+  .lp .vc-hero { padding-top: 20px; padding-bottom: 32px; }
+  .lp .vc-copy { padding: 28px 16px 28px; }
+  .lp .product-head, .lp .product-foot { padding-inline: 12px; }
+  .lp .hide-mobile { display: none; }
+  .lp th, .lp td { padding: 0 10px; }
+  .lp th:last-child, .lp td:last-child { border-right: 0; }
+}
+@media (pointer: coarse) { .lp nav .btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .lp * { transition: none !important; } }
+
+  </style>
+</head>
+<body>
+  <main class="doc">
+
+    <header class="doc-header">
+      <div class="doc-eyebrow">Step 10 · Hi-fi design</div>
+      <h1 class="doc-title">Hero: three ways to draw it</h1>
+      <p class="doc-subtitle">Nav and hero for the BYOK Grid homepage. The copy is the locked prototype, word for word. A is the hero approved in Step 9. B and C change the layout, not the words or the grid.</p>
+      <div class="doc-meta">
+        <div><b>Section</b>1. Nav and 2. Hero, layout centered</div>
+        <div><b>Brand</b>landing/brand.md</div>
+        <div><b>Date</b>January 1, 2027</div>
+      </div>
+    </header>
+
+    <section class="variant">
+      <div class="variant-head">
+        <div class="variant-letter">A</div>
+        <div>
+          <h2 class="variant-name">Centered, as approved in Step 9</h2>
+          <p class="variant-tradeoff"><b>Best for</b> keeping the quiet, centered look you already approved, with the headline alone on its line and the grid wide underneath. <b>· Weak at</b> showing the grid only after the buttons, so on a short screen the product starts near the bottom.</p>
+        </div>
+      </div>
+      <div class="preview-frame">
+        <div class="preview-frame-bar">Variant A · desktop</div>
+        <div class="preview lp">
+            <header class="top">
+   <nav class="container" aria-label="Main navigation">
+    <span class="wordmark">BYOK Grid</span>
+    <div class="nav-links">
+     <a href="#quick-start">How it works</a>
+     <a href="#features">Features</a>
+     <a href="#pricing">Pricing</a>
+     <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn btn-secondary" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+   </nav>
+  </header>
+  <main class="container hero va-hero">
+   <h1>The open-source Clay alternative</h1>
+   <p class="lede">BYOK Grid gives technical GTM engineers an editable grid for enriching account lists and a visual builder for GTM workflows. Fork it to change how it works. You host it yourself, and your data and AI providers bill you directly.</p>
+   <ul class="checks">
+    <li><span aria-hidden="true">✓</span>Waterfall enrichment across your own data providers</li>
+    <li><span aria-hidden="true">✓</span>Preview bulk runs before they call your providers</li>
+    <li><span aria-hidden="true">✓</span>Use the same tables in the grid, the CLI, and your coding agent</li>
+   </ul>
+   <div class="actions">
+    <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+    <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+   </div>
+   <p class="note">MIT-licensed. Try it with demo data, no account needed.</p>
+   <figure class="va-figure" data-stand-in="Editable enrichment grid with company data and waterfall results" aria-label="Editable enrichment grid with company data and waterfall results">
+    <div class="product">
+     <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">6 rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+     <div class="product-body">
+      <table>
+       <colgroup><col class="idx" style="width:40px"><col class="company-col" style="width:180px"><col class="hide-tablet" style="width:210px"><col class="hide-mobile" style="width:104px"><col class="email-col" style="width:300px"></colgroup>
+       <thead><tr><th class="idx">#</th><th>Company</th><th class="hide-tablet">Domain</th><th class="num hide-mobile">Employees</th><th class="wf">Work email</th></tr></thead>
+       <tbody>
+        <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono dim hide-tablet">northwind.example</td><td class="mono num hide-mobile">1,240</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono dim hide-tablet">harborworks.example</td><td class="mono num hide-mobile">320</td><td class="mono wf selected"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono dim hide-tablet">fieldnote.example</td><td class="mono num hide-mobile">85</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono dim hide-tablet">arcandoak.example</td><td class="mono num hide-mobile">2,100</td><td class="mono wf"><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">5</td><td class="company">Lumen Supply</td><td class="mono dim hide-tablet">lumensupply.example</td><td class="mono num hide-mobile">460</td><td class="mono wf"><span class="email">iris@lumensupply.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">6</td><td class="company">Parallel Studio</td><td class="mono dim hide-tablet">parallel.example</td><td class="mono num hide-mobile">64</td><td class="mono wf"><span class="email">noah@parallel.example</span><span class="source">Hunter</span></td></tr>
+       </tbody>
+      </table>
+      <aside>
+       <p class="aside-kicker">Waterfall column</p>
+       <h2>Work email</h2>
+       <p class="dim aside-row">Harbor Works · row 2</p>
+       <ol class="providers">
+        <li class="provider"><span class="provider-index">01</span><span class="provider-name">Hunter</span><span class="provider-state">No match</span></li>
+        <li class="provider"><span class="provider-index">02</span><span class="provider-name">Demo</span><span class="provider-state ok">✓ Found</span></li>
+        <li class="provider"><span class="provider-index">03</span><span class="provider-name">HTTPS lookup</span><span class="provider-state">Skipped</span></li>
+       </ol>
+       <p class="stop">Stops at the first match.</p>
+      </aside>
+     </div>
+     <div class="product-foot"><span><i class="dot"></i>6 of 6 enriched</span><span class="hide-mobile">Your own API keys</span></div>
+    </div>
+   </figure>
+  </main>
+        </div>
+      </div>
+      <div class="variant-analysis">
+        <div class="analysis-block"><h4>What works</h4><p>The headline, the three checks and the two buttons sit on one center line, and the full grid with its waterfall panel is readable underneath. It matches the brand note that the hero is centered.</p></div>
+        <div class="analysis-block is-risk"><h4>What risks</h4><p>It is the safest of the three, so it does not add a new idea. The small “stand-in” caption under the grid is removed here, because a visitor should not see that label.</p></div>
+        <div class="analysis-block is-pick"><h4>Pick this if</h4><p>you want the hero you already approved, unchanged in layout</p></div>
+      </div>
+    </section>
+
+    <section class="variant">
+      <div class="variant-head">
+        <div class="variant-letter">B</div>
+        <div>
+          <h2 class="variant-name">Headline on top, copy left, grid right · split</h2>
+          <p class="variant-tradeoff"><b>Best for</b> putting the product beside the explanation, so the grid is visible at the same height as the buttons. <b>· Weak at</b> giving the grid its full width: the domain column drops out so the table fits the right side.</p>
+        </div>
+      </div>
+      <div class="preview-frame">
+        <div class="preview-frame-bar">Variant B · desktop</div>
+        <div class="preview lp">
+            <header class="top">
+   <nav class="container" aria-label="Main navigation">
+    <span class="wordmark">BYOK Grid</span>
+    <div class="nav-links">
+     <a href="#quick-start">How it works</a>
+     <a href="#features">Features</a>
+     <a href="#pricing">Pricing</a>
+     <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn btn-secondary" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+   </nav>
+  </header>
+  <main class="container vb-hero">
+   <h1>The open-source Clay alternative</h1>
+   <div class="vb-split">
+    <div class="vb-copy">
+     <p class="lede">BYOK Grid gives technical GTM engineers an editable grid for enriching account lists and a visual builder for GTM workflows. Fork it to change how it works. You host it yourself, and your data and AI providers bill you directly.</p>
+   <ul class="checks">
+    <li><span aria-hidden="true">✓</span>Waterfall enrichment across your own data providers</li>
+    <li><span aria-hidden="true">✓</span>Preview bulk runs before they call your providers</li>
+    <li><span aria-hidden="true">✓</span>Use the same tables in the grid, the CLI, and your coding agent</li>
+   </ul>
+   <div class="actions">
+    <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+    <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+   </div>
+   <p class="note">MIT-licensed. Try it with demo data, no account needed.</p>
+    </div>
+   <figure class="vb-figure" data-stand-in="Editable enrichment grid with company data and waterfall results" aria-label="Editable enrichment grid with company data and waterfall results">
+    <div class="product">
+     <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">6 rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+     <div class="product-body">
+      <table>
+       <colgroup><col class="idx" style="width:40px"><col class="company-col" style="width:180px"><col class="hide-tablet" style="width:210px"><col class="hide-mobile" style="width:104px"><col class="email-col" style="width:300px"></colgroup>
+       <thead><tr><th class="idx">#</th><th>Company</th><th class="hide-tablet">Domain</th><th class="num hide-mobile">Employees</th><th class="wf">Work email</th></tr></thead>
+       <tbody>
+        <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono dim hide-tablet">northwind.example</td><td class="mono num hide-mobile">1,240</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono dim hide-tablet">harborworks.example</td><td class="mono num hide-mobile">320</td><td class="mono wf selected"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono dim hide-tablet">fieldnote.example</td><td class="mono num hide-mobile">85</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono dim hide-tablet">arcandoak.example</td><td class="mono num hide-mobile">2,100</td><td class="mono wf"><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">5</td><td class="company">Lumen Supply</td><td class="mono dim hide-tablet">lumensupply.example</td><td class="mono num hide-mobile">460</td><td class="mono wf"><span class="email">iris@lumensupply.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">6</td><td class="company">Parallel Studio</td><td class="mono dim hide-tablet">parallel.example</td><td class="mono num hide-mobile">64</td><td class="mono wf"><span class="email">noah@parallel.example</span><span class="source">Hunter</span></td></tr>
+       </tbody>
+      </table>
+      <aside>
+       <p class="aside-kicker">Waterfall column</p>
+       <h2>Work email</h2>
+       <p class="dim aside-row">Harbor Works · row 2</p>
+       <ol class="providers">
+        <li class="provider"><span class="provider-index">01</span><span class="provider-name">Hunter</span><span class="provider-state">No match</span></li>
+        <li class="provider"><span class="provider-index">02</span><span class="provider-name">Demo</span><span class="provider-state ok">✓ Found</span></li>
+        <li class="provider"><span class="provider-index">03</span><span class="provider-name">HTTPS lookup</span><span class="provider-state">Skipped</span></li>
+       </ol>
+       <p class="stop">Stops at the first match.</p>
+      </aside>
+     </div>
+     <div class="product-foot"><span><i class="dot"></i>6 of 6 enriched</span><span class="hide-mobile">Your own API keys</span></div>
+    </div>
+   </figure>
+   </div>
+  </main>
+        </div>
+      </div>
+      <div class="variant-analysis">
+        <div class="analysis-block"><h4>What works</h4><p>The one-line headline stays large across the top. Under it, the subhead, the three checks and the buttons read down the left, and the grid sits on the right at the same height. It feels more like a tool page.</p></div>
+        <div class="analysis-block is-risk"><h4>What risks</h4><p>It leaves the centered layout the brand describes for the hero. The right panel is narrower, so the domain column is hidden and the waterfall panel is slimmer.</p></div>
+        <div class="analysis-block is-pick"><h4>Pick this if</h4><p>you want the grid beside the pitch, not below it</p></div>
+      </div>
+    </section>
+
+    <section class="variant">
+      <div class="variant-head">
+        <div class="variant-letter">C</div>
+        <div>
+          <h2 class="variant-name">One framed workspace canvas</h2>
+          <p class="variant-tradeoff"><b>Best for</b> making the hero feel like the product itself: headline, buttons and grid inside one bordered frame. <b>· Weak at</b> keeping the open, airy top of the approved hero, because the frame closes the copy in.</p>
+        </div>
+      </div>
+      <div class="preview-frame">
+        <div class="preview-frame-bar">Variant C · desktop</div>
+        <div class="preview lp">
+            <header class="top">
+   <nav class="container" aria-label="Main navigation">
+    <span class="wordmark">BYOK Grid</span>
+    <div class="nav-links">
+     <a href="#quick-start">How it works</a>
+     <a href="#features">Features</a>
+     <a href="#pricing">Pricing</a>
+     <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn btn-secondary" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+   </nav>
+  </header>
+  <main class="container vc-hero">
+   <div class="vc-canvas">
+    <div class="vc-copy">
+     <h1>The open-source Clay alternative</h1>
+     <p class="lede">BYOK Grid gives technical GTM engineers an editable grid for enriching account lists and a visual builder for GTM workflows. Fork it to change how it works. You host it yourself, and your data and AI providers bill you directly.</p>
+   <ul class="checks">
+    <li><span aria-hidden="true">✓</span>Waterfall enrichment across your own data providers</li>
+    <li><span aria-hidden="true">✓</span>Preview bulk runs before they call your providers</li>
+    <li><span aria-hidden="true">✓</span>Use the same tables in the grid, the CLI, and your coding agent</li>
+   </ul>
+   <div class="actions">
+    <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+    <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+   </div>
+   <p class="note">MIT-licensed. Try it with demo data, no account needed.</p>
+    </div>
+   <figure class="vc-figure" data-stand-in="Editable enrichment grid with company data and waterfall results" aria-label="Editable enrichment grid with company data and waterfall results">
+    <div class="product">
+     <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">6 rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+     <div class="product-body">
+      <table>
+       <colgroup><col class="idx" style="width:40px"><col class="company-col" style="width:180px"><col class="hide-tablet" style="width:210px"><col class="hide-mobile" style="width:104px"><col class="email-col" style="width:300px"></colgroup>
+       <thead><tr><th class="idx">#</th><th>Company</th><th class="hide-tablet">Domain</th><th class="num hide-mobile">Employees</th><th class="wf">Work email</th></tr></thead>
+       <tbody>
+        <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono dim hide-tablet">northwind.example</td><td class="mono num hide-mobile">1,240</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono dim hide-tablet">harborworks.example</td><td class="mono num hide-mobile">320</td><td class="mono wf selected"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono dim hide-tablet">fieldnote.example</td><td class="mono num hide-mobile">85</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono dim hide-tablet">arcandoak.example</td><td class="mono num hide-mobile">2,100</td><td class="mono wf"><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">5</td><td class="company">Lumen Supply</td><td class="mono dim hide-tablet">lumensupply.example</td><td class="mono num hide-mobile">460</td><td class="mono wf"><span class="email">iris@lumensupply.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">6</td><td class="company">Parallel Studio</td><td class="mono dim hide-tablet">parallel.example</td><td class="mono num hide-mobile">64</td><td class="mono wf"><span class="email">noah@parallel.example</span><span class="source">Hunter</span></td></tr>
+       </tbody>
+      </table>
+      <aside>
+       <p class="aside-kicker">Waterfall column</p>
+       <h2>Work email</h2>
+       <p class="dim aside-row">Harbor Works · row 2</p>
+       <ol class="providers">
+        <li class="provider"><span class="provider-index">01</span><span class="provider-name">Hunter</span><span class="provider-state">No match</span></li>
+        <li class="provider"><span class="provider-index">02</span><span class="provider-name">Demo</span><span class="provider-state ok">✓ Found</span></li>
+        <li class="provider"><span class="provider-index">03</span><span class="provider-name">HTTPS lookup</span><span class="provider-state">Skipped</span></li>
+       </ol>
+       <p class="stop">Stops at the first match.</p>
+      </aside>
+     </div>
+     <div class="product-foot"><span><i class="dot"></i>6 of 6 enriched</span><span class="hide-mobile">Your own API keys</span></div>
+    </div>
+   </figure>
+   </div>
+  </main>
+        </div>
+      </div>
+      <div class="variant-analysis">
+        <div class="analysis-block"><h4>What works</h4><p>One crisp frame holds the centered headline and the grid, separated by a single line. The page still reads centered, and the product looks like a workspace window rather than a card placed underneath.</p></div>
+        <div class="analysis-block is-risk"><h4>What risks</h4><p>The frame adds a box around the headline. If the next section is also a framed panel, the top of the page can feel boxed in.</p></div>
+        <div class="analysis-block is-pick"><h4>Pick this if</h4><p>you want the centered story, but with the copy and the grid joined in one frame</p></div>
+      </div>
+    </section>
+
+    <section class="decision">
+      <h3>Which one?</h3>
+      <p class="decision-rec"><b>The designer recommends A:</b> A is the centered hero you approved in Step 9, and the brand says the hero is centered. It keeps the headline on one line, shows the full grid with every column, and sets a calm start for the card rows that follow. B and C are strong, but each gives up something A already has: B narrows the grid, and C boxes the headline.</p>
+      <div class="decision-grid">
+        <div class="decision-cell"><b>Pick this if</b><span>you want the hero you already approved, unchanged in layout → A</span></div>
+        <div class="decision-cell"><b>Pick this if</b><span>you want the grid beside the pitch, not below it → B</span></div>
+        <div class="decision-cell"><b>Pick this if</b><span>you want the centered story, but with the copy and the grid joined in one frame → C</span></div>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
