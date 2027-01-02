@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
+import { LandingAnalytics } from '@/components/landing-analytics';
 import { jsonLd } from '@/lib/json-ld';
 import {
   openGraphImageAlt,
@@ -75,6 +76,12 @@ export const viewport: Viewport = {
 
 const motionBootScript = `try{if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserver" in window){document.documentElement.classList.add("js-motion");}}catch(e){}`;
 
+const gaMeasurementId = 'G-HL9MPBDDRB';
+const gaSnippet = `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${gaMeasurementId}');`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -87,9 +94,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {motionBootScript}
         </Script>
         <script
+          async
+          src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}
+        />
+        <script dangerouslySetInnerHTML={{ __html: gaSnippet }} />
+        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <LandingAnalytics />
         {children}
       </body>
     </html>

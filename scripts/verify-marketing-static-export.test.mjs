@@ -20,6 +20,8 @@ function fixture() {
       '<link rel="canonical" href="https://mattherzog.xyz/byok-grid">',
       '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
       '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
+      '<script async src="https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB"></script>',
+      "<script>gtag('config', 'G-HL9MPBDDRB')</script>",
       '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
     ].join('')
   );
@@ -111,12 +113,35 @@ test('rejects a canonical URL that only contains the expected host as a substrin
         '<link rel="canonical" href="https://evil.example/https://mattherzog.xyz/byok-grid">',
         '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
         '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
+        '<script async src="https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB"></script>',
+        "<script>gtag('config', 'G-HL9MPBDDRB')</script>",
         '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
       ].join('')
     );
     assert.throws(
       () => verifyMarketingStaticExport(directory),
       /missing \/byok-grid canonical/u
+    );
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+});
+
+test('rejects an export without the GA4 measurement snippet', () => {
+  const directory = fixture();
+  try {
+    writeFileSync(
+      path.join(directory, 'index.html'),
+      [
+        '<link rel="canonical" href="https://mattherzog.xyz/byok-grid">',
+        '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
+        '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
+        '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
+      ].join('')
+    );
+    assert.throws(
+      () => verifyMarketingStaticExport(directory),
+      /GA4 measurement/u
     );
   } finally {
     rmSync(directory, { force: true, recursive: true });

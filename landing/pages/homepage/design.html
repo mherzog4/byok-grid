@@ -126,6 +126,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-HL9MPBDDRB');
+  </script>
   <style>
 /* ===== Brand: the :root block of the CSS starter in landing/brand.md ===== */
 :root {
@@ -1576,6 +1584,63 @@ html.rm .hv .rm-show { opacity: 1 !important; transform: none !important; }
         targets.forEach(function (e) { if (e.getBoundingClientRect().top < window.innerHeight) e.classList.add("in"); });
       });
     })();
+  </script>
+  <script>
+  /* GA4 measurement: cta_click on primary CTAs (with place), section_view once per section */
+  (function () {
+    function send(name, params) {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params);
+    }
+    function placeFor(node) {
+      if (node.closest('#nav')) return 'nav';
+      var section = node.closest('section[id]');
+      return section && section.id ? section.id : 'unknown';
+    }
+    function quickStartPlace(place) {
+      if (place === 'hero') return 'hero_quick_start';
+      if (place === 'final-cta') return 'final_cta_quick_start';
+      return place.replace(/-/g, '_') + '_quick_start';
+    }
+    document.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var link = target.closest('a');
+      if (!link) return;
+      var href = link.getAttribute('href');
+      var label = (link.textContent || '').replace(/\s+/g, ' ').trim();
+      if (href === 'https://github.com/mherzog4/byok-grid' && label === 'Clone on GitHub') {
+        var place = placeFor(link);
+        send('cta_click', { place: place, page_section: place });
+        return;
+      }
+      if (href === '#quick-start' && link.classList.contains('btn')) {
+        var qsPlace = quickStartPlace(placeFor(link));
+        send('cta_click', { place: qsPlace, page_section: qsPlace });
+      }
+    });
+    var seen = {};
+    var sections = Array.prototype.slice.call(document.querySelectorAll('section[id]'));
+    var footer = document.querySelector('footer[id], footer');
+    if (footer) sections.push(footer);
+    function markSeen(section) {
+      var id = section.id || (section.tagName === 'FOOTER' ? 'footer' : '');
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      send('section_view', { section_id: id });
+    }
+    if (!('IntersectionObserver' in window)) {
+      sections.forEach(markSeen);
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        markSeen(e.target);
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0 });
+    sections.forEach(function (s) { io.observe(s); });
+  })();
   </script>
 </body>
 </html>

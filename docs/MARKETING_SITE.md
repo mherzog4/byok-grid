@@ -1,8 +1,10 @@
 # Marketing site
 
 The public BYOK Grid marketing site lives in `apps/marketing`. It is a separate
-static-first Next.js application with no database, authentication, email,
-analytics SDK, cookies, or access to the self-hosted product's secrets.
+static-first Next.js application with no database, authentication, email, or
+access to the self-hosted product's secrets. It loads Google Analytics 4
+(`G-HL9MPBDDRB`) through the official `gtag.js` snippet and records `cta_click`
+and `section_view` events for the landing page.
 
 ## Local development
 

@@ -56,10 +56,14 @@ export function verifyMarketingStaticExport(outputDirectory) {
     canonical.pathname !== '/byok-grid' ||
     !index.includes('application/ld+json') ||
     !index.includes('FAQPage') ||
-    !index.includes('"/byok-grid/')
+    !index.includes('"/byok-grid/') ||
+    !index.includes(
+      'https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB'
+    ) ||
+    !index.includes("gtag('config', 'G-HL9MPBDDRB')")
   ) {
     throw new Error(
-      'Marketing HTML is missing /byok-grid canonical, JSON-LD, or asset metadata.'
+      'Marketing HTML is missing /byok-grid canonical, JSON-LD, GA4 measurement, or asset metadata.'
     );
   }
 
