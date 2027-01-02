@@ -54,6 +54,7 @@ describe('public readiness response', () => {
 
   it('holds an explicitly enabled drain probe in flight', async () => {
     vi.useFakeTimers();
+    vi.stubEnv('BYOK_TABLE_WEB_DRAIN_DRILL', '');
     vi.stubEnv('BYOK_GRID_WEB_DRAIN_DRILL', '1');
     let settled = false;
     const response = GET(
@@ -73,6 +74,7 @@ describe('public readiness response', () => {
 
   it('never delays an ordinary health request', async () => {
     vi.useFakeTimers();
+    vi.stubEnv('BYOK_TABLE_WEB_DRAIN_DRILL', '');
     vi.stubEnv('BYOK_GRID_WEB_DRAIN_DRILL', '1');
 
     const response = await GET(new Request('http://127.0.0.1/api/health'));

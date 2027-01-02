@@ -104,6 +104,11 @@ async function startRuntime() {
     PORT: String(port),
     SQLITE_DATABASE_URL: databaseUrl,
   };
+  delete environment.BYOK_TABLE_ADDITIONAL_MASTER_KEYS;
+  delete environment.BYOK_TABLE_MASTER_KEY;
+  delete environment.BYOK_TABLE_MASTER_KEY_ID;
+  delete environment.BYOK_TABLE_PUBLIC_URL;
+  delete environment.BYOK_TABLE_WEB_DRAIN_DRILL;
   delete environment.NEXT_MANUAL_SIG_HANDLE;
 
   const child = spawn(process.execPath, [standaloneServer], {

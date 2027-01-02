@@ -161,27 +161,34 @@ describe('SQLite-native workflow worker', () => {
     });
 
     const metricsPort = await availablePort();
+    const environment: NodeJS.ProcessEnv = {
+      ...process.env,
+      BYOK_GRID_DATABASE_MODE: 'local',
+      BYOK_GRID_MASTER_KEY: Buffer.alloc(32, 9).toString('base64'),
+      BYOK_GRID_MASTER_KEY_ID: 'test-v1',
+      BYOK_GRID_METRICS_ENABLED: 'true',
+      BYOK_GRID_METRICS_PORT: String(metricsPort),
+      HATCHET_CLIENT_API_URL: '',
+      HATCHET_CLIENT_HOST_PORT: '',
+      HATCHET_CLIENT_TOKEN: '',
+      SOURCE_SCHEDULER_POLL_SECONDS: '300',
+      SQLITE_AUTH_TOKEN: '',
+      SQLITE_DATABASE_URL: `file:${databasePath}`,
+      WORKFLOW_DISPATCH_POLL_MS: '100',
+      WORKFLOW_EXECUTION_DRIVER: 'local',
+    };
+    delete environment.BYOK_TABLE_ADDITIONAL_MASTER_KEYS;
+    delete environment.BYOK_TABLE_DATABASE_MODE;
+    delete environment.BYOK_TABLE_MASTER_KEY;
+    delete environment.BYOK_TABLE_MASTER_KEY_ID;
+    delete environment.BYOK_TABLE_METRICS_ENABLED;
+    delete environment.BYOK_TABLE_METRICS_PORT;
     child = spawn(
       process.execPath,
       ['--import', 'tsx', 'apps/workflow-worker/src/index.ts'],
       {
         cwd: repositoryRoot,
-        env: {
-          ...process.env,
-          BYOK_GRID_DATABASE_MODE: 'local',
-          BYOK_GRID_MASTER_KEY: Buffer.alloc(32, 9).toString('base64'),
-          BYOK_GRID_MASTER_KEY_ID: 'test-v1',
-          BYOK_GRID_METRICS_ENABLED: 'true',
-          BYOK_GRID_METRICS_PORT: String(metricsPort),
-          HATCHET_CLIENT_API_URL: '',
-          HATCHET_CLIENT_HOST_PORT: '',
-          HATCHET_CLIENT_TOKEN: '',
-          SOURCE_SCHEDULER_POLL_SECONDS: '300',
-          SQLITE_AUTH_TOKEN: '',
-          SQLITE_DATABASE_URL: `file:${databasePath}`,
-          WORKFLOW_DISPATCH_POLL_MS: '100',
-          WORKFLOW_EXECUTION_DRIVER: 'local',
-        },
+        env: environment,
         stdio: ['ignore', 'pipe', 'pipe'],
       }
     );
