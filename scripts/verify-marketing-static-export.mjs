@@ -11,6 +11,11 @@ const requiredHeaders = [
 
 const canonicalUrl = 'https://mattherzog.xyz/byok-grid';
 const openGraphImageUrl = `${canonicalUrl}/og.png`;
+const sitemapUrl = `${canonicalUrl}/sitemap.xml`;
+
+function firstCapture(text, pattern) {
+  return text.match(pattern)?.[1];
+}
 
 export function verifyMarketingStaticExport(outputDirectory) {
   for (const file of [
@@ -35,20 +40,25 @@ export function verifyMarketingStaticExport(outputDirectory) {
   }
 
   const index = readFileSync(path.join(outputDirectory, 'index.html'), 'utf8');
-  if (
-    !index.includes('property="og:image"') ||
-    !index.includes(openGraphImageUrl)
-  ) {
+  const exportedOpenGraphImage = firstCapture(
+    index,
+    /<meta\s+property="og:image"\s+content="([^"]+)"/u
+  );
+  if (exportedOpenGraphImage !== openGraphImageUrl) {
     throw new Error(
       'Marketing HTML does not reference the exported Open Graph image.'
     );
   }
+
+  const exportedCanonical = firstCapture(
+    index,
+    /<link\s+rel="canonical"\s+href="([^"]+)"/u
+  );
   if (
-    !index.includes(`rel="canonical"`) ||
-    !index.includes(canonicalUrl) ||
+    exportedCanonical !== canonicalUrl ||
     !index.includes('application/ld+json') ||
     !index.includes('FAQPage') ||
-    !index.includes('/byok-grid/')
+    !index.includes('"/byok-grid/')
   ) {
     throw new Error(
       'Marketing HTML is missing /byok-grid canonical, JSON-LD, or asset metadata.'
@@ -56,10 +66,8 @@ export function verifyMarketingStaticExport(outputDirectory) {
   }
 
   const robots = readFileSync(path.join(outputDirectory, 'robots.txt'), 'utf8');
-  if (
-    !robots.includes('User-Agent: *') ||
-    !robots.includes(`Sitemap: ${canonicalUrl}/sitemap.xml`)
-  ) {
+  const robotsSitemap = firstCapture(robots, /^Sitemap:\s+(\S+)\s*$/mu);
+  if (!robots.includes('User-Agent: *') || robotsSitemap !== sitemapUrl) {
     throw new Error('Marketing robots.txt is incomplete.');
   }
 
@@ -67,10 +75,8 @@ export function verifyMarketingStaticExport(outputDirectory) {
     path.join(outputDirectory, 'sitemap.xml'),
     'utf8'
   );
-  if (
-    !sitemap.includes('<urlset') ||
-    !sitemap.includes(`<loc>${canonicalUrl}`)
-  ) {
+  const sitemapLoc = firstCapture(sitemap, /<loc>([^<]+)<\/loc>/u);
+  if (!sitemap.includes('<urlset') || sitemapLoc !== canonicalUrl) {
     throw new Error('Marketing sitemap.xml is incomplete.');
   }
 

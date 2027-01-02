@@ -92,6 +92,27 @@ test('rejects an extensionless Open Graph image', () => {
   }
 });
 
+test('rejects a canonical URL that only contains the expected host as a substring', () => {
+  const directory = fixture();
+  try {
+    writeFileSync(
+      path.join(directory, 'index.html'),
+      [
+        '<link rel="canonical" href="https://evil.example/https://mattherzog.xyz/byok-grid">',
+        '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
+        '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
+        '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
+      ].join('')
+    );
+    assert.throws(
+      () => verifyMarketingStaticExport(directory),
+      /missing \/byok-grid canonical/u
+    );
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+});
+
 test('rejects security headers that do not cover every route', () => {
   const directory = fixture();
   try {
