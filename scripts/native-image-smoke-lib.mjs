@@ -14,7 +14,7 @@ export const NATIVE_MULTI_ARCH_IMAGE_SMOKE_MARKER =
   'BYOK_GRID_NATIVE_MULTI_ARCH_IMAGE_SMOKE_VERIFIED';
 
 const CANDIDATE_PATTERN = /^[0-9a-f]{40}$/u;
-const IMAGE_PATTERN = /^byok-grid-[a-z0-9-]+$/u;
+const IMAGE_PATTERN = /^byok-table-[a-z0-9-]+$/u;
 const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[A-Za-z-][0-9A-Za-z-]*))*))?$/u;
 const TARGET_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
@@ -426,7 +426,7 @@ function parseReleaseImageInventory(releaseConfig, digestManifest) {
   for (const reference of lines) {
     const match = reference.match(
       new RegExp(
-        `^ghcr\\.io/${OFFICIAL_OWNER}/(?<image>byok-grid-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$`,
+        `^ghcr\\.io/${OFFICIAL_OWNER}/(?<image>byok-table-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$`,
         'u'
       )
     );

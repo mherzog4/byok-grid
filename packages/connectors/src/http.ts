@@ -5,7 +5,7 @@ import {
   defineConnector,
   type ConnectorAction,
   type ConnectorDefinition,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 
 export const httpCredentialSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),

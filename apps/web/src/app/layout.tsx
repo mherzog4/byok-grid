@@ -6,7 +6,7 @@ import '@xyflow/react/dist/style.css';
 
 export const metadata: Metadata = {
   description: 'Open-source, BYOK data enrichment workflows.',
-  title: 'BYOK Grid',
+  title: 'BYOK Table',
 };
 
 export default async function RootLayout({

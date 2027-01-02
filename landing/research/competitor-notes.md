@@ -1,4 +1,4 @@
-# Competitor research working notes: BYOK Grid
+# Competitor research working notes: BYOK Table
 
 Status: working notes for Step 3 of 14. Not the final brief. Matt still needs to confirm the gaps and choose one positioning sentence. `landing/competitors.md` has not been written.
 
@@ -7,7 +7,7 @@ Status: working notes for Step 3 of 14. Not the final brief. Matt still needs to
 - Homepage and pricing page of all five competitors, plus selected official docs, read 2027-01-01.
 - Step 2 quotes are referenced as Q01–Q61 from `landing/research/data/public-quotes.md` and are not copied.
 - New quotes are C01–C37 from `landing/research/data/competitor-reviews.md`: 37 quotes from 33 reviews (n8n 9 quotes / 8 reviews; Apollo.io 11 / 10; Cargo 5 / 5; Bitscale 12 / 10; Clay 0 new).
-- BYOK Grid product facts come from `landing/product.md` and `landing/features.md` (code at `5102a69`). BYOK Grid is pre-launch, but these features are recorded as implemented on that commit.
+- BYOK Table product facts come from `landing/product.md` and `landing/features.md` (code at `5102a69`). BYOK Table is pre-launch, but these features are recorded as implemented on that commit.
 - Prices are shown with the symbol the page used. Only Apollo's structured pricing data and n8n's euro pages make the currency explicit; the other pages show `$` without naming a currency code.
 - Access issues:
   - Apollo's rendered pricing text did not include plan amounts. Amounts below come from the structured data in the same official page, labeled as such.
@@ -85,7 +85,7 @@ Based on: homepage, pricing page, LLM key docs, and reviews; 11 new quotes from 
 - **Customers love:** Built-in contact database combined with prospecting and outreach (C10, C18).
 - **Customers hate:** Outdated or inaccurate contact data (Q42, C12, C17); credits and pricing (C11, C13, C14, C15, C20); cluttered interface and learning curve (C11, C17); unexpected credit use (C19, C20); unclear import reports (C16); compliance controls (Q41).
 - **Why they switch away:** No new saved quote explicitly describes leaving Apollo. A Reddit user at a small team questioned whether to keep paying because of rising bounce rates ([Reddit](https://www.reddit.com/r/growmybusiness/comments/1yr7hh1/is_apollo_still_worth_paying_for_in_2027_has/), 2027-01-01). One 1/5 G2 reviewer reported receiving a refund after migration and import problems.
-- **Their real strength:** A built-in B2B database (homepage: 240M+ contacts and 30M+ accounts) connected directly to email sequences and dialing. BYOK Grid has neither a contact database nor native outbound sequencing.
+- **Their real strength:** A built-in B2B database (homepage: 240M+ contacts and 30M+ accounts) connected directly to email sequences and dialing. BYOK Table has neither a contact database nor native outbound sequencing.
 - **Most notable:** Apollo is more of a data-and-outreach product than a direct substitute for a custom enrichment grid; BYOK users could still use Apollo data through their own API (assumption).
 
 ## Cargo
@@ -107,7 +107,7 @@ Based on: homepage, pricing page, credit and OpenAI docs; 5 new quotes from 5 So
 - **Why they switch away:** Not shown in the collected reviews. The review containing C22 says the team built its stack on Cargo plus specialized tools rather than using an all-in-one like Clay, for less money.
 - **Their real strength:** Managed, governed GTM orchestration for teams: territory routing, CRM and warehouse connections, code review, traces, and optional done-for-you services. Do not fight Cargo on team governance or managed production operations.
 - **Other review access:** [Cargo on G2](https://www.g2.com/products/gargo-cargo/reviews) showed 0 reviews. [Product Hunt](https://www.producthunt.com/products/cargo-hq/reviews) showed only older reviews (2–3 years old), which were not saved.
-- **Most notable:** Cargo speaks directly to the same technical GTM engineers and coding-agent users as BYOK Grid, and it already promises to replace DIY scripts, retries, and rate-limit handling.
+- **Most notable:** Cargo speaks directly to the same technical GTM engineers and coding-agent users as BYOK Table, and it already promises to replace DIY scripts, retries, and rate-limit handling.
 
 ## Bitscale
 
@@ -142,7 +142,7 @@ Based on: homepage, pricing page, credit and custom API docs, terms; 12 new quot
   - Data example, Hunter: Free $0 with 50 credits/month; Starter $49/month billed monthly or $34/month billed yearly, with 2,000 credits/month; one email found costs 1 credit. ([Hunter](https://hunter.io/pricing), 2027-01-01)
   - One Hacker News commenter estimated that Clay's connected providers each have licenses starting around $100–150/mo (Q27, 2025-04-21). This is a commenter's statement, not a current price list.
   - One agency owner reported their whole outbound stack falling from $3,300/month to $700/month after changing it (Q57, self-reported).
-  - Illustrative monthly cash cost (assumption): Claude Pro $20 monthly + free Notion or personal spreadsheet + Hunter Starter $49 = $69/month, before any other data, AI API, or hosting costs. If the user already pays for Claude, the extra cash cost is lower. BYOK Grid users still pay the same underlying provider costs.
+  - Illustrative monthly cash cost (assumption): Claude Pro $20 monthly + free Notion or personal spreadsheet + Hunter Starter $49 = $69/month, before any other data, AI API, or hosting costs. If the user already pays for Claude, the extra cash cost is lower. BYOK Table users still pay the same underlying provider costs.
 - **Time:** No research quote gives a regular number of hours. Q10 says something can be built in a weekend and then need the next quarter fixing edge cases. Q09 describes setup and maintenance eating too much time. Q13 raises retries, rate limits, and duplicate API charges. Q34 describes limited data review in the terminal. Q28 describes manually updating a table. Illustrative assumption only: 16 hours to build an initial workflow, then 2 hours per week maintaining it; ask Matt for his own estimate before using this publicly.
 - **Why they stick with it:** Direct APIs avoid platform markups (Q06, Q07); existing AI subscriptions can be reused (Q58); Claude Code plus a Google Sheet can be enough for a few thousand rows (Q15).
 
@@ -174,13 +174,13 @@ Based on: homepage, pricing page, credit and custom API docs, terms; 12 new quot
 
 Counts below use distinct reviews or distinct existing questions as labeled by quote; two quotes from the same review count once. Step 2 and new data are combined. A gap needs complaints across at least 3 competitors.
 
-| Gap | Evidence | Does BYOK Grid close it? |
+| Gap | Evidence | Does BYOK Table close it? |
 |---|---|---|
 | Platform costs and credit limits as volume grows | 5 competitors. Clay: Q01, Q03, Q04, Q08, Q16, Q17, Q19, Q22, Q30, Q39, Q53, Q56 (12). n8n: C08 (1). Apollo.io: C13, C14, C15 (3). Cargo: C25 (1). Bitscale: C32, C37 (2). Saved/indexed total: 19. ICP theme across all 61 Step 2 quotes: 22. | Yes for platform fees: MIT, free, no platform credits. Users still pay providers directly, so total savings are not guaranteed. n8n Community Edition is also free. |
 | Hard to predict or control usage; testing spends credits | 4 competitors. Clay: Q35, Q36, Q46, Q47, Q48, Q50, Q54 (7). Apollo.io: C11, C19, C20 (3). Cargo: C25 (1). Bitscale: C33, C34 (2). Total 13. ICP theme: 14 of 61. | Yes, partly: five-row tests, bulk-run preview, cancellation, "Only run if" conditions, simulation on up to 20 sample rows without provider calls, per-provider daily/monthly request and token budgets, cell history. Budgets count requests and tokens, not money. Other tools also offer some controls: Clay lists credit budgets for Enterprise; Apollo has per-user caps; Cargo shows cost per run; n8n supports mock data. |
-| Hard to tell what happened during a run or debug it | 4 competitors. Clay: Q36, Q50 (2). n8n: C03, C04, C05, C07 (4). Apollo.io: C16 (1). Bitscale: C27 (1). Total 8. | Partial: durable run and step history, cell history with errors, workflow run overlay, and simulation. n8n and Cargo already promise detailed run visibility, so do not claim they lack it. Not proven that BYOK Grid is easier; no user testing recorded. |
-| Learning curve and handing work to other people | 5 competitors. Clay: Q32, Q38, Q52, Q53. n8n: Q11, Q45, C05. Apollo.io: C11, C17. Cargo: C23, C25. Bitscale: C28. | Only partly, and the primary ICP is technical anyway. Demo-data quickstart and GTM template help a single user start. BYOK Grid is single-user, so it does not solve team handoff. Keep as an open gap. |
-| Inaccurate or insufficient contact data | 3 competitors. Clay: Q16. Apollo.io: Q42, C12, C17. Bitscale: C31, C32. | Not directly. Waterfalls can try the next provider after no match, and column evals compare output with known answers, but BYOK Grid supplies no data of its own. Keep as an open gap. |
+| Hard to tell what happened during a run or debug it | 4 competitors. Clay: Q36, Q50 (2). n8n: C03, C04, C05, C07 (4). Apollo.io: C16 (1). Bitscale: C27 (1). Total 8. | Partial: durable run and step history, cell history with errors, workflow run overlay, and simulation. n8n and Cargo already promise detailed run visibility, so do not claim they lack it. Not proven that BYOK Table is easier; no user testing recorded. |
+| Learning curve and handing work to other people | 5 competitors. Clay: Q32, Q38, Q52, Q53. n8n: Q11, Q45, C05. Apollo.io: C11, C17. Cargo: C23, C25. Bitscale: C28. | Only partly, and the primary ICP is technical anyway. Demo-data quickstart and GTM template help a single user start. BYOK Table is single-user, so it does not solve team handoff. Keep as an open gap. |
+| Inaccurate or insufficient contact data | 3 competitors. Clay: Q16. Apollo.io: Q42, C12, C17. Bitscale: C31, C32. | Not directly. Waterfalls can try the next provider after no match, and column evals compare output with known answers, but BYOK Table supplies no data of its own. Keep as an open gap. |
 | No software license that lets a fork-first builder reuse the whole product | Not a recurring complaint in the saved review set. Verified difference: n8n is self-hostable under the Sustainable Use License; the other four are presented as hosted services. | Yes: the whole repository is MIT-licensed. Related Step 2 evidence is limited (Q05, Q26 and the lock-in theme, 6 of 61). Do not claim this is a customer-wide complaint. |
 
 No competitor's homepage leads with a free, MIT-licensed enrichment grid for a single technical builder. This is an observation about the homepages read on 2027-01-01.

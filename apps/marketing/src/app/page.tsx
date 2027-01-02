@@ -7,7 +7,7 @@ export default function Home() {
       <LandingMotion />
       <header id="nav" className="top">
         <nav className="container" aria-label="Main navigation">
-          <span className="wordmark">BYOK Grid</span>
+          <span className="wordmark">BYOK Table</span>
           <div className="nav-links">
             <a href="#quick-start">How it works</a>
             <a href="#features">Features</a>
@@ -16,7 +16,7 @@ export default function Home() {
           </div>
           <a
             className="btn btn-secondary"
-            href="https://github.com/mherzog4/byok-grid"
+            href="https://github.com/mherzog4/byok-table"
           >
             Clone on GitHub
           </a>
@@ -40,7 +40,7 @@ export default function Home() {
             data-reveal-load=""
             style={{ '--reveal-delay': '70ms' } as CSSProperties}
           >
-            BYOK Grid gives technical GTM engineers an editable grid for
+            BYOK Table gives technical GTM engineers an editable grid for
             enriching account lists and a visual builder for GTM workflows. Fork
             it to change how it works. You host it yourself, and your data and
             AI providers bill you directly.
@@ -70,7 +70,7 @@ export default function Home() {
           >
             <a
               className="btn btn-main"
-              href="https://github.com/mherzog4/byok-grid"
+              href="https://github.com/mherzog4/byok-table"
             >
               Clone on GitHub
             </a>
@@ -472,7 +472,7 @@ export default function Home() {
                   <h3>Clone it and start with demo data</h3>
                   <p>
                     Run <code>npm install</code> and{' '}
-                    <code>npm run quickstart</code>. BYOK Grid starts the app
+                    <code>npm run quickstart</code>. BYOK Table starts the app
                     and worker on a local SQLite file and adds five sample rows.
                     The demo connector needs no API key.
                   </p>
@@ -683,7 +683,7 @@ export default function Home() {
                 <span className="step-num">02</span>
                 <h3>Zero platform credits or Actions</h3>
                 <p>
-                  BYOK Grid has no usage billing. Your API providers bill you
+                  BYOK Table has no usage billing. Your API providers bill you
                   directly.
                 </p>
               </li>
@@ -697,7 +697,7 @@ export default function Home() {
                 <h3>Keys encrypted per workspace</h3>
                 <p>
                   Provider credentials stay encrypted on the machine or server
-                  where you host BYOK Grid.
+                  where you host BYOK Table.
                 </p>
               </li>
             </ul>
@@ -1413,7 +1413,7 @@ export default function Home() {
                   <div className="product hv feat-visual-local">
                     <div className="product-head">
                       <span className="product-title">Local workspace</span>
-                      <span className="file-tag">byok-grid.sqlite</span>
+                      <span className="file-tag">byok-table.sqlite</span>
                       <div className="tabs">
                         <span className="current">Grid</span>
                         <span>Workflow</span>
@@ -1499,7 +1499,7 @@ export default function Home() {
                         </table>
                         <div className="term">
                           <div>
-                            <span className="p">$</span> byok-grid run --view
+                            <span className="p">$</span> byok-table run --view
                             &quot;Has domain&quot;
                           </div>
                           <div>
@@ -1530,7 +1530,7 @@ export default function Home() {
               <div className="actions">
                 <a
                   className="btn btn-main"
-                  href="https://github.com/mherzog4/byok-grid"
+                  href="https://github.com/mherzog4/byok-table"
                 >
                   Clone on GitHub
                 </a>
@@ -1555,8 +1555,8 @@ export default function Home() {
             <div className="section-head" data-reveal="">
               <h2>How it compares with your own enrichment scripts</h2>
               <p className="lede">
-                In either case, you pay your providers directly. BYOK Grid comes
-                with the table and workflow tools already written.
+                In either case, you pay your providers directly. BYOK Table
+                comes with the table and workflow tools already written.
               </p>
             </div>
             <div className="compare" data-reveal="">
@@ -1569,7 +1569,7 @@ export default function Home() {
                 <thead>
                   <tr>
                     <th></th>
-                    <th className="col-with">With BYOK Grid</th>
+                    <th className="col-with">With BYOK Table</th>
                     <th>Without</th>
                   </tr>
                 </thead>
@@ -1577,8 +1577,8 @@ export default function Home() {
                   <tr>
                     <th scope="row">Reviewing results</th>
                     <td className="with">
-                      <span className="cmp-label">With BYOK Grid</span>Edit rows
-                      in a typed grid, save filtered views, and open any
+                      <span className="cmp-label">With BYOK Table</span>Edit
+                      rows in a typed grid, save filtered views, and open any
                       enriched cell&apos;s history.
                     </td>
                     <td className="without">
@@ -1590,7 +1590,7 @@ export default function Home() {
                   <tr>
                     <th scope="row">Provider fallbacks and retries</th>
                     <td className="with">
-                      <span className="cmp-label">With BYOK Grid</span>
+                      <span className="cmp-label">With BYOK Table</span>
                       Waterfalls move to the next provider on no match and retry
                       the current one when rate limited.
                     </td>
@@ -1603,7 +1603,7 @@ export default function Home() {
                   <tr>
                     <th scope="row">Testing and controlling usage</th>
                     <td className="with">
-                      <span className="cmp-label">With BYOK Grid</span>Test a
+                      <span className="cmp-label">With BYOK Table</span>Test a
                       sample, preview bulk runs, simulate workflows, and set
                       request and token limits per provider.
                     </td>
@@ -1617,7 +1617,7 @@ export default function Home() {
                   <tr>
                     <th scope="row">Interruptions</th>
                     <td className="with">
-                      <span className="cmp-label">With BYOK Grid</span>
+                      <span className="cmp-label">With BYOK Table</span>
                       Background workers record enrichment, imports, and
                       workflow steps in SQLite. Those records survive restarts.
                     </td>
@@ -1630,7 +1630,7 @@ export default function Home() {
                   <tr>
                     <th scope="row">Recurring workflows</th>
                     <td className="with">
-                      <span className="cmp-label">With BYOK Grid</span>Edit the
+                      <span className="cmp-label">With BYOK Table</span>Edit the
                       flow visually, publish immutable versions, and inspect
                       runs step by step.
                     </td>
@@ -1644,7 +1644,7 @@ export default function Home() {
               </table>
             </div>
             <p className="honest">
-              BYOK Grid supplies no data of its own. A hosted enrichment
+              BYOK Table supplies no data of its own. A hosted enrichment
               platform may suit you better if you need bundled data under one
               contract or shared workspaces for a team.
             </p>
@@ -1663,7 +1663,7 @@ export default function Home() {
             </div>
             <div className="price-card" data-reveal="">
               <div className="price-top">
-                <h3>BYOK Grid</h3>
+                <h3>BYOK Table</h3>
                 <p className="price">Free forever, under the MIT license</p>
               </div>
               <ul className="price-list">
@@ -1688,7 +1688,7 @@ export default function Home() {
                   </span>
                   <span>
                     You pay each data and AI provider directly at raw API cost,
-                    plus any infrastructure costs if you host BYOK Grid on a
+                    plus any infrastructure costs if you host BYOK Table on a
                     server
                   </span>
                 </li>
@@ -1706,7 +1706,7 @@ export default function Home() {
                 <div className="actions">
                   <a
                     className="btn btn-main"
-                    href="https://github.com/mherzog4/byok-grid"
+                    href="https://github.com/mherzog4/byok-table"
                   >
                     Clone on GitHub
                   </a>
@@ -1736,7 +1736,7 @@ export default function Home() {
                   </summary>
                   <p>
                     Waterfall enrichment tries your data providers in the order
-                    you choose and stops at the first match. In BYOK Grid, a
+                    you choose and stops at the first match. In BYOK Table, a
                     waterfall chains 2 to 10 HTTP providers. If a provider finds
                     no match, the next one runs. Rate limits retry the current
                     provider, while invalid input or provider errors stop the
@@ -1750,10 +1750,10 @@ export default function Home() {
                     need separate accounts with each data provider?
                   </summary>
                   <p>
-                    BYOK Grid is free, and you pay your data and AI providers
+                    BYOK Table is free, and you pay your data and AI providers
                     directly at their own rates. You need an account and
                     credentials for each provider you want to use, since no
-                    provider data is bundled. BYOK Grid adds no platform
+                    provider data is bundled. BYOK Table adds no platform
                     credits, Actions, or per-row markup. You can start with the
                     built-in demo data before adding any keys.
                   </p>
@@ -1778,7 +1778,7 @@ export default function Home() {
                     Do I need Docker or a server to run it myself?
                   </summary>
                   <p>
-                    No. Run BYOK Grid on your own computer with Node.js 24.19
+                    No. Run BYOK Table on your own computer with Node.js 24.19
                     and npm 12. After cloning, <code>npm install</code> and{' '}
                     <code>npm run quickstart</code> start the app and worker,
                     create a local SQLite database, and add demo data. You
@@ -1792,7 +1792,7 @@ export default function Home() {
                     enrichment scripts?
                   </summary>
                   <p>
-                    BYOK Grid already includes an editable grid, waterfall
+                    BYOK Table already includes an editable grid, waterfall
                     retries, and a visual workflow editor, so you don&apos;t
                     have to write or maintain those yourself. Workers record
                     runs in SQLite and the run history survives restarts, so you
@@ -1806,7 +1806,7 @@ export default function Home() {
                     Can it handle thousands of accounts in one run?
                   </summary>
                   <p>
-                    BYOK Grid runs bulk enrichment through background workers
+                    BYOK Table runs bulk enrichment through background workers
                     and imports CSV files up to 50 MiB. The grid loads rows a
                     page at a time. There are no published throughput benchmarks
                     yet, so start with a sample before running a large account
@@ -1821,7 +1821,7 @@ export default function Home() {
                   </summary>
                   <p>
                     Yes, you can fork and modify the whole repository under the
-                    MIT license. BYOK Grid doesn&apos;t require a particular
+                    MIT license. BYOK Table doesn&apos;t require a particular
                     data or AI provider. You choose which credentials to add and
                     can revoke them, connect another HTTPS JSON endpoint, or
                     write a connector with the SDK. Your data stays in your
@@ -1834,7 +1834,7 @@ export default function Home() {
                     Can my team share it, and which CRMs does it work with?
                   </summary>
                   <p>
-                    BYOK Grid is a single-user workspace with no built-in
+                    BYOK Table is a single-user workspace with no built-in
                     sign-in or multi-user accounts, so it isn&apos;t designed
                     for team sharing. HubSpot contacts are the only native CRM
                     integration: you can sync contacts and write mapped columns
@@ -1858,13 +1858,13 @@ export default function Home() {
             <div className="banner" data-reveal="">
               <h2>Run your first enrichment on your own computer</h2>
               <p className="lede">
-                Clone BYOK Grid and try the five demo rows. When you&apos;re
+                Clone BYOK Table and try the five demo rows. When you&apos;re
                 ready, add your API keys and import your own accounts.
               </p>
               <div className="actions">
                 <a
                   className="btn btn-main"
-                  href="https://github.com/mherzog4/byok-grid"
+                  href="https://github.com/mherzog4/byok-table"
                 >
                   Clone on GitHub
                 </a>
@@ -1981,32 +1981,33 @@ export default function Home() {
 
       <footer id="footer">
         <div className="container foot">
-          <span className="wordmark">BYOK Grid</span>
+          <span className="wordmark">BYOK Table</span>
           <div className="foot-links">
             <span className="built">
               Built by <a href="https://mattherzog.xyz">Matt Herzog</a>
             </span>
             <a href="#quick-start">Quick start</a>
-            <a href="https://github.com/mherzog4/byok-grid">
+            <a href="https://github.com/mherzog4/byok-table">
               GitHub repository
             </a>
-            <a href="https://github.com/mherzog4/byok-grid#readme">
+            <a href="https://github.com/mherzog4/byok-table#readme">
               Documentation
             </a>
-            <a href="https://github.com/mherzog4/byok-grid/blob/main/LICENSE">
+            <a href="https://github.com/mherzog4/byok-table/blob/main/LICENSE">
               MIT License
             </a>
-            <a href="https://github.com/mherzog4/byok-grid/blob/main/SECURITY.md">
+            <a href="https://github.com/mherzog4/byok-table/blob/main/SECURITY.md">
               Security
             </a>
           </div>
           <span className="sr-only" aria-hidden="true">
             Built by [Matt Herzog](https://mattherzog.xyz) · [Quick
             start](#quick-start) · [GitHub
-            repository](https://github.com/mherzog4/byok-grid) ·
-            [Documentation](https://github.com/mherzog4/byok-grid#readme) · [MIT
-            License](https://github.com/mherzog4/byok-grid/blob/main/LICENSE) ·
-            [Security](https://github.com/mherzog4/byok-grid/blob/main/SECURITY.md)
+            repository](https://github.com/mherzog4/byok-table) ·
+            [Documentation](https://github.com/mherzog4/byok-table#readme) ·
+            [MIT
+            License](https://github.com/mherzog4/byok-table/blob/main/LICENSE) ·
+            [Security](https://github.com/mherzog4/byok-table/blob/main/SECURITY.md)
           </span>
         </div>
       </footer>

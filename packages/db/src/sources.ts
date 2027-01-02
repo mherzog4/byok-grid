@@ -11,8 +11,8 @@ import {
   type HubSpotContactsSourceRequest,
   type NormalizedSourceBatch,
   type SourceMissingRecordMode,
-} from '@byok-grid/domain';
-import type { CryptoEnvelope } from '@byok-grid/security';
+} from '@byok-table/domain';
+import type { CryptoEnvelope } from '@byok-table/security';
 import {
   and,
   asc,

@@ -1,4 +1,4 @@
-# Proof library: BYOK Grid
+# Proof library: BYOK Table
 
 Based on: `landing/product.md`, `landing/features.md` (verified against `mherzog4/byok-grid` `main` at `5102a69` on 2027-01-01), `landing/competitors.md`, `landing/research/icp.md`, and public competitor pricing/reviews collected 2027-01-01. Stage: `pre-launch` (no customer survey, testimonials, or analytics yet).
 
@@ -19,7 +19,7 @@ Based on: `landing/product.md`, `landing/features.md` (verified against `mherzog
 
 ## Testimonials
 
-No BYOK Grid customer testimonials yet (`pre-launch`). Do not use placeholder quotes or competitor customer quotes as testimonials.
+No BYOK Table customer testimonials yet (`pre-launch`). Do not use placeholder quotes or competitor customer quotes as testimonials.
 
 Tips for collecting first testimonials once users clone from GitHub:
 - Ask right after a user runs their first real enrichment waterfall or publishes a workflow.

@@ -1,10 +1,10 @@
-import { migrateSqliteDatabase, openSqliteDatabase } from '@byok-grid/db';
+import { migrateSqliteDatabase, openSqliteDatabase } from '@byok-table/db';
 import {
   outboxEvents,
   users,
   workspacePurgeReceipts,
   workspaces,
-} from '@byok-grid/db/sqlite/schema';
+} from '@byok-table/db/sqlite/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { ClickHouseProjectionClient } from './clickhouse';

@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use byok_grid_connector_runner::{
+use byok_table_connector_runner::{
     ConnectorRunner, MAX_INVOCATION_BYTES, RegistryTrustPolicy, RunnerLimits, unix_timestamp,
     verify_request_signature,
 };
@@ -29,7 +29,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "byok_grid_connector_runner=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "byok_table_connector_runner=info,tower_http=info".into()),
         )
         .init();
     if env::args().nth(1).as_deref() == Some("--image-smoke") {

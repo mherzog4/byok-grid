@@ -9,7 +9,7 @@ import {
   parseFormulaSource,
   validateFormulaDefinition,
   type FormulaExpression,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import {
   type SqliteDatabase,

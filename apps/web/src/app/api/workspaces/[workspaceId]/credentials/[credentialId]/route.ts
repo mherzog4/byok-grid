@@ -1,4 +1,4 @@
-import { revokeSqliteCredential } from '@byok-grid/db';
+import { revokeSqliteCredential } from '@byok-table/db';
 import { credentialErrorResponse } from '@/lib/credential-api';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

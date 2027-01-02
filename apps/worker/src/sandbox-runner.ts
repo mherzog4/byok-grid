@@ -5,4 +5,4 @@ export {
   signSandboxRunnerRequest,
   type SandboxConnectorExecution,
   type SandboxRunnerClientConfig,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';

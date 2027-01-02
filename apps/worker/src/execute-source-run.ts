@@ -4,7 +4,7 @@ import {
   HUBSPOT_API_HOST,
   httpConnector,
   hubSpotConnector,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   applySourceRunPage,
   credentials,
@@ -13,7 +13,7 @@ import {
   sourceDefinitions,
   sourceRuns,
   workspaceKeys,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   decideSourcePageRequest,
   extractNextSourceCursor,
@@ -23,19 +23,19 @@ import {
   SourceResponseError,
   sourceRunInputSchema,
   type SourceRunInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   decryptSourceCursor,
   encryptSourceCursor,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { workerMasterKeys } from './master-keys';
 import { db } from './database';
-import { guardedEgressFetch } from '@byok-grid/connectors';
+import { guardedEgressFetch } from '@byok-table/connectors';
 import { hatchet } from './hatchet';
 
 const maximumRetries = 2;

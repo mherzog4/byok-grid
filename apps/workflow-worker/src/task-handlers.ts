@@ -1,7 +1,7 @@
 import type {
   DispatchableOutboxEventType,
   SqliteClaimedOutboxEvent,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import type { JsonObject } from '@hatchet-dev/typescript-sdk/v1';
 import {
   assistantQuestionInputSchema,
@@ -14,7 +14,7 @@ import {
   webhookDeliveryInputSchema,
   workflowRunDispatchInputSchema,
   writebackDeliveryInputSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   answerSqliteAssistantQuestion,
   MAXIMUM_ASSISTANT_QUESTION_RETRIES,

@@ -11,13 +11,13 @@ import {
   SqliteWebhookConflictError,
   type SqliteClaimedWorkflowStep,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
-import { ConnectorError } from '@byok-grid/connectors';
+} from '@byok-table/db';
+import { ConnectorError } from '@byok-table/connectors';
 import {
   outboxEvents,
   workflowRuns,
   workflowStepRuns,
-} from '@byok-grid/db/sqlite/schema';
+} from '@byok-table/db/sqlite/schema';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { and, eq, isNull } from 'drizzle-orm';
 import { Effect, Fiber, Layer } from 'effect';

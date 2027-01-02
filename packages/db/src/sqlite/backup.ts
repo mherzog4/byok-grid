@@ -104,7 +104,7 @@ export async function verifySqliteBackup(
     );
     if (missingTables.length > 0) {
       throw new SqliteBackupValidationError(
-        `The file is not a complete BYOK Grid database; missing table(s): ${missingTables.join(', ')}.`
+        `The file is not a complete BYOK Table database; missing table(s): ${missingTables.join(', ')}.`
       );
     }
 

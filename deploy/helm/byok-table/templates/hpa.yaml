@@ -2,15 +2,15 @@
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-web
+  name: {{ include "byok-table.fullname" . }}-web
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "byok-grid.fullname" . }}-web
+    name: {{ include "byok-table.fullname" . }}-web
   minReplicas: {{ .Values.web.autoscaling.minReplicas }}
   maxReplicas: {{ .Values.web.autoscaling.maxReplicas }}
   metrics:

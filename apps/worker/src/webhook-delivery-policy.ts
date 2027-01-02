@@ -2,4 +2,4 @@ export {
   buildWebhookHeaders,
   classifyWebhookStatus,
   WebhookHttpError,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';

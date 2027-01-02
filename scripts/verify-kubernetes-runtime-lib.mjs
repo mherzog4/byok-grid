@@ -10,13 +10,13 @@ const DNS_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const SHA_PATTERN = /^[0-9a-f]{40}$/u;
 const MAXIMUM_DIGEST_MANIFEST_BYTES = 16_384;
 const RELEASE_IMAGES = Object.freeze({
-  'byok-grid-airbyte-destination': 'airbyte-destination',
-  'byok-grid-analytics-projector': 'analytics-projector',
-  'byok-grid-connector-runner': 'connector-runner',
-  'byok-grid-maintenance': 'maintenance',
-  'byok-grid-migration': 'migration',
-  'byok-grid-web': 'web',
-  'byok-grid-workflow-worker': 'workflow-worker',
+  'byok-table-airbyte-destination': 'airbyte-destination',
+  'byok-table-analytics-projector': 'analytics-projector',
+  'byok-table-connector-runner': 'connector-runner',
+  'byok-table-maintenance': 'maintenance',
+  'byok-table-migration': 'migration',
+  'byok-table-web': 'web',
+  'byok-table-workflow-worker': 'workflow-worker',
 });
 const OPTIONAL_COMPONENTS = Object.freeze([
   'analytics-projector',
@@ -41,7 +41,7 @@ const WORKLOADS = Object.freeze({
     container: 'web',
     database: true,
     minimumReplicas: 2,
-    requiredSecretEnvironment: ['BYOK_GRID_MASTER_KEY', 'SQLITE_DATABASE_URL'],
+    requiredSecretEnvironment: ['BYOK_TABLE_MASTER_KEY', 'SQLITE_DATABASE_URL'],
     target: 'web',
   },
   worker: {
@@ -49,7 +49,7 @@ const WORKLOADS = Object.freeze({
     database: true,
     minimumReplicas: 1,
     requiredSecretEnvironment: [
-      'BYOK_GRID_MASTER_KEY',
+      'BYOK_TABLE_MASTER_KEY',
       'HATCHET_CLIENT_TOKEN',
       'SQLITE_DATABASE_URL',
     ],
@@ -57,8 +57,8 @@ const WORKLOADS = Object.freeze({
   },
 });
 const SENSITIVE_ENVIRONMENT = new Set([
-  'BYOK_GRID_ADDITIONAL_MASTER_KEYS',
-  'BYOK_GRID_MASTER_KEY',
+  'BYOK_TABLE_ADDITIONAL_MASTER_KEYS',
+  'BYOK_TABLE_MASTER_KEY',
   'CLICKHOUSE_PASSWORD',
   'CONNECTOR_RUNNER_SHARED_SECRET',
   'HATCHET_CLIENT_TOKEN',
@@ -155,7 +155,7 @@ export function parseReleaseDigestManifest(source) {
   const byTarget = new Map();
   for (const line of lines) {
     const match =
-      /^ghcr\.io\/[a-z0-9._-]+\/(?<image>byok-grid-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$/u.exec(
+      /^ghcr\.io\/[a-z0-9._-]+\/(?<image>byok-table-[a-z0-9-]+)@(?<digest>sha256:[0-9a-f]{64})$/u.exec(
         line
       );
     const target = match?.groups
@@ -436,7 +436,7 @@ function inspectEnvironment(container, component, definition, secretNames) {
   }
   if (
     definition.database &&
-    byName.get('BYOK_GRID_DATABASE_MODE')?.value !== 'remote'
+    byName.get('BYOK_TABLE_DATABASE_MODE')?.value !== 'remote'
   ) {
     fail(`${component} is not configured for remote libSQL mode.`);
   }

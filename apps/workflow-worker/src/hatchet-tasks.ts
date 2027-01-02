@@ -9,7 +9,7 @@ import {
   webhookDeliveryInputSchema,
   workflowRunDispatchInputSchema,
   writebackDeliveryInputSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   answerSqliteAssistantQuestion,
   MAXIMUM_ASSISTANT_QUESTION_RETRIES,

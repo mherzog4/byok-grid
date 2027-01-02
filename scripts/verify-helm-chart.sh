@@ -2,7 +2,7 @@
 set -eu
 
 repo_root="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
-chart_dir="${1:-deploy/helm/byok-grid}"
+chart_dir="${1:-deploy/helm/byok-table}"
 default_render="$(mktemp)"
 full_render="$(mktemp)"
 digest_manifest="$(mktemp)"
@@ -14,27 +14,27 @@ trap 'rm -f "$default_render" "$full_render" "$digest_manifest" "$digest_values"
 helm lint --strict "$chart_dir"
 test -f "$chart_dir/LICENSE"
 cmp -s "$repo_root/LICENSE" "$chart_dir/LICENSE"
-helm template byok-grid "$chart_dir" --namespace byok-grid >"$default_render"
-helm template byok-grid-full "$chart_dir" \
-  --namespace byok-grid \
+helm template byok-table "$chart_dir" --namespace byok-table >"$default_render"
+helm template byok-table-full "$chart_dir" \
+  --namespace byok-table \
   --values "$chart_dir/ci-values.yaml" >"$full_render"
-helm template byok-grid-egress "$chart_dir" \
-  --namespace byok-grid \
+helm template byok-table-egress "$chart_dir" \
+  --namespace byok-table \
   --values "$chart_dir/ci-values.yaml" \
   --set networkPolicy.egress.enabled=true >"$egress_render"
 
 {
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-web@sha256:1111111111111111111111111111111111111111111111111111111111111111'
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-workflow-worker@sha256:2222222222222222222222222222222222222222222222222222222222222222'
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-migration@sha256:3333333333333333333333333333333333333333333333333333333333333333'
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-maintenance@sha256:4444444444444444444444444444444444444444444444444444444444444444'
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-connector-runner@sha256:5555555555555555555555555555555555555555555555555555555555555555'
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-airbyte-destination@sha256:6666666666666666666666666666666666666666666666666666666666666666'
-  printf '%s\n' 'ghcr.io/mherzog4/byok-grid-analytics-projector@sha256:7777777777777777777777777777777777777777777777777777777777777777'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-web@sha256:1111111111111111111111111111111111111111111111111111111111111111'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-workflow-worker@sha256:2222222222222222222222222222222222222222222222222222222222222222'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-migration@sha256:3333333333333333333333333333333333333333333333333333333333333333'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-maintenance@sha256:4444444444444444444444444444444444444444444444444444444444444444'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-connector-runner@sha256:5555555555555555555555555555555555555555555555555555555555555555'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-airbyte-destination@sha256:6666666666666666666666666666666666666666666666666666666666666666'
+  printf '%s\n' 'ghcr.io/mherzog4/byok-table-analytics-projector@sha256:7777777777777777777777777777777777777777777777777777777777777777'
 } >"$digest_manifest"
 node scripts/generate-helm-digest-values.mjs "$digest_manifest" "$digest_values"
-helm template byok-grid-digests "$chart_dir" \
-  --namespace byok-grid \
+helm template byok-table-digests "$chart_dir" \
+  --namespace byok-table \
   --values "$chart_dir/ci-values.yaml" \
   --values "$digest_values" >"$digest_render"
 
@@ -50,19 +50,19 @@ test "$(grep -c 'startupProbe:' "$default_render")" -eq 2
 grep -A4 'startupProbe:' "$default_render" | grep -q 'path: /api/live'
 grep -q 'helm.sh/hook: pre-install,pre-upgrade' "$default_render"
 grep -q 'key: sqlite-database-url' "$default_render"
-test "$(grep -c 'name: BYOK_GRID_DATABASE_MODE' "$default_render")" -eq 3
-test "$(grep -A1 'name: BYOK_GRID_DATABASE_MODE' "$default_render" | grep -c 'value: remote')" -eq 3
-grep -q 'BYOK_GRID_PUBLIC_URL: "https://byok-grid.example.com"' "$default_render"
-if grep -Eq 'BETTER_AUTH|BYOK_GRID_SIGNUP|BYOK_GRID_EMAIL|SMTP_|BYOK_GRID_SESSION' "$default_render"; then
+test "$(grep -c 'name: BYOK_TABLE_DATABASE_MODE' "$default_render")" -eq 3
+test "$(grep -A1 'name: BYOK_TABLE_DATABASE_MODE' "$default_render" | grep -c 'value: remote')" -eq 3
+grep -q 'BYOK_TABLE_PUBLIC_URL: "https://byok-table.example.com"' "$default_render"
+if grep -Eq 'BETTER_AUTH|BYOK_TABLE_SIGNUP|BYOK_TABLE_EMAIL|SMTP_|BYOK_TABLE_SESSION' "$default_render"; then
   echo 'expected the local-owner chart to omit account and SMTP configuration' >&2
   exit 1
 fi
-test "$(grep -c 'name: BYOK_GRID_MASTER_KEY' "$default_render")" -eq 2
-test "$(grep -c 'name: BYOK_GRID_ADDITIONAL_MASTER_KEYS' "$default_render")" -eq 2
-grep -q 'key: byok-grid-additional-master-keys' "$default_render"
+test "$(grep -c 'name: BYOK_TABLE_MASTER_KEY' "$default_render")" -eq 2
+test "$(grep -c 'name: BYOK_TABLE_ADDITIONAL_MASTER_KEYS' "$default_render")" -eq 2
+grep -q 'key: byok-table-additional-master-keys' "$default_render"
 grep -q "HATCHET_CLIENT_WORKER_HEALTHCHECK_ENABLED: 'true'" "$default_render"
 grep -q 'HATCHET_CLIENT_API_URL: "https://hatchet.example.com"' "$default_render"
-grep -q 'BYOK_GRID_METRICS_ENABLED: "true"' "$default_render"
+grep -q 'BYOK_TABLE_METRICS_ENABLED: "true"' "$default_render"
 grep -q 'name: app-metrics' "$default_render"
 grep -q 'containerPort: 8002' "$default_render"
 test "$(grep -c 'scripts/container/worker-health-probe.mjs' "$default_render")" -eq 3
@@ -73,27 +73,27 @@ grep -q 'terminationGracePeriodSeconds: 90' "$default_render"
 test "$(grep -c '^kind: NetworkPolicy$' "$default_render")" -eq 3
 test "$(grep -c '^kind: NetworkPolicy$' "$full_render")" -eq 4
 test "$(grep -c '^kind: NetworkPolicy$' "$egress_render")" -eq 8
-grep -q 'name: byok-grid-byok-grid-default-deny-ingress' "$default_render"
-grep -q 'name: byok-grid-byok-grid-web-ingress' "$default_render"
-grep -q 'name: byok-grid-byok-grid-worker-monitoring-ingress' "$default_render"
-grep -q 'name: byok-grid-full-byok-grid-connector-runner' "$full_render"
+grep -q 'name: byok-table-byok-table-default-deny-ingress' "$default_render"
+grep -q 'name: byok-table-byok-table-web-ingress' "$default_render"
+grep -q 'name: byok-table-byok-table-worker-monitoring-ingress' "$default_render"
+grep -q 'name: byok-table-full-byok-table-connector-runner' "$full_render"
 grep -q 'terminationGracePeriodSeconds: 60' "$full_render"
 grep -q -- '- sleep 5' "$full_render"
 test "$(grep -c 'startupProbe:' "$full_render")" -eq 4
 grep -q 'kubernetes.io/metadata.name: ingress-nginx' "$full_render"
 grep -q 'kubernetes.io/metadata.name: monitoring' "$full_render"
-grep -q 'name: byok-grid-egress-byok-grid-default-deny-runtime-egress' "$egress_render"
-grep -q 'name: byok-grid-egress-byok-grid-worker-egress' "$egress_render"
+grep -q 'name: byok-table-egress-byok-table-default-deny-runtime-egress' "$egress_render"
+grep -q 'name: byok-table-egress-byok-table-worker-egress' "$egress_render"
 grep -q 'kubernetes.io/metadata.name: kube-system' "$egress_render"
 grep -q 'cidr: 192.0.2.0/24' "$egress_render"
 grep -q 'cidr: 198.51.100.0/24' "$egress_render"
 grep -q 'cidr: 203.0.113.0/24' "$egress_render"
 grep -q 'value: "10000000"' "$full_render"
-grep -q 'BYOK_GRID_PUBLIC_URL: "https://grid.test.example"' "$full_render"
-grep -q 'byok-grid-additional-master-keys:' "$full_render"
+grep -q 'BYOK_TABLE_PUBLIC_URL: "https://grid.test.example"' "$full_render"
+grep -q 'byok-table-additional-master-keys:' "$full_render"
 grep -q 'name: SQLITE_DATABASE_URL' "$full_render"
-test "$(grep -c 'name: BYOK_GRID_DATABASE_MODE' "$full_render")" -eq 4
-test "$(grep -A1 'name: BYOK_GRID_DATABASE_MODE' "$full_render" | grep -c 'value: remote')" -eq 4
+test "$(grep -c 'name: BYOK_TABLE_DATABASE_MODE' "$full_render")" -eq 4
+test "$(grep -A1 'name: BYOK_TABLE_DATABASE_MODE' "$full_render" | grep -c 'value: remote')" -eq 4
 grep -q 'app.kubernetes.io/component: analytics-projector' "$full_render"
 grep -q 'name: projector-health' "$full_render"
 grep -q 'containerPort: 8003' "$full_render"
@@ -101,10 +101,10 @@ test "$(grep -c 'path: /ready' "$full_render")" -eq 1
 test "$(grep -c 'path: /live' "$full_render")" -eq 2
 test "$(grep -c 'terminationGracePeriodSeconds: 60' "$full_render")" -eq 2
 grep -q 'app.kubernetes.io/component: connector-runner' "$full_render"
-test "$(grep -c 'image: \"ghcr.io/mherzog4/byok-grid-.*@sha256:' "$full_render")" -eq 5
-test "$(grep -c 'image: \"ghcr.io/mherzog4/byok-grid-.*@sha256:' "$digest_render")" -eq 5
-grep -q 'byok-grid-workflow-worker@sha256:2222222222222222222222222222222222222222222222222222222222222222' "$digest_render"
-grep -q 'byok-grid-analytics-projector@sha256:7777777777777777777777777777777777777777777777777777777777777777' "$digest_render"
+test "$(grep -c 'image: \"ghcr.io/mherzog4/byok-table-.*@sha256:' "$full_render")" -eq 5
+test "$(grep -c 'image: \"ghcr.io/mherzog4/byok-table-.*@sha256:' "$digest_render")" -eq 5
+grep -q 'byok-table-workflow-worker@sha256:2222222222222222222222222222222222222222222222222222222222222222' "$digest_render"
+grep -q 'byok-table-analytics-projector@sha256:7777777777777777777777777777777777777777777777777777777777777777' "$digest_render"
 
 if helm template invalid "$chart_dir" \
   --set secrets.create=false \

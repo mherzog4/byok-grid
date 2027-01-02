@@ -1,7 +1,7 @@
 import {
   ensureSqlitePersonalWorkspace,
   listSqliteUserWorkspaces,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 

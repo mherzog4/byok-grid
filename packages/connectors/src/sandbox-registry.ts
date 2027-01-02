@@ -1,7 +1,8 @@
 import {
   connectorManifestSchema,
   type ConnectorManifest,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
+import { readBrandedEnvironmentValue } from '@byok-table/domain';
 import { createPublicKey, verify } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -258,7 +259,10 @@ function validateCredentialForm(
 }
 
 export function loadSandboxConnectorRegistry(
-  registryPath = process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH,
+  registryPath = readBrandedEnvironmentValue(
+    process.env,
+    'CONNECTOR_REGISTRY_PATH'
+  ),
   trustOptions = sandboxRegistryTrustOptionsFromEnvironment()
 ): readonly InstalledSandboxConnector[] {
   if (!registryPath) return [];
@@ -296,27 +300,35 @@ export function loadSandboxConnectorRegistry(
 }
 
 export function sandboxRegistryTrustOptionsFromEnvironment(): SandboxRegistryTrustOptions {
-  const allowUnsignedRaw =
-    process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
+  const allowUnsignedRaw = readBrandedEnvironmentValue(
+    process.env,
+    'ALLOW_UNSIGNED_CONNECTOR_REGISTRY'
+  );
   if (
     allowUnsignedRaw !== undefined &&
     allowUnsignedRaw !== 'true' &&
     allowUnsignedRaw !== 'false'
   ) {
     throw new TypeError(
-      'BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY must be true or false.'
+      'BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY must be true or false.'
     );
   }
   let trustedPublicKeys: unknown = {};
-  const rawKeys = process.env.BYOK_GRID_CONNECTOR_TRUST_KEYS;
+  const rawKeys = readBrandedEnvironmentValue(
+    process.env,
+    'CONNECTOR_TRUST_KEYS'
+  );
   if (rawKeys) {
     try {
       trustedPublicKeys = JSON.parse(rawKeys);
     } catch {
-      throw new TypeError('BYOK_GRID_CONNECTOR_TRUST_KEYS is invalid JSON.');
+      throw new TypeError('BYOK_TABLE_CONNECTOR_TRUST_KEYS is invalid JSON.');
     }
   }
-  const signaturePath = process.env.BYOK_GRID_CONNECTOR_REGISTRY_SIGNATURE_PATH;
+  const signaturePath = readBrandedEnvironmentValue(
+    process.env,
+    'CONNECTOR_REGISTRY_SIGNATURE_PATH'
+  );
   return normalizeTrustOptions({
     allowUnsigned: allowUnsignedRaw === 'true',
     ...(signaturePath ? { signaturePath } : {}),

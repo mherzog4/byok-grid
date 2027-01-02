@@ -27,13 +27,13 @@ const TAG_SHA = 'b'.repeat(40);
 const REPOSITORY = 'mherzog4/byok-grid';
 const OWNER_ID = 68_869_045;
 const IMAGES = [
-  'byok-grid-web',
-  'byok-grid-workflow-worker',
-  'byok-grid-migration',
-  'byok-grid-maintenance',
-  'byok-grid-connector-runner',
-  'byok-grid-airbyte-destination',
-  'byok-grid-analytics-projector',
+  'byok-table-web',
+  'byok-table-workflow-worker',
+  'byok-table-migration',
+  'byok-table-maintenance',
+  'byok-table-connector-runner',
+  'byok-table-airbyte-destination',
+  'byok-table-analytics-projector',
 ];
 
 describe('release protection verification', () => {
@@ -385,7 +385,7 @@ function validInput() {
       image,
       repository,
       source: `${repository}@${digest}`,
-      target: image.slice('byok-grid-'.length),
+      target: image.slice('byok-table-'.length),
       version: VERSION,
     };
   });

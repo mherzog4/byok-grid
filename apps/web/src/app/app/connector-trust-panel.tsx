@@ -1,11 +1,11 @@
 'use client';
 
-import type { InstalledSandboxConnectorSummary } from '@byok-grid/connectors';
-import type { SqliteConnectorRevocationSummary } from '@byok-grid/db';
+import type { InstalledSandboxConnectorSummary } from '@byok-table/connectors';
+import type { SqliteConnectorRevocationSummary } from '@byok-table/db';
 import {
   connectorRevocationTargetKey,
   type ConnectorRevocationTarget,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { type FormEvent, useState } from 'react';
 
 interface TargetOption {

@@ -1,4 +1,5 @@
-import { parseMasterKeyRing } from '@byok-grid/security';
+import { readMasterKeyEnvironment } from '@byok-table/domain';
+import { parseMasterKeyRing } from '@byok-table/security';
 import { openSqliteDatabase } from './client';
 import { defaultSqliteDatabaseUrl } from './config';
 import {
@@ -11,11 +12,15 @@ let handle: Awaited<ReturnType<typeof openSqliteDatabase>> | undefined;
 
 try {
   if (unexpected.length > 0) usage();
-  const currentKeyId = requiredEnvironment('BYOK_GRID_MASTER_KEY_ID');
+  const configuredMasterKeys = readMasterKeyEnvironment(process.env);
+  const currentKeyId = requiredValue(
+    configuredMasterKeys.MASTER_KEY_ID,
+    'BYOK_TABLE_MASTER_KEY_ID'
+  );
   const masterKeys = parseMasterKeyRing(
     currentKeyId,
-    requiredEnvironment('BYOK_GRID_MASTER_KEY'),
-    process.env.BYOK_GRID_ADDITIONAL_MASTER_KEYS
+    requiredValue(configuredMasterKeys.MASTER_KEY, 'BYOK_TABLE_MASTER_KEY'),
+    configuredMasterKeys.ADDITIONAL_MASTER_KEYS
   );
   const databaseUrl =
     process.env.SQLITE_DATABASE_URL ?? defaultSqliteDatabaseUrl();
@@ -72,9 +77,12 @@ try {
   handle?.close();
 }
 
-function requiredEnvironment(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is required.`);
+function requiredValue(value: string | undefined, name: string): string {
+  if (!value) {
+    throw new Error(
+      `${name} is required. Legacy BYOK_GRID_* names are still accepted.`
+    );
+  }
   return value;
 }
 

@@ -7,7 +7,7 @@ import {
   SqliteCsvImportAccessError,
   SqliteCsvImportValidationError,
   stageSqliteCsvImportRows,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { getApiUser } from '@/lib/grid-api';
 import { unexpectedApiErrorResponse } from '@/lib/request-correlation';
 import { sqliteDb } from '@/lib/sqlite-database';

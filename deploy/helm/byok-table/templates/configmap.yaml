@@ -1,20 +1,20 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-config
+  name: {{ include "byok-table.fullname" . }}-config
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
 data:
   WORKFLOW_EXECUTION_DRIVER: 'hatchet'
-  BYOK_GRID_PUBLIC_URL: {{ .Values.app.publicUrl | quote }}
-  BYOK_GRID_MASTER_KEY_ID: {{ .Values.worker.masterKeyId | default "v1" | quote }}
+  BYOK_TABLE_PUBLIC_URL: {{ .Values.app.publicUrl | quote }}
+  BYOK_TABLE_MASTER_KEY_ID: {{ .Values.worker.masterKeyId | default "v1" | quote }}
   HATCHET_CLIENT_API_URL: {{ .Values.worker.hatchet.apiUrl | quote }}
   HATCHET_CLIENT_HOST_PORT: {{ .Values.worker.hatchet.hostPort | quote }}
   HATCHET_CLIENT_TLS_STRATEGY: {{ .Values.worker.hatchet.tlsStrategy | quote }}
   HATCHET_CLIENT_WORKER_HEALTHCHECK_ENABLED: 'true'
   HATCHET_CLIENT_WORKER_HEALTHCHECK_PORT: {{ .Values.worker.health.port | quote }}
-  BYOK_GRID_METRICS_ENABLED: {{ .Values.worker.metrics.enabled | quote }}
-  BYOK_GRID_METRICS_PORT: {{ .Values.worker.metrics.port | quote }}
+  BYOK_TABLE_METRICS_ENABLED: {{ .Values.worker.metrics.enabled | quote }}
+  BYOK_TABLE_METRICS_PORT: {{ .Values.worker.metrics.port | quote }}
   BULK_RUN_MAX_ROWS: {{ .Values.web.bulkRunLimits.maxRows | quote }}
   BULK_RUN_MAX_PROVIDER_REQUESTS: {{ .Values.web.bulkRunLimits.maxProviderRequests | quote }}
   BULK_RUN_MAX_OUTPUT_TOKENS: {{ .Values.web.bulkRunLimits.maxOutputTokens | quote }}
@@ -24,9 +24,9 @@ data:
   SOURCE_SCHEDULER_POLL_SECONDS: {{ .Values.worker.limits.sourceSchedulerPollSeconds | quote }}
   WORKFLOW_DISPATCH_POLL_MS: {{ .Values.worker.limits.workflowDispatchPollMs | quote }}
   {{- if .Values.connectorRunner.enabled }}
-  BYOK_GRID_CONNECTOR_REGISTRY_PATH: {{ .Values.connectorRunner.registryPath | quote }}
-  BYOK_GRID_CONNECTOR_REGISTRY_SIGNATURE_PATH: {{ .Values.connectorRunner.registrySignaturePath | quote }}
-  BYOK_GRID_CONNECTOR_TRUST_KEYS: {{ .Values.connectorRunner.trustKeys | quote }}
-  BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY: 'false'
-  CONNECTOR_RUNNER_URL: {{ printf "http://%s-connector-runner:%v" (include "byok-grid.fullname" .) .Values.connectorRunner.service.port | quote }}
+  BYOK_TABLE_CONNECTOR_REGISTRY_PATH: {{ .Values.connectorRunner.registryPath | quote }}
+  BYOK_TABLE_CONNECTOR_REGISTRY_SIGNATURE_PATH: {{ .Values.connectorRunner.registrySignaturePath | quote }}
+  BYOK_TABLE_CONNECTOR_TRUST_KEYS: {{ .Values.connectorRunner.trustKeys | quote }}
+  BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY: 'false'
+  CONNECTOR_RUNNER_URL: {{ printf "http://%s-connector-runner:%v" (include "byok-table.fullname" .) .Values.connectorRunner.service.port | quote }}
   {{- end }}

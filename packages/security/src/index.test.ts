@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
   decryptCredential,
@@ -209,6 +210,15 @@ describe('redacted run evidence', () => {
 });
 
 describe('workspace envelope encryption', () => {
+  it('keeps the persisted AES-GCM context prefix stable across the rebrand', async () => {
+    const source = await readFile(
+      new URL('./index.ts', import.meta.url),
+      'utf8'
+    );
+    expect(source).toContain('byok-grid:v1:workspace:');
+    expect(source).not.toContain('byok-table:v1:workspace:');
+  });
+
   it('round-trips a credential only with its authenticated identifiers', () => {
     const workspaceId = randomUUID();
     const credentialId = randomUUID();

@@ -1,6 +1,6 @@
 # Optional ClickHouse analytics
 
-ClickHouse is not required to run BYOK Grid. Enable it when terminal execution
+ClickHouse is not required to run BYOK Table. Enable it when terminal execution
 and ingestion history is large enough that analytical scans should be isolated
 from SQLite's interactive workload.
 

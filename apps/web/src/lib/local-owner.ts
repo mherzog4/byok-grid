@@ -1,4 +1,4 @@
-import { ensureSqliteLocalUser } from '@byok-grid/db';
+import { ensureSqliteLocalUser } from '@byok-table/db';
 import { sqliteDb } from './sqlite-database';
 
 export const localOwner = Object.freeze({

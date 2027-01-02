@@ -52,11 +52,17 @@ describe('template bundle policy', () => {
     );
 
     expect(bundle).toMatchObject({
-      kind: 'byok-grid.template',
+      kind: 'byok-table.template',
       name: 'BYOK GTM company qualification',
       schemaVersion: 1,
       version: '1.0.0',
     });
+    expect(
+      templateBundleSchema.parse({
+        ...bundle,
+        kind: 'byok-grid.template',
+      }).kind
+    ).toBe('byok-grid.template');
     expect(bundle.requirements.connectors).toEqual([
       expect.objectContaining({
         actionId: 'domain_search',

@@ -1,5 +1,5 @@
 {
-  "name": "@byok-grid/web",
+  "name": "@byok-table/web",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -13,10 +13,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@byok-grid/connectors": "*",
-    "@byok-grid/db": "*",
-    "@byok-grid/domain": "*",
-    "@byok-grid/security": "*",
+    "@byok-table/connectors": "*",
+    "@byok-table/db": "*",
+    "@byok-table/domain": "*",
+    "@byok-table/security": "*",
     "@tanstack/react-virtual": "3.15.3",
     "@xyflow/react": "^12.11.2",
     "csv-parse": "7.0.3",

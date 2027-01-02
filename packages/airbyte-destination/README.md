@@ -1,12 +1,12 @@
-# BYOK Grid Airbyte destination
+# BYOK Table Airbyte destination
 
 This is an MIT-licensed, language-agnostic Airbyte destination executable for
-BYOK Grid's push-ingestion API. It is distributed as an optional adapter and
+BYOK Table's push-ingestion API. It is distributed as an optional adapter and
 does not embed, link, or ship the Airbyte platform.
 
 The adapter implements Airbyte's `spec`, `check`, and `write` commands over
 newline-delimited protocol messages. Each Airbyte stream maps to a separate
-table-scoped BYOK Grid endpoint. Records are batched, accepted with stable HTTP
+table-scoped BYOK Table endpoint. Records are batched, accepted with stable HTTP
 idempotency, and polled until grid application succeeds before the corresponding
 Airbyte `STATE` message is acknowledged.
 
@@ -24,7 +24,7 @@ docker run --rm byok-grid/airbyte-destination:0.1.0 spec
 
 ## Configuration
 
-Create one push endpoint per Airbyte stream in BYOK Grid. The bearer tokens are
+Create one push endpoint per Airbyte stream in BYOK Table. The bearer tokens are
 shown once and must be stored in Airbyte's secret configuration.
 
 ```json
@@ -46,7 +46,7 @@ shown once and must be stored in Airbyte's secret configuration.
 HTTPS is mandatory by default. A trusted local deployment can explicitly set
 `"allow_insecure_http": true`; never use this on an untrusted network.
 
-The configured Airbyte catalog may use `append` or `append_dedup`. BYOK Grid
+The configured Airbyte catalog may use `append` or `append_dedup`. BYOK Table
 does not advertise `overwrite`, because push endpoints preserve records missing
 from a delivery and do not implement truncate or delete propagation.
 Fields omitted from an individual record are also preserved; explicit null or

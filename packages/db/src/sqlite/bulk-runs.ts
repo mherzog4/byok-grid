@@ -14,7 +14,7 @@ import {
   type GridViewFilterGroup,
   type GridViewSort,
   isLlmTextConnector,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   and,
   asc,

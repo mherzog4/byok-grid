@@ -16,6 +16,7 @@ describe('Next.js application proxy', () => {
   });
 
   it('wires the canonical runtime origin into mutation enforcement', async () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
     vi.stubEnv('BYOK_GRID_PUBLIC_URL', 'https://grid.example.com');
     const response = proxy(
       new NextRequest('https://internal-web:3000/api/workspaces/example', {
@@ -33,6 +34,7 @@ describe('Next.js application proxy', () => {
   });
 
   it('also protects the exact API root', () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
     vi.stubEnv('BYOK_GRID_PUBLIC_URL', 'https://grid.example.com');
     const response = proxy(
       new NextRequest('https://internal-web:3000/api', {
@@ -46,6 +48,7 @@ describe('Next.js application proxy', () => {
   });
 
   it('continues same-origin requests to the matched route', () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
     vi.stubEnv('BYOK_GRID_PUBLIC_URL', 'https://grid.example.com');
     const response = proxy(
       new NextRequest('https://internal-web:3000/api/workspaces/example', {
@@ -64,6 +67,7 @@ describe('Next.js application proxy', () => {
   });
 
   it('replaces client-supplied correlation identifiers', () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
     vi.stubEnv('BYOK_GRID_PUBLIC_URL', 'https://grid.example.com');
     const response = proxy(
       new NextRequest('https://internal-web:3000/app', {
@@ -85,6 +89,7 @@ describe('Next.js application proxy', () => {
   });
 
   it('applies a fresh nonce policy to page responses', () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
     vi.stubEnv('BYOK_GRID_PUBLIC_URL', 'https://grid.example.com');
     const first = proxy(new NextRequest('https://internal-web:3000/app'));
     const second = proxy(new NextRequest('https://internal-web:3000/app'));
@@ -95,6 +100,8 @@ describe('Next.js application proxy', () => {
   });
 
   it('uses the request origin when a local clone omits a public URL', () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
+    vi.stubEnv('BYOK_GRID_PUBLIC_URL', '');
     const response = proxy(
       new NextRequest('http://localhost:3000/api/workspaces/example', {
         headers: { origin: 'http://localhost:3000' },
@@ -107,6 +114,7 @@ describe('Next.js application proxy', () => {
   });
 
   it('uses the request origin when Compose supplies an empty public URL', () => {
+    vi.stubEnv('BYOK_TABLE_PUBLIC_URL', '');
     vi.stubEnv('BYOK_GRID_PUBLIC_URL', '');
     const response = proxy(
       new NextRequest('http://localhost:3000/api/workspaces/example', {

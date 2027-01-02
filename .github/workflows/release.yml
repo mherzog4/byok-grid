@@ -31,10 +31,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      BYOK_GRID_MASTER_KEY: Y2ktb25seS1ub3QtYS1wcm9kLWtleS0xMjM0NTY3ODk=
-      BYOK_GRID_MASTER_KEY_ID: release-ci-v1
+      BYOK_TABLE_MASTER_KEY: Y2ktb25seS1ub3QtYS1wcm9kLWtleS0xMjM0NTY3ODk=
+      BYOK_TABLE_MASTER_KEY_ID: release-ci-v1
       HATCHET_CLIENT_TOKEN: release-verification-only
-      SQLITE_DATABASE_URL: file:./data/byok-grid-release.sqlite
+      SQLITE_DATABASE_URL: file:./data/byok-table-release.sqlite
     outputs:
       matrix: ${{ steps.release.outputs.matrix }}
       version: ${{ steps.release.outputs.version }}
@@ -113,7 +113,7 @@ jobs:
           RLS_DATABASE_URL: postgresql://byok_grid_web:byok-grid-web-ci@127.0.0.1:5432/byok_grid
           RLS_WORKER_DATABASE_URL: postgresql://byok_grid_worker:byok-grid-worker-ci@127.0.0.1:5432/byok_grid
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/byok_grid
-        run: npm test --workspace=@byok-grid/db
+        run: npm test --workspace=@byok-table/db
 
       - name: Audit dependencies
         run: npm audit --audit-level=moderate

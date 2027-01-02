@@ -1,12 +1,12 @@
-# BYOK Grid
+# BYOK Table
 
-BYOK Grid is a working codename for an open-source data-enrichment workspace:
+BYOK Table is an open-source data-enrichment workspace:
 an editable grid whose columns can run formulas, APIs, LLMs, and reusable
 workflows with credentials supplied by each workspace.
 
 ## Current status
 
-BYOK Grid publishes versioned releases. See each release note for its exact
+BYOK Table publishes versioned releases. See each release note for its exact
 status; supported stable versions and security support are defined in
 [SECURITY.md](SECURITY.md). The project currently includes:
 
@@ -342,7 +342,7 @@ authoritative-store-versus-ClickHouse boundary.
 Prerequisites: Node.js 24.19 and npm 12.0.2, matching `package.json`. Docker is
 needed only for container evaluation and optional services such as Hatchet.
 
-1. Copy `.env.example` to `.env`. Generate `BYOK_GRID_MASTER_KEY` with
+1. Copy `.env.example` to `.env`. Generate `BYOK_TABLE_MASTER_KEY` with
    `openssl rand -base64 32`.
 2. Run `npm install`.
 3. Run `npm run db:migrate`. This creates the local `data/` directory and
@@ -356,7 +356,7 @@ from which their workspace command runs.
 
 The public marketing website is an independent, static-first Next.js workspace
 with no database or product secrets. Run `npm run dev:marketing` and open
-<http://localhost:3001/byok-grid>. Its hosting and isolation boundary are documented in
+<http://localhost:3001/byok-table>. Its hosting and isolation boundary are documented in
 [`docs/MARKETING_SITE.md`](docs/MARKETING_SITE.md). The optional, manual Alchemy
 Cloudflare static profile is documented in
 [`docs/ALCHEMY_CLOUDFLARE.md`](docs/ALCHEMY_CLOUDFLARE.md).
@@ -423,7 +423,7 @@ a separately prepared legacy database; they are not part of the shipped runtime:
 
 ```text
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/byok_grid \
-  npm test --workspace=@byok-grid/db
+  npm test --workspace=@byok-table/db
 ```
 
 The legacy public-network tests remain separately opt-in. The SQLite web smoke
@@ -434,7 +434,7 @@ editing, publication, and durable run creation:
 ```text
 RUN_SQLITE_WEB_E2E=1 TEST_APP_URL=http://127.0.0.1:3000 \
   TEST_SQLITE_DATABASE_URL=file:/absolute/path/to/test.sqlite \
-  npm test --workspace=@byok-grid/web -- src/workflow-sqlite.e2e.test.ts
+  npm test --workspace=@byok-table/web -- src/workflow-sqlite.e2e.test.ts
 ```
 
 ## Community and support
@@ -447,6 +447,6 @@ Suspected vulnerabilities must follow the private process in
 
 ## License
 
-BYOK Grid is licensed under the [MIT License](LICENSE). The same MIT terms
+BYOK Table is licensed under the [MIT License](LICENSE). The same MIT terms
 apply to the application, connector SDK, connector packages, Airbyte
 destination, Helm chart, and container images.

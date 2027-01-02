@@ -3,8 +3,8 @@ import {
   getSqliteWorkflowRunClaimState,
   scheduleSqliteWorkflowRunWake,
   type SqliteDatabase,
-} from '@byok-grid/db';
-import type { WorkflowRunDispatchInput } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { WorkflowRunDispatchInput } from '@byok-table/domain';
 import { Layer } from 'effect';
 import { randomUUID } from 'node:crypto';
 import { workflowDb } from './database';

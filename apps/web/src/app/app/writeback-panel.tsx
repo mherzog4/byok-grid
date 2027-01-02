@@ -4,8 +4,8 @@ import type {
   GridSnapshot,
   SqliteCredentialMetadata,
   SqliteWritebackDestinationSummary,
-} from '@byok-grid/db';
-import type { WritebackTriggerMode } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { WritebackTriggerMode } from '@byok-table/domain';
 import { type FormEvent, useEffect, useState } from 'react';
 import {
   createFilterGroupDraft,

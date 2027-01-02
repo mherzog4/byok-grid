@@ -202,7 +202,7 @@ export function assertStablePromotionPaths(paths, releaseVersion) {
   const releaseNotesPath = `docs/releases/v${releaseVersion}.md`;
   const allowed = new Set([
     'SECURITY.md',
-    'deploy/helm/byok-grid/Chart.yaml',
+    'deploy/helm/byok-table/Chart.yaml',
     'docs/PRODUCTION_READINESS.md',
     evidencePath,
     releaseNotesPath,

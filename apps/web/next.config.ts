@@ -32,7 +32,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: monorepoRoot,
   poweredByHeader: false,
-  transpilePackages: ['@byok-grid/db'],
+  transpilePackages: ['@byok-table/db'],
   turbopack: {
     root: monorepoRoot,
   },

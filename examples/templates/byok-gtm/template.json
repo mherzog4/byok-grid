@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "kind": "byok-grid.template",
+  "kind": "byok-table.template",
   "id": "84000000-0000-4000-8000-000000000001",
   "version": "1.0.0",
   "name": "BYOK GTM company qualification",

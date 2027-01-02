@@ -4,7 +4,7 @@
 <!-- Layout: centered -->
 
 **Headline:** "The open-source Clay alternative you run on your own API keys"
-**Subhead:** "BYOK Grid gives technical GTM engineers and DIY builders an editable grid and a visual workflow builder to replace their enrichment scripts. Your API providers bill you directly, with no platform credits or Actions on top."
+**Subhead:** "BYOK Table gives technical GTM engineers and DIY builders an editable grid and a visual workflow builder to replace their enrichment scripts. Your API providers bill you directly, with no platform credits or Actions on top."
 **Checklist:**
 - ✓ Chain your data providers into waterfall enrichment
 - ✓ Turn your own HTTPS endpoints into enrichment columns
@@ -25,13 +25,13 @@
 **Headline:** "From a fresh clone to a published workflow"
 
 ### Step 1: Start locally with demo data
-After cloning the repo, run `npm install` and `npm run quickstart`. The demo connector fills your local grid with sample company data, so you can try BYOK Grid before entering an API key.
+After cloning the repo, run `npm install` and `npm run quickstart`. The demo connector fills your local grid with sample company data, so you can try BYOK Table before entering an API key.
 
 > **Visual:** Local grid filled with demo company data
 <!-- TODO: needs screen of the quickstart grid with demo data -->
 
 ### Step 2: Import your list and order your providers
-Import a CSV or sync HubSpot contacts, then add your own API keys, which BYOK Grid stores encrypted on your machine or server. Put your data providers in order in a waterfall column, and each row stops at the first provider that finds a match.
+Import a CSV or sync HubSpot contacts, then add your own API keys, which BYOK Table stores encrypted on your machine or server. Put your data providers in order in a waterfall column, and each row stops at the first provider that finds a match.
 
 > **Visual:** Waterfall configuration with ordered data providers
 <!-- TODO: needs screen of the waterfall enrichment configuration -->

@@ -1,7 +1,7 @@
 import {
   collectSqliteOperationalMetrics,
   sqliteWriteContentionSnapshot,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { workflowWorkerConfig } from './config';
 import { workflowDatabase } from './database';
 import { dispatchWorkflowRuns } from './dispatcher';
@@ -23,13 +23,13 @@ export async function runHatchetWorker(): Promise<void> {
       { name: 'worker heartbeat', run: recordWorkerHeartbeats },
       { name: 'workflow dispatcher', run: dispatchWorkflowRuns },
       { name: 'source scheduler', run: scheduleSqliteSources },
-      ...(workflowWorkerConfig.BYOK_GRID_METRICS_ENABLED === 'true'
+      ...(workflowWorkerConfig.BYOK_TABLE_METRICS_ENABLED === 'true'
         ? [
             createOperationalMetricsTask({
               collect: () =>
                 collectSqliteOperationalMetrics(workflowDatabase.client),
               collectContention: sqliteWriteContentionSnapshot,
-              port: workflowWorkerConfig.BYOK_GRID_METRICS_PORT,
+              port: workflowWorkerConfig.BYOK_TABLE_METRICS_PORT,
             }),
           ]
         : []),

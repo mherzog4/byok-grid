@@ -5,15 +5,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-connector-runner
+  name: {{ include "byok-table.fullname" . }}-connector-runner
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
     app.kubernetes.io/component: connector-runner
 spec:
   replicas: 1
   selector:
     matchLabels:
-      {{- include "byok-grid.selectorLabels" (dict "root" . "component" "connector-runner") | nindent 6 }}
+      {{- include "byok-table.selectorLabels" (dict "root" . "component" "connector-runner") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -22,9 +22,9 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
         {{- end }}
       labels:
-        {{- include "byok-grid.selectorLabels" (dict "root" . "component" "connector-runner") | nindent 8 }}
+        {{- include "byok-table.selectorLabels" (dict "root" . "component" "connector-runner") | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "byok-grid.serviceAccountName" (list . "connectorRunner") }}
+      serviceAccountName: {{ include "byok-table.serviceAccountName" (list . "connectorRunner") }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.connectorRunner.terminationGracePeriodSeconds }}
       securityContext:
@@ -40,7 +40,7 @@ spec:
       {{- end }}
       containers:
         - name: connector-runner
-          image: {{ include "byok-grid.image" (list . "connectorRunner") | quote }}
+          image: {{ include "byok-table.image" (list . "connectorRunner") | quote }}
           imagePullPolicy: {{ .Values.connectorRunner.image.pullPolicy }}
           lifecycle:
             preStop:
@@ -72,7 +72,7 @@ spec:
             - name: CONNECTOR_RUNNER_SHARED_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.connectorRunnerSharedSecret }}
           ports:
             - name: http
@@ -112,9 +112,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-connector-runner
+  name: {{ include "byok-table.fullname" . }}-connector-runner
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
     app.kubernetes.io/component: connector-runner
 spec:
   type: ClusterIP
@@ -123,5 +123,5 @@ spec:
       port: {{ .Values.connectorRunner.service.port }}
       targetPort: http
   selector:
-    {{- include "byok-grid.selectorLabels" (dict "root" . "component" "connector-runner") | nindent 4 }}
+    {{- include "byok-table.selectorLabels" (dict "root" . "component" "connector-runner") | nindent 4 }}
 {{- end }}

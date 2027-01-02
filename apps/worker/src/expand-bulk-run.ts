@@ -1,5 +1,5 @@
-import { expandBulkRunBatchChunk } from '@byok-grid/db/postgres';
-import { bulkRunInputSchema } from '@byok-grid/domain';
+import { expandBulkRunBatchChunk } from '@byok-table/db/postgres';
+import { bulkRunInputSchema } from '@byok-table/domain';
 import { config } from './config';
 import { db } from './database';
 import { hatchet } from './hatchet';

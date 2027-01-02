@@ -1,4 +1,4 @@
-import { ConnectorError } from '@byok-grid/connectors';
+import { ConnectorError } from '@byok-table/connectors';
 import { describe, expect, it, vi } from 'vitest';
 import { executeWaterfallPlan, type WaterfallProgress } from './waterfall';
 

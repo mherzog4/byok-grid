@@ -5,13 +5,13 @@ import {
   projectConnectorCapability,
   type ConnectorCapability,
   type InstalledSandboxConnector,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import type {
   SqliteConnectorColumnIdentity,
   SqliteConnectorRevocationSummary,
   SqliteCredentialMetadata,
-} from '@byok-grid/db';
-import { matchingConnectorRevocations } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { matchingConnectorRevocations } from '@byok-table/domain';
 
 export type ConnectorReadinessReason =
   | 'artifact_revoked'

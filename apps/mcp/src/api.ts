@@ -216,10 +216,15 @@ export function compactSnapshot(snapshot: TableSnapshot) {
   };
 }
 
+function readCliUrl(suffix: 'URL' | 'PUBLIC_URL'): string | undefined {
+  const current = process.env[`BYOK_TABLE_${suffix}`];
+  if (current) return current;
+  const legacy = process.env[`BYOK_GRID_${suffix}`];
+  return legacy || undefined;
+}
+
 export function defaultBaseUrl(): string {
   return (
-    process.env.BYOK_GRID_URL ??
-    process.env.BYOK_GRID_PUBLIC_URL ??
-    'http://127.0.0.1:3000'
+    readCliUrl('URL') ?? readCliUrl('PUBLIC_URL') ?? 'http://127.0.0.1:3000'
   );
 }

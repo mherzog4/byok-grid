@@ -5,8 +5,8 @@ import type {
   SqliteTemplateImportResult,
   SqliteWorkflowSummary,
   SqliteWorkspaceTableSummary,
-} from '@byok-grid/db';
-import type { WorkflowDraftGraph, WorkflowGraph } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { WorkflowDraftGraph, WorkflowGraph } from '@byok-table/domain';
 import type { ConnectorActionReadiness } from '@/lib/connector-readiness';
 import { useEffect, useRef, useState } from 'react';
 import {

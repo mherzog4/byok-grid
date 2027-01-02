@@ -21,14 +21,16 @@ describe('SQLite migration CLI deployment mode', () => {
     const databaseUrl = `file:${databasePath}`;
     const cliPath = fileURLToPath(new URL('./migrate-cli.ts', import.meta.url));
 
+    const environment: NodeJS.ProcessEnv = {
+      ...process.env,
+      BYOK_GRID_DATABASE_MODE: 'remote',
+      SQLITE_AUTH_TOKEN: '',
+      SQLITE_DATABASE_URL: databaseUrl,
+    };
+    delete environment.BYOK_TABLE_DATABASE_MODE;
     const child = spawnSync(process.execPath, ['--import', 'tsx', cliPath], {
       encoding: 'utf8',
-      env: {
-        ...process.env,
-        BYOK_GRID_DATABASE_MODE: 'remote',
-        SQLITE_AUTH_TOKEN: '',
-        SQLITE_DATABASE_URL: databaseUrl,
-      },
+      env: environment,
       timeout: 10_000,
     });
     const output = `${child.stdout}${child.stderr}`;

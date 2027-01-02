@@ -24,12 +24,12 @@ function records() {
     'airbyte-destination',
     'analytics-projector',
   ].map((name, index) => {
-    const repository = `ghcr.io/mherzog4/byok-grid-${name}`;
+    const repository = `ghcr.io/mherzog4/byok-table-${name}`;
     const immutableDigest = digest(String(index + 1));
     return {
       destination: `${repository}:${VERSION}`,
       digest: immutableDigest,
-      image: `byok-grid-${name}`,
+      image: `byok-table-${name}`,
       repository,
       source: `${repository}@${immutableDigest}`,
       target: name,
@@ -122,7 +122,7 @@ test('uses anonymous bounded authorization and verifies tag plus digest', async 
   assert.equal(calls[0].options.headers.authorization, undefined);
   assert.match(
     calls[0].url,
-    /scope=repository%3Amherzog4%2Fbyok-grid-web%3Apull/u
+    /scope=repository%3Amherzog4%2Fbyok-table-web%3Apull/u
   );
   assert.equal(
     calls[1].options.headers.authorization,

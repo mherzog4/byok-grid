@@ -7,15 +7,15 @@ import {
   getConnectorManifest,
   loadSandboxConnectorRegistry,
   projectConnectorCapability,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   connectorActionColumnConfigurationSchema,
   formulaColumnConfigurationSchema,
   templateBundleSchema,
   workflowDefinitionRequestSchema,
   workflowGraphSchema,
-} from '@byok-grid/domain';
-import { parseMasterKey } from '@byok-grid/security';
+} from '@byok-table/domain';
+import { parseMasterKey } from '@byok-table/security';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openSqliteDatabase, type SqliteDatabaseHandle } from './client';
@@ -59,6 +59,10 @@ const originalConnectorRegistryPath =
   process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH;
 const originalAllowUnsignedConnectorRegistry =
   process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
+const originalTableConnectorRegistryPath =
+  process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH;
+const originalTableAllowUnsignedConnectorRegistry =
+  process.env.BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
 
 const fixture = JSON.parse(
   readFileSync(
@@ -167,6 +171,18 @@ describe('SQLite template import and export', () => {
     } else {
       process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY =
         originalAllowUnsignedConnectorRegistry;
+    }
+    if (originalTableConnectorRegistryPath === undefined) {
+      delete process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH;
+    } else {
+      process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH =
+        originalTableConnectorRegistryPath;
+    }
+    if (originalTableAllowUnsignedConnectorRegistry === undefined) {
+      delete process.env.BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
+    } else {
+      process.env.BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY =
+        originalTableAllowUnsignedConnectorRegistry;
     }
   });
 
@@ -694,6 +710,8 @@ describe('SQLite template import and export', () => {
     );
     process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH = registryPath;
     process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY = 'true';
+    delete process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH;
+    delete process.env.BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
     const sandboxConnector = loadSandboxConnectorRegistry()[0];
     if (!sandboxConnector) throw new Error('Sandbox connector unavailable.');
 
@@ -768,6 +786,7 @@ describe('SQLite template import and export', () => {
 
     await handle.client.execute('pragma query_only = on');
     delete process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH;
+    delete process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH;
     await expect(
       applySqliteTemplateImport(handle.db, {
         bundle,
@@ -778,6 +797,7 @@ describe('SQLite template import and export', () => {
       })
     ).resolves.toEqual(result);
     process.env.BYOK_GRID_CONNECTOR_REGISTRY_PATH = driftRegistryPath;
+    delete process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH;
     await expect(
       applySqliteTemplateImport(handle.db, {
         bundle,
@@ -1179,6 +1199,8 @@ describe('SQLite template import and export', () => {
       )
     );
     process.env.BYOK_GRID_ALLOW_UNSIGNED_CONNECTOR_REGISTRY = 'true';
+    delete process.env.BYOK_TABLE_CONNECTOR_REGISTRY_PATH;
+    delete process.env.BYOK_TABLE_ALLOW_UNSIGNED_CONNECTOR_REGISTRY;
 
     const preview = await previewSqliteTemplateImport(handle.db, {
       bundle: fixture,

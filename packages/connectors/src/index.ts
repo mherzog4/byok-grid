@@ -7,7 +7,7 @@ import {
   type ConnectorCapability,
   type ConnectorExecutionContext,
   type ConnectorManifest,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 import hunter100ManifestJson from '../catalog/hunter-1.0.0.json';
 import hunter110ManifestJson from '../catalog/hunter-1.1.0.json';
 import { createHash } from 'node:crypto';
@@ -29,7 +29,7 @@ import {
   type InstalledSandboxConnector,
 } from './sandbox-registry';
 
-export * from '@byok-grid/connector-sdk';
+export * from '@byok-table/connector-sdk';
 export {
   guardedEgressDispatcher,
   guardedEgressFetch,
@@ -63,7 +63,7 @@ const localModelBaseUrl = readLocalModelBaseUrl();
 const localModelConnector = localModelBaseUrl
   ? createLocalModelConnector(localModelBaseUrl)
   : null;
-/** Present only when the operator configured BYOK_GRID_LOCAL_MODEL_URL. */
+/** Present only when the operator configured BYOK_TABLE_LOCAL_MODEL_URL. */
 export const localModelEgressFetch = localModelBaseUrl
   ? createLocalModelEgressFetch(localModelBaseUrl)
   : null;

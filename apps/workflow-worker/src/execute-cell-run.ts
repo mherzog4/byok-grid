@@ -16,7 +16,7 @@ import {
   projectConnectorCapability,
   VerifiedSandboxConnectorError,
   type VerifiedSandboxConnectorIdentity,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   cellRuns,
   cells,
@@ -29,18 +29,18 @@ import {
   SqliteConnectorRevokedError,
   type SqliteDatabase,
   workspaceKeys,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   httpWaterfallRunPlanSchema,
   MAXIMUM_CELL_RUN_ATTEMPTS,
   type CellRunInput,
   type CellRunResult,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   unwrapWorkspaceKeyFromRing,
   type MasterKeyRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';

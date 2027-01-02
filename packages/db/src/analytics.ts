@@ -2,7 +2,7 @@ import {
   ANALYTICS_EVENT_TYPES,
   type AnalyticsEventType,
   type AnalyticsSourceEvent,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from './client';
 import { outboxEvents, workspacePurgeReceipts } from './schema';

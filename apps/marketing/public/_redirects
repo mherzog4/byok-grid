@@ -1,2 +1,5 @@
-/ /byok-grid 302
-/index.html /byok-grid 302
+/ /byok-table 302
+/index.html /byok-table 302
+/byok-grid /byok-table 301
+/byok-grid/ /byok-table/ 301
+/byok-grid/* /byok-table/:splat 301

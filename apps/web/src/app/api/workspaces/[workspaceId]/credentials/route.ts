@@ -4,11 +4,11 @@ import {
   getConnectorManifest,
   getSandboxConnector,
   sandboxJsonSchemaMatches,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   createSqliteEncryptedCredential,
   listSqliteCredentialMetadata,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { credentialErrorResponse } from '@/lib/credential-api';
 import { getApiUser } from '@/lib/grid-api';
 import { getDeploymentMasterKeys } from '@/lib/master-key';

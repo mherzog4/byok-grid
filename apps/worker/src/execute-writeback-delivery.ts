@@ -5,7 +5,7 @@ import {
   hubSpotConnector,
   hubSpotCredentialSchema,
   HubSpotWritebackError,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   credentials,
   markWritebackDeliveryRunning,
@@ -14,22 +14,22 @@ import {
   workspaceKeys,
   writebackDeliveries,
   writebackDestinations,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   writebackDeliveryInputSchema,
   writebackPayloadSchema,
   type WritebackDeliveryInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { workerMasterKeys } from './master-keys';
 import { db } from './database';
-import { guardedEgressFetch } from '@byok-grid/connectors';
+import { guardedEgressFetch } from '@byok-table/connectors';
 import { hatchet } from './hatchet';
 
 const maximumRetries = 3;

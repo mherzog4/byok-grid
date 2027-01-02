@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   createSqliteIngestionEndpoint,
   listSqliteIngestionEndpoints,
-} from '@byok-grid/db';
-import { ingestionEndpointRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { ingestionEndpointRequestSchema } from '@byok-table/domain';
 import { getApiUser } from '@/lib/grid-api';
 import { ingestionErrorResponse } from '@/lib/ingestion-api';
 import { sqliteDb } from '@/lib/sqlite-database';

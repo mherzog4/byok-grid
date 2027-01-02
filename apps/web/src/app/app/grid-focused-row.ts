@@ -1,4 +1,4 @@
-import type { GridSnapshot } from '@byok-grid/db';
+import type { GridSnapshot } from '@byok-table/db';
 
 /** One direct-link request to focus a row in a specific table. */
 export interface GridRowFocusRequest {

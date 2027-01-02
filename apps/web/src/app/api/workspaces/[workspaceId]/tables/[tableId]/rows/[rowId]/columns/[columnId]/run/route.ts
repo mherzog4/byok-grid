@@ -1,4 +1,4 @@
-import { queueSqliteEnrichmentCellRun } from '@byok-grid/db';
+import { queueSqliteEnrichmentCellRun } from '@byok-table/db';
 import { enrichmentErrorResponse } from '@/lib/enrichment-api';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

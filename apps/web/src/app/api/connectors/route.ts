@@ -1,4 +1,4 @@
-import { listConnectorCatalog } from '@byok-grid/connectors';
+import { listConnectorCatalog } from '@byok-table/connectors';
 
 export function GET() {
   return Response.json(

@@ -3,8 +3,8 @@ import {
   createSqliteBulkRunBatch,
   previewSqliteBulkRun,
   SqliteBulkRunConflictError,
-} from '@byok-grid/db';
-import { bulkRunModeSchema, gridSearchQuerySchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { bulkRunModeSchema, gridSearchQuerySchema } from '@byok-table/domain';
 import { z } from 'zod';
 import { getBulkRunLimits } from '@/lib/bulk-run';
 import { enrichmentErrorResponse } from '@/lib/enrichment-api';

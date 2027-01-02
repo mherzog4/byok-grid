@@ -1,5 +1,5 @@
 import { createClient, type Client } from '@libsql/client';
-import { SQLITE_BUSY_TIMEOUT_MS } from '@byok-grid/db';
+import { SQLITE_BUSY_TIMEOUT_MS } from '@byok-table/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MAXIMUM_API_JSON_BODY_BYTES } from './lib/request-body';
 

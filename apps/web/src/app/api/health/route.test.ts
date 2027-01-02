@@ -1,9 +1,9 @@
-import { assertSqliteMigrationsReady } from '@byok-grid/db';
+import { assertSqliteMigrationsReady } from '@byok-table/db';
 import { assertWebRuntimeConfiguration } from '@/lib/runtime-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 
-vi.mock('@byok-grid/db', () => ({
+vi.mock('@byok-table/db', () => ({
   assertSqliteMigrationsReady: vi.fn(),
 }));
 vi.mock('@/lib/runtime-config', () => ({
@@ -54,6 +54,7 @@ describe('public readiness response', () => {
 
   it('holds an explicitly enabled drain probe in flight', async () => {
     vi.useFakeTimers();
+    vi.stubEnv('BYOK_TABLE_WEB_DRAIN_DRILL', '');
     vi.stubEnv('BYOK_GRID_WEB_DRAIN_DRILL', '1');
     let settled = false;
     const response = GET(
@@ -73,6 +74,7 @@ describe('public readiness response', () => {
 
   it('never delays an ordinary health request', async () => {
     vi.useFakeTimers();
+    vi.stubEnv('BYOK_TABLE_WEB_DRAIN_DRILL', '');
     vi.stubEnv('BYOK_GRID_WEB_DRAIN_DRILL', '1');
 
     const response = await GET(new Request('http://127.0.0.1/api/health'));

@@ -2,7 +2,7 @@ import {
   type AssistantQuestionInput,
   type CellValue,
   isLlmTextConnector,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
 import { requireSqliteConnectorExecutionAllowed } from './connector-revocations';

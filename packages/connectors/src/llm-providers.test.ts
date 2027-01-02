@@ -1,4 +1,4 @@
-import { executeAction } from '@byok-grid/connector-sdk';
+import { executeAction } from '@byok-table/connector-sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { anthropicConnector } from './anthropic';
 import { openRouterConnector } from './openrouter';

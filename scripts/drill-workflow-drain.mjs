@@ -6,7 +6,7 @@ import process from 'node:process';
 
 const marker = 'BYOK_GRID_DRAIN_DRILL_IN_FLIGHT';
 const root = resolve(import.meta.dirname, '..');
-const runnerImage = 'byok-grid-web-e2e-runner';
+const runnerImage = 'byok-table-web-e2e-runner';
 let testProcess;
 let workerStopped = false;
 
@@ -68,7 +68,7 @@ try {
       runnerImage,
       'npm',
       'test',
-      '--workspace=@byok-grid/web',
+      '--workspace=@byok-table/web',
       '--',
       '--run',
       'src/workflow-sqlite.e2e.test.ts',

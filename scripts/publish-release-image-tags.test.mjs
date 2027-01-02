@@ -24,8 +24,8 @@ const owner = 'mherzog4';
 const config = {
   schemaVersion: 1,
   images: [
-    { image: 'byok-grid-web', target: 'web' },
-    { image: 'byok-grid-worker', target: 'worker' },
+    { image: 'byok-table-web', target: 'web' },
+    { image: 'byok-table-workflow-worker', target: 'worker' },
   ],
 };
 
@@ -62,12 +62,12 @@ test('reads the exact immutable release image inventory', () => {
     })),
     [
       {
-        destination: `ghcr.io/${owner}/byok-grid-web:${version}`,
+        destination: `ghcr.io/${owner}/byok-table-web:${version}`,
         digest: digest('1'),
         target: 'web',
       },
       {
-        destination: `ghcr.io/${owner}/byok-grid-worker:${version}`,
+        destination: `ghcr.io/${owner}/byok-table-workflow-worker:${version}`,
         digest: digest('2'),
         target: 'worker',
       },
@@ -96,7 +96,7 @@ test('rejects extra, malformed, and symlinked digest records', () => {
   const malformed = fixture();
   writeFileSync(
     join(malformed.directory, 'web.txt'),
-    `ghcr.io/${owner}/byok-grid-web:latest\n`,
+    `ghcr.io/${owner}/byok-table-web:latest\n`,
     'utf8'
   );
   assert.throws(
@@ -112,7 +112,7 @@ test('rejects extra, malformed, and symlinked digest records', () => {
 
   const linked = fixture();
   const source = join(tmpdir(), `byok-grid-image-tag-source-${Date.now()}.txt`);
-  writeFileSync(source, `ghcr.io/${owner}/byok-grid-web@${digest('1')}\n`);
+  writeFileSync(source, `ghcr.io/${owner}/byok-table-web@${digest('1')}\n`);
   unlinkSync(join(linked.directory, 'web.txt'));
   symlinkSync(source, join(linked.directory, 'web.txt'));
   assert.throws(
@@ -322,7 +322,7 @@ test('uses scoped GHCR authorization and accepts only canonical digest headers',
   });
   assert.match(
     calls[0].url,
-    /scope=repository%3Amherzog4%2Fbyok-grid-web%3Apull/u
+    /scope=repository%3Amherzog4%2Fbyok-table-web%3Apull/u
   );
   assert.equal(calls[1].options.method, 'HEAD');
   assert.equal(calls[1].options.headers.authorization, 'Bearer scoped-token');

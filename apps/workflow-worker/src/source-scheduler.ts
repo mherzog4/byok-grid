@@ -1,4 +1,4 @@
-import { queueDueSqliteSourceRuns } from '@byok-grid/db';
+import { queueDueSqliteSourceRuns } from '@byok-table/db';
 import { setTimeout as delay } from 'node:timers/promises';
 import { workflowWorkerConfig } from './config';
 import { workflowDb } from './database';

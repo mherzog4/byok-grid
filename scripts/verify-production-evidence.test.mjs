@@ -336,7 +336,7 @@ describe('production evidence verifier', () => {
   it('allows only evidence and release metadata after the observed candidate', () => {
     const exactPaths = [
       'SECURITY.md',
-      'deploy/helm/byok-grid/Chart.yaml',
+      'deploy/helm/byok-table/Chart.yaml',
       'docs/PRODUCTION_READINESS.md',
       'docs/evidence/0.1.0-production.json',
       'docs/releases/v0.1.0.md',

@@ -254,7 +254,7 @@ const templateBundleShapeSchema = z.strictObject({
     .min(1)
     .max(MAXIMUM_TEMPLATE_DESCRIPTION_CHARACTERS),
   id: entityIdSchema,
-  kind: z.literal('byok-grid.template'),
+  kind: z.enum(['byok-table.template', 'byok-grid.template']),
   name: displayNameSchema,
   requirements: z.strictObject({
     connectors: z

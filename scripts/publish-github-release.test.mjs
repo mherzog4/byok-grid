@@ -15,7 +15,7 @@ import {
 
 const version = '0.1.0-rc.1';
 const repository = 'mherzog4/byok-grid';
-const releaseNotes = `# BYOK Grid ${version}\n\nReviewed release notes.\n`;
+const releaseNotes = `# BYOK Table ${version}\n\nReviewed release notes.\n`;
 const assetNames = Array.from(
   { length: 6 },
   (_, index) => `asset-${index}.txt`
@@ -50,7 +50,7 @@ function fixture() {
     html_url: `https://github.com/${repository}/releases/tag/v${version}`,
     id: 42,
     immutable: true,
-    name: `BYOK Grid ${version}`,
+    name: `BYOK Table ${version}`,
     prerelease: true,
     published_at: '2026-08-04T00:00:00Z',
     tag_name: `v${version}`,

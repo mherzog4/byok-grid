@@ -1,7 +1,7 @@
 {
-  "name": "@byok-grid/connector-sdk",
+  "name": "@byok-table/connector-sdk",
   "version": "0.2.0",
-  "description": "Versioned connector protocol for BYOK Grid providers.",
+  "description": "Versioned connector protocol for BYOK Table providers.",
   "type": "module",
   "license": "MIT",
   "main": "./dist/index.js",

@@ -14,7 +14,7 @@ fn exits_cleanly_when_kubernetes_sends_sigterm() {
     let manifest_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let reference_directory = manifest_directory.join("../../examples/connectors/reference");
     let port = available_port();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_byok-grid-connector-runner"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_byok-table-connector-runner"))
         .env("CONNECTOR_RUNNER_LISTEN", format!("127.0.0.1:{port}"))
         .env(
             "CONNECTOR_RUNNER_REGISTRY_PATH",
@@ -26,7 +26,7 @@ fn exits_cleanly_when_kubernetes_sends_sigterm() {
         )
         .env("CONNECTOR_RUNNER_SHARED_SECRET", SHARED_SECRET)
         .env("CONNECTOR_RUNNER_TRUST_KEYS", TRUST_KEYS)
-        .env("RUST_LOG", "byok_grid_connector_runner=info")
+        .env("RUST_LOG", "byok_table_connector_runner=info")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

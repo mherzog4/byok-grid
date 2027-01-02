@@ -1,7 +1,7 @@
 # Kubernetes deployment
 
 The repository includes a vendor-neutral Helm chart at
-`deploy/helm/byok-grid`. It deploys the product workloads, not a bundled data
+`deploy/helm/byok-table`. It deploys the product workloads, not a bundled data
 platform:
 
 - the Next.js web control plane;
@@ -12,13 +12,13 @@ platform:
 
 A remote libSQL service and authenticated Hatchet are required external
 services for the chart's multi-pod topology. Hatchet privately owns its own
-database; BYOK Grid receives no credentials for it. ClickHouse is external and
-opt-in. Airbyte is installed independently and points its BYOK Grid destination
+database; BYOK Table receives no credentials for it. ClickHouse is external and
+opt-in. Airbyte is installed independently and points its BYOK Table destination
 at the public push-ingestion API.
 
 ## Prerequisites
 
-Use a tagged BYOK Grid release that publishes each Dockerfile target as a
+Use a tagged BYOK Table release that publishes each Dockerfile target as a
 multi-platform manifest plus an immutable digest:
 
 ```text
@@ -36,7 +36,7 @@ job, and optional projector receive one `libsql://` URL and, when required by
 the service, an auth token. Use service-side network and tenant isolation; the
 chart does not support a pod-local `file:` database because replicas would not
 share one authoritative file. Helm cannot inspect a URL stored in an external
-Secret, so the chart sets `BYOK_GRID_DATABASE_MODE=remote` on every
+Secret, so the chart sets `BYOK_TABLE_DATABASE_MODE=remote` on every
 database-owning process. Runtime validation rejects `file:` and `:memory:`
 before serving, registering work, migrating, or projecting. See
 [ADR 0048](adr/0048-kubernetes-remote-database-mode.md).
@@ -86,7 +86,7 @@ input.
 Create an operator values file containing image locations, the optional public
 URL, Hatchet endpoint, ingress/TLS settings, and the existing Secret name. The
 same attested web image digest can be reused across origins because the
-canonical public URL is runtime configuration. BYOK Grid provisions one
+canonical public URL is runtime configuration. BYOK Table provisions one
 deterministic local owner and does not expose account, session, signup, or email
 settings through the chart. Put an operator-controlled VPN, identity-aware
 proxy, or equivalent access boundary in front of every non-loopback deployment.
@@ -95,8 +95,8 @@ Validate before changing the cluster:
 
 ```text
 npm run helm:verify
-helm lint --strict deploy/helm/byok-grid -f values.production.yaml
-helm template byok-grid deploy/helm/byok-grid \
+helm lint --strict deploy/helm/byok-table -f values.production.yaml
+helm template byok-table deploy/helm/byok-table \
   --namespace byok-grid \
   --values values.production.yaml \
   --values values.digests.yaml
@@ -110,7 +110,7 @@ by changing the mode or mounting a shared SQLite file.
 Then install atomically:
 
 ```text
-helm upgrade --install byok-grid deploy/helm/byok-grid \
+helm upgrade --install byok-table deploy/helm/byok-table \
   --namespace byok-grid \
   --create-namespace \
   --rollback-on-failure \
@@ -119,6 +119,12 @@ helm upgrade --install byok-grid deploy/helm/byok-grid \
   --values values.production.yaml \
   --values values.digests.yaml
 ```
+
+Existing releases created under the previous chart name should upgrade with
+`--set nameOverride=byok-grid` and the previous secret name and key values.
+Deployment selectors are immutable, so a rename without those overrides creates
+new resources instead of updating the running release. See
+[`adr/0065-byok-table-rebrand.md`](adr/0065-byok-table-rebrand.md).
 
 Pass the verified digest file last. Before installation, inspect the render and
 confirm every enabled workload image uses `repository@sha256:...`; do not
@@ -220,7 +226,7 @@ forwarding header. The trusted NetworkPolicy peer selectors and the forwarded
 proxy CIDRs describe different layers and should be verified together.
 
 Runtime egress isolation is available but requires explicit shared and
-component rules. Provider egress is intentionally not guessed: BYOK Grid can
+component rules. Provider egress is intentionally not guessed: BYOK Table can
 call operator-selected APIs, and portable Kubernetes NetworkPolicy cannot
 express DNS/FQDN rules. Apply reviewed standard rules plus CNI-specific policy
 for DNS, libSQL, Hatchet, approved provider hosts, and ClickHouse. A separate

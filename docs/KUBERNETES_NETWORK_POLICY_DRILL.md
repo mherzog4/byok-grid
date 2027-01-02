@@ -1,7 +1,7 @@
 # Kubernetes NetworkPolicy enforcement drill
 
 Use this mutating drill on a disposable, digest-pinned clone of the release
-candidate. It proves that the selected cluster CNI enforces BYOK Grid's named
+candidate. It proves that the selected cluster CNI enforces BYOK Table's named
 TCP ingress and egress paths and emits one sanitized record for the
 `reference-deployment` evidence bundle.
 

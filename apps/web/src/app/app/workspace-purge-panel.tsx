@@ -1,7 +1,7 @@
 'use client';
 
-import type { WorkspacePurgePreview } from '@byok-grid/db';
-import type { WorkspacePurgeReason } from '@byok-grid/domain';
+import type { WorkspacePurgePreview } from '@byok-table/db';
+import type { WorkspacePurgeReason } from '@byok-table/domain';
 import { useState } from 'react';
 
 const impactLabels: Readonly<

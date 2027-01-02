@@ -1,4 +1,4 @@
-import { openSqliteDatabase } from '@byok-grid/db';
+import { openSqliteDatabase } from '@byok-table/db';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { ClickHouseProjectionClient } from './clickhouse';
@@ -33,7 +33,7 @@ async function run() {
     ...(config.SQLITE_AUTH_TOKEN
       ? { authToken: config.SQLITE_AUTH_TOKEN }
       : {}),
-    mode: config.BYOK_GRID_DATABASE_MODE,
+    mode: config.BYOK_TABLE_DATABASE_MODE,
     url: config.SQLITE_DATABASE_URL,
   });
   const clickhouse = new ClickHouseProjectionClient(config);

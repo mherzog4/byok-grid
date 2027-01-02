@@ -23,7 +23,9 @@ describe('SQLite database bootstrap', () => {
   afterEach(() => handle?.close());
 
   it('uses an explicit local file default', () => {
-    expect(defaultSqliteDatabaseUrl()).toBe('file:./data/byok-grid.sqlite');
+    expect(
+      defaultSqliteDatabaseUrl('/tmp/byok-table-client-default', () => false)
+    ).toBe('file:./data/byok-table.sqlite');
   });
 
   it('rejects PostgreSQL URLs', () => {

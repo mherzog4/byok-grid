@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   getSqliteGridSnapshot,
   renameSqliteWorkspaceTable,
-} from '@byok-grid/db';
-import { updateTableRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { updateTableRequestSchema } from '@byok-table/domain';
 import { loadGridConnectorColumnReadiness } from '@/lib/grid-connector-readiness';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

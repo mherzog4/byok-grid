@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ensureSqliteLocalUser = vi.fn();
 
-vi.mock('@byok-grid/db', () => ({ ensureSqliteLocalUser }));
+vi.mock('@byok-table/db', () => ({ ensureSqliteLocalUser }));
 vi.mock('./sqlite-database', () => ({ sqliteDb: Symbol('sqlite-db') }));
 
 describe('local workspace owner', () => {

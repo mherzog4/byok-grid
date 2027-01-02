@@ -1,5 +1,5 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { createSqliteHttpWaterfallColumn } from '@byok-grid/db';
+import { createSqliteHttpWaterfallColumn } from '@byok-table/db';
 import { enrichmentErrorResponse } from '@/lib/enrichment-api';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

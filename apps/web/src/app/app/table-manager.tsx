@@ -1,10 +1,10 @@
 'use client';
 
-import type { WorkspaceTableSummary } from '@byok-grid/db';
+import type { WorkspaceTableSummary } from '@byok-table/db';
 import {
   defaultFirstColumnName,
   type EditableInputValueType,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 

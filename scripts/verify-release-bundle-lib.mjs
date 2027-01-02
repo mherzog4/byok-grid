@@ -59,14 +59,14 @@ export async function verifyReleaseBundle({
 
   const releaseConfig = readTrustedJson(join(root, 'release-images.json'));
   const rootPackage = readTrustedJson(join(root, 'package.json'));
-  if (rootPackage?.name !== 'byok-grid' || rootPackage.version !== version) {
+  if (rootPackage?.name !== 'byok-table' || rootPackage.version !== version) {
     fail('The release bundle version does not match the source version.');
   }
   const sdkPackage = readTrustedJson(
     join(root, 'packages/connector-sdk/package.json')
   );
   if (
-    sdkPackage?.name !== '@byok-grid/connector-sdk' ||
+    sdkPackage?.name !== '@byok-table/connector-sdk' ||
     typeof sdkPackage.version !== 'string' ||
     sdkPackage.version.length > 128 ||
     !SEMVER_PATTERN.test(sdkPackage.version)
@@ -74,8 +74,8 @@ export async function verifyReleaseBundle({
     fail('The connector SDK package identity is invalid.');
   }
 
-  const chartName = `byok-grid-${version}.tgz`;
-  const sdkName = `byok-grid-connector-sdk-${sdkPackage.version}.tgz`;
+  const chartName = `byok-table-${version}.tgz`;
+  const sdkName = `byok-table-connector-sdk-${sdkPackage.version}.tgz`;
   const expectedAssets = [
     'IMAGE_DIGESTS.txt',
     'IMAGE_SMOKE.jsonl',

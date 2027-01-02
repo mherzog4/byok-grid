@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
   "images": [
-    { "target": "web", "image": "byok-grid-web" },
+    { "target": "web", "image": "byok-table-web" },
     {
       "target": "workflow-worker",
-      "image": "byok-grid-workflow-worker"
+      "image": "byok-table-workflow-worker"
     },
-    { "target": "migration", "image": "byok-grid-migration" },
-    { "target": "maintenance", "image": "byok-grid-maintenance" },
+    { "target": "migration", "image": "byok-table-migration" },
+    { "target": "maintenance", "image": "byok-table-maintenance" },
     {
       "target": "connector-runner",
-      "image": "byok-grid-connector-runner"
+      "image": "byok-table-connector-runner"
     },
     {
       "target": "airbyte-destination",
-      "image": "byok-grid-airbyte-destination"
+      "image": "byok-table-airbyte-destination"
     },
     {
       "target": "analytics-projector",
-      "image": "byok-grid-analytics-projector"
+      "image": "byok-table-analytics-projector"
     }
   ]
 }

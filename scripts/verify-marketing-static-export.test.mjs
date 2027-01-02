@@ -13,16 +13,16 @@ import test from 'node:test';
 import { verifyMarketingStaticExport } from './verify-marketing-static-export.mjs';
 
 function fixture() {
-  const directory = mkdtempSync(path.join(tmpdir(), 'byok-grid-marketing-'));
+  const directory = mkdtempSync(path.join(tmpdir(), 'byok-table-marketing-'));
   writeFileSync(
     path.join(directory, 'index.html'),
     [
-      '<link rel="canonical" href="https://mattherzog.xyz/byok-grid">',
-      '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
+      '<link rel="canonical" href="https://mattherzog.xyz/byok-table">',
+      '<meta property="og:image" content="https://mattherzog.xyz/byok-table/og.png">',
       '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
       '<script async src="https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB"></script>',
       "<script>gtag('config', 'G-HL9MPBDDRB')</script>",
-      '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
+      '<link rel="stylesheet" href="/byok-table/_next/static/css/app.css">',
     ].join('')
   );
   writeFileSync(
@@ -32,23 +32,23 @@ function fixture() {
   writeFileSync(path.join(directory, '404.html'), 'Not found');
   writeFileSync(
     path.join(directory, 'robots.txt'),
-    'User-Agent: *\nAllow: /\nSitemap: https://mattherzog.xyz/byok-grid/sitemap.xml\n'
+    'User-Agent: *\nAllow: /\nSitemap: https://mattherzog.xyz/byok-table/sitemap.xml\n'
   );
   writeFileSync(
     path.join(directory, 'sitemap.xml'),
-    '<urlset><url><loc>https://mattherzog.xyz/byok-grid</loc></url></urlset>'
+    '<urlset><url><loc>https://mattherzog.xyz/byok-table</loc></url></urlset>'
   );
   writeFileSync(
     path.join(directory, '_headers'),
     `/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()\n`
   );
-  mkdirSync(path.join(directory, 'byok-grid'));
+  mkdirSync(path.join(directory, 'byok-table'));
   writeFileSync(
-    path.join(directory, 'byok-grid', 'index.html'),
+    path.join(directory, 'byok-table', 'index.html'),
     readFileSync(path.join(directory, 'index.html'))
   );
   writeFileSync(
-    path.join(directory, 'byok-grid', 'og.png'),
+    path.join(directory, 'byok-table', 'og.png'),
     Buffer.from('89504e470d0a1a0a', 'hex')
   );
   return directory;
@@ -110,17 +110,17 @@ test('rejects a canonical URL that only contains the expected host as a substrin
     writeFileSync(
       path.join(directory, 'index.html'),
       [
-        '<link rel="canonical" href="https://evil.example/https://mattherzog.xyz/byok-grid">',
-        '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
+        '<link rel="canonical" href="https://evil.example/https://mattherzog.xyz/byok-table">',
+        '<meta property="og:image" content="https://mattherzog.xyz/byok-table/og.png">',
         '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
         '<script async src="https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB"></script>',
         "<script>gtag('config', 'G-HL9MPBDDRB')</script>",
-        '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
+        '<link rel="stylesheet" href="/byok-table/_next/static/css/app.css">',
       ].join('')
     );
     assert.throws(
       () => verifyMarketingStaticExport(directory),
-      /missing \/byok-grid canonical/u
+      /missing \/byok-table canonical/u
     );
   } finally {
     rmSync(directory, { force: true, recursive: true });
@@ -133,10 +133,10 @@ test('rejects an export without the GA4 measurement snippet', () => {
     writeFileSync(
       path.join(directory, 'index.html'),
       [
-        '<link rel="canonical" href="https://mattherzog.xyz/byok-grid">',
-        '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
+        '<link rel="canonical" href="https://mattherzog.xyz/byok-table">',
+        '<meta property="og:image" content="https://mattherzog.xyz/byok-table/og.png">',
         '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
-        '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
+        '<link rel="stylesheet" href="/byok-table/_next/static/css/app.css">',
       ].join('')
     );
     assert.throws(

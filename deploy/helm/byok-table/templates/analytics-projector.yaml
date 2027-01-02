@@ -2,15 +2,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-analytics-projector
+  name: {{ include "byok-table.fullname" . }}-analytics-projector
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
     app.kubernetes.io/component: analytics-projector
 spec:
   replicas: {{ .Values.analyticsProjector.replicaCount }}
   selector:
     matchLabels:
-      {{- include "byok-grid.selectorLabels" (dict "root" . "component" "analytics-projector") | nindent 6 }}
+      {{- include "byok-table.selectorLabels" (dict "root" . "component" "analytics-projector") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -18,9 +18,9 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
         {{- end }}
       labels:
-        {{- include "byok-grid.selectorLabels" (dict "root" . "component" "analytics-projector") | nindent 8 }}
+        {{- include "byok-table.selectorLabels" (dict "root" . "component" "analytics-projector") | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "byok-grid.serviceAccountName" (list . "analyticsProjector") }}
+      serviceAccountName: {{ include "byok-table.serviceAccountName" (list . "analyticsProjector") }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.analyticsProjector.terminationGracePeriodSeconds }}
       securityContext:
@@ -36,7 +36,7 @@ spec:
       {{- end }}
       containers:
         - name: analytics-projector
-          image: {{ include "byok-grid.image" (list . "analyticsProjector") | quote }}
+          image: {{ include "byok-table.image" (list . "analyticsProjector") | quote }}
           imagePullPolicy: {{ .Values.analyticsProjector.image.pullPolicy }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -44,23 +44,23 @@ spec:
               drop: ["ALL"]
             readOnlyRootFilesystem: true
           env:
-            - name: BYOK_GRID_DATABASE_MODE
+            - name: BYOK_TABLE_DATABASE_MODE
               value: remote
             - name: SQLITE_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.sqliteDatabaseUrl }}
             - name: SQLITE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.sqliteAuthToken }}
                   optional: true
             - name: CLICKHOUSE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.clickhousePassword }}
             - name: CLICKHOUSE_URL
               value: {{ .Values.analyticsProjector.clickhouse.url | quote }}

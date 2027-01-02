@@ -2,4 +2,4 @@ export {
   guardedEgressDispatcher as egressDispatcher,
   guardedEgressFetch as egressFetch,
   isBlockedEgressAddress,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';

@@ -6,17 +6,17 @@ import {
   loadSandboxConnectorRegistry,
   projectConnectorCapability,
   type ConnectorInputField,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   createSqliteConnectorActionColumn,
   listSqliteConnectorInstalls,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   connectorActionInputBindingSchema,
   connectorIdentifierSchema,
   entityIdSchema,
   type ConnectorActionInputBinding,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { enrichmentErrorResponse } from '@/lib/enrichment-api';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

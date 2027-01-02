@@ -113,7 +113,7 @@ export function verifyCommunitySources(sources) {
       issues,
       filename,
       source,
-      /I agree to follow \[the Code of Conduct\]\(https:\/\/github\.com\/mherzog4\/byok-grid\/blob\/main\/CODE_OF_CONDUCT\.md\)\./u,
+      /I agree to follow \[the Code of Conduct\]\(https:\/\/github\.com\/mherzog4\/byok-table\/blob\/main\/CODE_OF_CONDUCT\.md\)\./u,
       'linked Code of Conduct acknowledgement'
     );
 
@@ -148,14 +148,14 @@ export function verifyCommunitySources(sources) {
     issues,
     '.github/ISSUE_TEMPLATE/config.yml',
     config,
-    'https://github.com/mherzog4/byok-grid/security/advisories/new',
+    'https://github.com/mherzog4/byok-table/security/advisories/new',
     'private security-reporting link'
   );
   requireText(
     issues,
     '.github/ISSUE_TEMPLATE/config.yml',
     config,
-    'https://github.com/mherzog4/byok-grid/blob/main/SUPPORT.md',
+    'https://github.com/mherzog4/byok-table/blob/main/SUPPORT.md',
     'support-policy link'
   );
 

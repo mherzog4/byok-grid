@@ -4,7 +4,7 @@ import {
   gridSearchQuerySchema,
   type CellValue,
   type ConnectorRunMode,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   and,
   asc,

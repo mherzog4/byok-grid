@@ -1,6 +1,6 @@
 'use client';
 
-import type { CsvImportSummary } from '@byok-grid/db';
+import type { CsvImportSummary } from '@byok-table/db';
 import { type FormEvent, useEffect, useState } from 'react';
 
 export function CsvImportPanel({

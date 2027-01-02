@@ -13,8 +13,8 @@ import {
   writeSqliteGridCell,
   type SqliteClaimedWorkflowStep,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
-import { workflowRuns } from '@byok-grid/db/sqlite/schema';
+} from '@byok-table/db';
+import { workflowRuns } from '@byok-table/db/sqlite/schema';
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

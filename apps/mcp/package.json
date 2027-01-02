@@ -1,11 +1,13 @@
 {
-  "name": "@byok-grid/mcp",
+  "name": "@byok-table/mcp",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "MCP server and CLI for a running byok-grid. Agents use the same preview, digest, ceiling, and budget checks as the UI.",
+  "description": "MCP server and CLI for a running byok-table. Agents use the same preview, digest, ceiling, and budget checks as the UI.",
   "license": "MIT",
   "bin": {
+    "byok-table": "./src/cli.ts",
+    "byok-table-mcp": "./src/server.ts",
     "byok-grid": "./src/cli.ts",
     "byok-grid-mcp": "./src/server.ts"
   },

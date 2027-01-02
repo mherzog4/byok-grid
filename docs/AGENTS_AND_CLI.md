@@ -26,7 +26,7 @@ Start the app (`npm run dev:workflows`), then add the server to your MCP client:
     "byok-grid": {
       "command": "npx",
       "args": ["tsx", "apps/mcp/src/server.ts"],
-      "env": { "BYOK_GRID_URL": "http://localhost:3000" }
+      "env": { "BYOK_TABLE_URL": "http://localhost:3000" }
     }
   }
 }
@@ -40,8 +40,8 @@ Tools: `list_workspaces`, `list_tables`, `read_table`, `add_row`,
 ## CLI
 
 ```sh
-npm run cli --workspace=@byok-grid/mcp -- workspaces
-npm run cli --workspace=@byok-grid/mcp -- run --workspace <id> --table <id> --column <id> --limit 5
+npm run cli --workspace=@byok-table/mcp -- workspaces
+npm run cli --workspace=@byok-table/mcp -- run --workspace <id> --table <id> --column <id> --limit 5
 ```
 
 `run` prints the preview and asks before it starts. It starts only the rows
@@ -89,7 +89,7 @@ start at 00:00 UTC. Budgets apply in the SQLite runtime (`apps/workflow-worker`)
 ## AI providers
 
 Built in: OpenAI, Anthropic, OpenRouter, and an optional local model.
-Set `BYOK_GRID_LOCAL_MODEL_URL` (for example `http://127.0.0.1:11434/v1`) to
+Set `BYOK_TABLE_LOCAL_MODEL_URL` (for example `http://127.0.0.1:11434/v1`) to
 enable the local model. Only that origin is reachable, and only for that
 connector. The other connectors keep the private-network block. Restart the
 web app and the worker after you change the variable.
@@ -153,7 +153,7 @@ about the current table.
 The column catalog shows the origin of each connector: built in, or community
 with its version, publisher keys, and artifact digest. Community connectors
 come only from the signed registry that the operator sets in
-`BYOK_GRID_CONNECTOR_REGISTRY_PATH`, and they appear after a workspace admin
+`BYOK_TABLE_CONNECTOR_REGISTRY_PATH`, and they appear after a workspace admin
 installs them from the marketplace.
 
 ## Marketplace

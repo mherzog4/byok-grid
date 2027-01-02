@@ -77,7 +77,7 @@ Verify a downloaded chart or SDK package against the repository identity:
 
 ```text
 gh attestation verify byok-grid-0.1.0-rc.2.tgz \
-  --repo mherzog4/byok-grid
+  --repo mherzog4/byok-table
 ```
 
 Verify a GHCR image at the exact digest recorded in `IMAGE_DIGESTS.txt` and fetch
@@ -85,8 +85,8 @@ its registry-linked bundle:
 
 ```text
 gh attestation verify \
-  oci://ghcr.io/mherzog4/byok-grid-web@sha256:REPLACE_WITH_DIGEST \
-  --repo mherzog4/byok-grid \
+  oci://ghcr.io/mherzog4/byok-table-web@sha256:REPLACE_WITH_DIGEST \
+  --repo mherzog4/byok-table \
   --bundle-from-oci
 ```
 
@@ -106,7 +106,7 @@ passes. It sets the five chart-owned repositories and digests and clears any
 tag values so Helm cannot render an ambiguous image reference:
 
 ```text
-helm template byok-grid ./byok-grid-0.1.0-rc.2.tgz \
+helm template byok-grid ./byok-table-0.1.0-rc.2.tgz \
   --namespace byok-grid \
   --values values.production.yaml \
   --values values.digests.yaml

@@ -9,7 +9,7 @@ const requiredHeaders = [
   'Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()',
 ];
 
-const defaultCanonicalUrl = 'https://mattherzog.xyz/byok-grid';
+const defaultCanonicalUrl = 'https://mattherzog.xyz/byok-table';
 
 function firstCapture(text, pattern) {
   return text.match(pattern)?.[1];
@@ -53,17 +53,17 @@ export function verifyMarketingStaticExport(outputDirectory) {
   if (
     !canonical ||
     canonical.protocol !== 'https:' ||
-    canonical.pathname !== '/byok-grid' ||
+    canonical.pathname !== '/byok-table' ||
     !index.includes('application/ld+json') ||
     !index.includes('FAQPage') ||
-    !index.includes('"/byok-grid/') ||
+    !index.includes('"/byok-table/') ||
     !index.includes(
       'https://www.googletagmanager.com/gtag/js?id=G-HL9MPBDDRB'
     ) ||
     !index.includes("gtag('config', 'G-HL9MPBDDRB')")
   ) {
     throw new Error(
-      'Marketing HTML is missing /byok-grid canonical, JSON-LD, GA4 measurement, or asset metadata.'
+      'Marketing HTML is missing /byok-table canonical, JSON-LD, GA4 measurement, or asset metadata.'
     );
   }
 
@@ -98,19 +98,19 @@ export function verifyMarketingStaticExport(outputDirectory) {
     canonicalUrl !== defaultCanonicalUrl
   ) {
     throw new Error(
-      'Marketing HTML canonical URL must default to https://mattherzog.xyz/byok-grid.'
+      'Marketing HTML canonical URL must default to https://mattherzog.xyz/byok-table.'
     );
   }
 
-  const nestedIndex = path.join(outputDirectory, 'byok-grid', 'index.html');
+  const nestedIndex = path.join(outputDirectory, 'byok-table', 'index.html');
   const nestedOpenGraphImage = path.join(
     outputDirectory,
-    'byok-grid',
+    'byok-table',
     'og.png'
   );
   if (!existsSync(nestedIndex) || !existsSync(nestedOpenGraphImage)) {
     throw new Error(
-      'Marketing static export is missing the /byok-grid host tree.'
+      'Marketing static export is missing the /byok-table host tree.'
     );
   }
 

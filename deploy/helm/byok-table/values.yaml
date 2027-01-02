@@ -6,11 +6,11 @@ imagePullSecrets: []
 app:
   # Optional canonical origin used for unsafe API mutation checks behind a
   # reverse proxy. Do not include a path.
-  publicUrl: https://byok-grid.example.com
+  publicUrl: https://byok-table.example.com
 
 secrets:
   # Production operators should provision this Secret from their secret manager.
-  existingSecret: byok-grid-secrets
+  existingSecret: byok-table-secrets
   create: false
   values:
     sqliteDatabaseUrl: ''
@@ -23,8 +23,8 @@ secrets:
   keys:
     sqliteDatabaseUrl: sqlite-database-url
     sqliteAuthToken: sqlite-auth-token
-    masterKey: byok-grid-master-key
-    additionalMasterKeys: byok-grid-additional-master-keys
+    masterKey: byok-table-master-key
+    additionalMasterKeys: byok-table-additional-master-keys
     hatchetClientToken: hatchet-client-token
     connectorRunnerSharedSecret: connector-runner-shared-secret
     clickhousePassword: clickhouse-password
@@ -45,7 +45,7 @@ web:
   terminationGracePeriodSeconds: 45
   preStopSleepSeconds: 10
   image:
-    repository: ghcr.io/mherzog4/byok-grid-web
+    repository: ghcr.io/mherzog4/byok-table-web
     pullPolicy: IfNotPresent
     tag: ''
     digest: ''
@@ -76,7 +76,7 @@ worker:
   replicaCount: 1
   terminationGracePeriodSeconds: 90
   image:
-    repository: ghcr.io/mherzog4/byok-grid-workflow-worker
+    repository: ghcr.io/mherzog4/byok-table-workflow-worker
     pullPolicy: IfNotPresent
     tag: ''
     digest: ''
@@ -107,7 +107,7 @@ migration:
   # If set, this ServiceAccount must exist before Helm runs pre-install hooks.
   serviceAccountName: ''
   image:
-    repository: ghcr.io/mherzog4/byok-grid-migration
+    repository: ghcr.io/mherzog4/byok-table-migration
     pullPolicy: IfNotPresent
     tag: ''
     digest: ''
@@ -126,7 +126,7 @@ connectorRunner:
   terminationGracePeriodSeconds: 60
   preStopSleepSeconds: 5
   image:
-    repository: ghcr.io/mherzog4/byok-grid-connector-runner
+    repository: ghcr.io/mherzog4/byok-table-connector-runner
     pullPolicy: IfNotPresent
     tag: ''
     digest: ''
@@ -152,7 +152,7 @@ analyticsProjector:
   replicaCount: 1
   terminationGracePeriodSeconds: 60
   image:
-    repository: ghcr.io/mherzog4/byok-grid-analytics-projector
+    repository: ghcr.io/mherzog4/byok-table-analytics-projector
     pullPolicy: IfNotPresent
     tag: ''
     digest: ''
@@ -180,7 +180,7 @@ ingress:
   className: ''
   annotations: {}
   hosts:
-    - host: byok-grid.example.com
+    - host: byok-table.example.com
       paths:
         - path: /
           pathType: Prefix

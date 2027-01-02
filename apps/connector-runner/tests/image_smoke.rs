@@ -2,7 +2,7 @@ use std::process::Command;
 
 #[test]
 fn emits_the_side_effect_free_release_image_marker() {
-    let output = Command::new(env!("CARGO_BIN_EXE_byok-grid-connector-runner"))
+    let output = Command::new(env!("CARGO_BIN_EXE_byok-table-connector-runner"))
         .arg("--image-smoke")
         .env_clear()
         .output()

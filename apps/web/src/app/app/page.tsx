@@ -19,12 +19,12 @@ import {
   listSqliteWorkflows,
   listSqliteWorkspaceTables,
   previewSqliteWorkspacePurge,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   listConnectorCapabilities,
   loadSandboxConnectorRegistry,
   summarizeInstalledSandboxConnectors,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   projectConnectorColumnReadiness,
   projectConnectorReadiness,

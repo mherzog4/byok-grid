@@ -16,13 +16,13 @@ import {
   selectSqliteWorkflowRowBatch,
   webhookDeliveries,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   simulateWorkflowGraph,
   templateBundleSchema,
   type WorkflowSimulationRow,
-} from '@byok-grid/domain';
-import { parseMasterKeyRing } from '@byok-grid/security';
+} from '@byok-table/domain';
+import { parseMasterKeyRing } from '@byok-table/security';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

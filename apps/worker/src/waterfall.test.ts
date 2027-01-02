@@ -1,5 +1,5 @@
-import { ConnectorError } from '@byok-grid/connectors';
-import type { HttpWaterfallRunPlan } from '@byok-grid/domain';
+import { ConnectorError } from '@byok-table/connectors';
+import type { HttpWaterfallRunPlan } from '@byok-table/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { executeWaterfallPlan } from './waterfall';
 

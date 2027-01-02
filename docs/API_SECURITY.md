@@ -1,6 +1,6 @@
 # API transport security
 
-BYOK Grid validates domain payloads with strict schemas, but schema validation
+BYOK Table validates domain payloads with strict schemas, but schema validation
 happens only after transport bytes arrive. Every product Route Handler reads
 JSON through the bounded reader in `apps/web/src/lib/request-body.ts` instead of
 calling the unbounded App Router `request.json()` helper.
@@ -28,7 +28,7 @@ those product contracts would make valid data impossible to save.
 
 The Next.js Proxy matches the complete `/api/*` surface. `GET`, `HEAD`, and
 `OPTIONS` pass through. Every other method rejects cross-site Fetch Metadata or
-an `Origin` that differs from `BYOK_GRID_PUBLIC_URL`. When that optional setting
+an `Origin` that differs from `BYOK_TABLE_PUBLIC_URL`. When that optional setting
 is empty, local clones use the request origin. A same-origin `Referer` is the
 fallback when `Origin` is absent.
 
@@ -37,21 +37,21 @@ an unsafe request with no browser provenance passes to the route, where its
 Bearer token, content type, payload, and idempotency key are still validated.
 The application does not enable cross-origin resource sharing.
 
-`BYOK_GRID_PUBLIC_URL`, when set, must contain only an HTTP(S) scheme, hostname,
+`BYOK_TABLE_PUBLIC_URL`, when set, must contain only an HTTP(S) scheme, hostname,
 and optional port. Public deployments require HTTPS. A path, credentials,
 query, or fragment makes readiness fail. The reverse proxy must preserve
 `Origin`, `Referer`, and `Sec-Fetch-*` request headers.
 
 ## Local access model
 
-BYOK Grid has no signup, sign-in, session cookie, or invitation API. A stable
+BYOK Table has no signup, sign-in, session cookie, or invitation API. A stable
 local owner is provisioned in SQLite and every workspace query remains scoped
 to that owner. This preserves repository and foreign-key integrity; it is not a
 remote-user authentication boundary.
 
 Keep development on loopback. Any installation exposed beyond a trusted device
 or private network must sit behind an operator-controlled VPN,
-identity-aware proxy, or equivalent ingress policy. BYOK Grid does not consume
+identity-aware proxy, or equivalent ingress policy. BYOK Table does not consume
 upstream identity headers and should not be exposed as an unauthenticated public
 SaaS service.
 

@@ -1,4 +1,4 @@
-# Self-hosting BYOK Grid
+# Self-hosting BYOK Table
 
 The repository ships production-shaped images for the Next.js control plane and
 Node.js workflow worker. The root Compose file is a **single-node evaluation
@@ -10,7 +10,7 @@ not part of the default profile.
 
 Prerequisites are Docker Compose and a copied `.env.example` at `.env`.
 
-1. Generate a unique local `BYOK_GRID_MASTER_KEY` as described in
+1. Generate a unique local `BYOK_TABLE_MASTER_KEY` as described in
    `.env.example`.
 2. Run `npm run self-host:up`.
 3. Wait for `sqlite-migrate` to complete, then open
@@ -34,7 +34,7 @@ The local driver is the supported default. To evaluate the Hatchet adapter,
 set `WORKFLOW_EXECUTION_DRIVER=hatchet`, run `npm run infra:up`, copy the
 development token from Hatchet into `.env`, and then run
 `npm run self-host:up`. The `hatchet` Compose profile contains Hatchet and its
-private PostgreSQL database; BYOK Grid never reads or writes that database.
+private PostgreSQL database; BYOK Table never reads or writes that database.
 The bundled Hatchet image has authentication disabled and is for local adapter
 testing only.
 
@@ -67,11 +67,11 @@ environment evidence.
 Build either runtime directly from the repository root:
 
 ```text
-docker build --target web -t byok-grid-web .
-docker build --target workflow-worker -t byok-grid-workflow-worker .
-docker build --target migration -t byok-grid-migration .
-docker build --target maintenance -t byok-grid-maintenance .
-docker build --target connector-runner -t byok-grid-connector-runner .
+docker build --target web -t byok-table-web .
+docker build --target workflow-worker -t byok-table-workflow-worker .
+docker build --target migration -t byok-table-migration .
+docker build --target maintenance -t byok-table-maintenance .
+docker build --target connector-runner -t byok-table-connector-runner .
 ```
 
 The Dockerfile uses a digest-pinned Node 24.23.0 image, the repository-declared
@@ -90,7 +90,7 @@ integration from the shared SQLite store. The web and workflow-worker runtimes
 receive the same deployment master key: the web control plane encrypts
 credentials when they are saved, and credential-bearing nodes decrypt them only
 at execution time. During a planned rotation they must also receive the same
-bounded `BYOK_GRID_ADDITIONAL_MASTER_KEYS` Secret. Follow the complete overlap,
+bounded `BYOK_TABLE_ADDITIONAL_MASTER_KEYS` Secret. Follow the complete overlap,
 plan, apply, verification, and backup-key retirement sequence in the
 [master-key rotation guide](MASTER_KEY_ROTATION.md); replacing the current key
 without that overlap can make existing workspace credentials unreadable.
@@ -105,7 +105,7 @@ interval; source credentials and encrypted page cursors never enter Hatchet
 when that adapter is enabled.
 
 The web UI uses same-origin requests, so the image contains no operator URL.
-Set the optional canonical runtime origin through `BYOK_GRID_PUBLIC_URL` when a
+Set the optional canonical runtime origin through `BYOK_TABLE_PUBLIC_URL` when a
 reverse proxy changes the origin visible to Next.js. It must contain only
 scheme, host, and optional port. Compose defaults it to
 `http://localhost:3000`; direct local development can leave it empty. Database
@@ -114,7 +114,7 @@ origins must never be passed as image build arguments.
 
 ## Access boundary
 
-BYOK Grid is a single-user, fork-first application. It does not ship signup,
+BYOK Table is a single-user, fork-first application. It does not ship signup,
 sign-in, sessions, invitations, or password recovery. Keep local development on
 loopback. Before exposing an installation beyond a trusted device or private
 network, place it behind an operator-controlled boundary such as a VPN,
@@ -133,9 +133,9 @@ defaults:
 - the default SQLite-native execution driver on the same active host as the
   local database, or an authenticated release-pinned Hatchet endpoint when the
   optional adapter is intentionally enabled;
-- unique `BYOK_GRID_MASTER_KEY` and `BYOK_GRID_MASTER_KEY_ID` values from a
+- unique `BYOK_TABLE_MASTER_KEY` and `BYOK_TABLE_MASTER_KEY_ID` values from a
   secret manager, plus an optional
-  secret-managed `BYOK_GRID_ADDITIONAL_MASTER_KEYS` overlap set used only
+  secret-managed `BYOK_TABLE_ADDITIONAL_MASTER_KEYS` overlap set used only
   during documented rotation;
 - HTTPS termination with the canonical public URL configured consistently;
 - an operator-controlled access boundary before any non-loopback exposure;
@@ -146,7 +146,7 @@ defaults:
   nonce-bearing HTML for reuse across requests;
 - preservation of the application-generated response `X-Request-ID` in ingress
   access logs and client responses, without copying caller-supplied correlation
-  values into the private `X-BYOK-Grid-Request-ID` header or logging request
+  values into the private `X-BYOK-Table-Request-ID` header or logging request
   bodies, raw queries, cookies, authorization headers, or credentials;
 - private-network egress denial, DNS controls, and provider allowlisting around
   the worker as defense in depth;
@@ -182,12 +182,12 @@ source.
 
 Run SQLite migrations as a one-shot release job with `SQLITE_DATABASE_URL` and,
 for remote libSQL, `SQLITE_AUTH_TOKEN`. The web container needs those values,
-`BYOK_GRID_MASTER_KEY`, `BYOK_GRID_MASTER_KEY_ID`, optional
-`BYOK_GRID_ADDITIONAL_MASTER_KEYS`, and an optional `BYOK_GRID_PUBLIC_URL`
+`BYOK_TABLE_MASTER_KEY`, `BYOK_TABLE_MASTER_KEY_ID`, optional
+`BYOK_TABLE_ADDITIONAL_MASTER_KEYS`, and an optional `BYOK_TABLE_PUBLIC_URL`
 behind a reverse proxy.
 The workflow worker needs the same SQLite and BYOK encryption-key settings.
 Hatchet client settings are required only when
-`WORKFLOW_EXECUTION_DRIVER=hatchet`. No BYOK Grid runtime needs PostgreSQL
+`WORKFLOW_EXECUTION_DRIVER=hatchet`. No BYOK Table runtime needs PostgreSQL
 credentials.
 
 Set `AUTOMATIC_RUN_MAX_PER_ROW_CHANGE` and
@@ -226,7 +226,7 @@ The application exposes workspace-scoped online revocation for verified
 publisher keys, connector IDs, versions, and artifact digests. It supplements
 deployment controls; it does not change which registry signatures are trusted.
 For a globally compromised publisher, remove the key from
-`BYOK_GRID_CONNECTOR_TRUST_KEYS`, review or remove the registry, and restart the
+`BYOK_TABLE_CONNECTOR_TRUST_KEYS`, review or remove the registry, and restart the
 web, worker, and runner. During planned dual-signature rotation, workspace
 publisher revocation blocks execution only after every verified co-signer is
 revoked; an artifact block is the immediate exact-code kill switch.
@@ -254,7 +254,7 @@ aggregation, discovery, and alert starting points.
 
 ## Production Kubernetes
 
-The vendor-neutral Helm chart in `deploy/helm/byok-grid` preserves the separate
+The vendor-neutral Helm chart in `deploy/helm/byok-table` preserves the separate
 web, worker, and migration identities and supports the optional runner and
 analytics projector without bundling their external data services. See the
 [`Kubernetes deployment guide`](KUBERNETES.md) for the Secret contract,

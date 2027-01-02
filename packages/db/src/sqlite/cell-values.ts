@@ -1,4 +1,4 @@
-import { cellValueSchema, type CellValue } from '@byok-grid/domain';
+import { cellValueSchema, type CellValue } from '@byok-table/domain';
 import { cells } from './schema';
 
 export function serializeSqliteCellValue(value: CellValue) {

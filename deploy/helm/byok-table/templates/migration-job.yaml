@@ -1,9 +1,9 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "byok-grid.fullname" . }}-migrate-{{ .Release.Revision }}
+  name: {{ include "byok-table.fullname" . }}-migrate-{{ .Release.Revision }}
   labels:
-    {{- include "byok-grid.labels" . | nindent 4 }}
+    {{- include "byok-table.labels" . | nindent 4 }}
     app.kubernetes.io/component: migration
   annotations:
     helm.sh/hook: pre-install,pre-upgrade
@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "byok-grid.selectorLabels" (dict "root" . "component" "migration") | nindent 8 }}
+        {{- include "byok-table.selectorLabels" (dict "root" . "component" "migration") | nindent 8 }}
     spec:
       restartPolicy: Never
       {{- with .Values.migration.serviceAccountName }}
@@ -38,7 +38,7 @@ spec:
       {{- end }}
       containers:
         - name: migrate
-          image: {{ include "byok-grid.image" (list . "migration") | quote }}
+          image: {{ include "byok-table.image" (list . "migration") | quote }}
           imagePullPolicy: {{ .Values.migration.image.pullPolicy }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -46,17 +46,17 @@ spec:
               drop: ["ALL"]
             readOnlyRootFilesystem: true
           env:
-            - name: BYOK_GRID_DATABASE_MODE
+            - name: BYOK_TABLE_DATABASE_MODE
               value: remote
             - name: SQLITE_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.sqliteDatabaseUrl }}
             - name: SQLITE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "byok-grid.secretName" . }}
+                  name: {{ include "byok-table.secretName" . }}
                   key: {{ .Values.secrets.keys.sqliteAuthToken }}
                   optional: true
           resources:

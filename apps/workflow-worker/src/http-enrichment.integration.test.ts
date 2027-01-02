@@ -1,4 +1,4 @@
-import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+import { builtInHttpConnectorIdentity } from '@byok-table/connectors/catalog';
 import {
   createSqliteGridRow,
   createSqliteHttpEnrichmentColumn,
@@ -9,8 +9,8 @@ import {
   writeSqliteGridCell,
   type SqliteDatabase,
   type SqliteDatabaseHandle,
-} from '@byok-grid/db';
-import { cellRuns, cells } from '@byok-grid/db/sqlite/schema';
+} from '@byok-table/db';
+import { cellRuns, cells } from '@byok-table/db/sqlite/schema';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
@@ -24,9 +24,9 @@ const testState = vi.hoisted(() => ({
 
 vi.mock('./config', () => ({
   workflowWorkerConfig: {
-    BYOK_GRID_ADDITIONAL_MASTER_KEYS: undefined,
-    BYOK_GRID_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
-    BYOK_GRID_MASTER_KEY_ID: 'test-v1',
+    BYOK_TABLE_ADDITIONAL_MASTER_KEYS: undefined,
+    BYOK_TABLE_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
+    BYOK_TABLE_MASTER_KEY_ID: 'test-v1',
     CONNECTOR_RUNNER_SHARED_SECRET: undefined,
     CONNECTOR_RUNNER_URL: undefined,
   },
@@ -37,9 +37,9 @@ vi.mock('./database', () => ({
     return testState.workflowDb;
   },
 }));
-vi.mock('@byok-grid/connectors', async (importOriginal) => {
+vi.mock('@byok-table/connectors', async (importOriginal) => {
   const connectors =
-    await importOriginal<typeof import('@byok-grid/connectors')>();
+    await importOriginal<typeof import('@byok-table/connectors')>();
   return {
     ...connectors,
     guardedEgressFetch: vi.fn(

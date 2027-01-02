@@ -1,4 +1,4 @@
-import { isLlmTextConnector } from '@byok-grid/domain';
+import { isLlmTextConnector } from '@byok-table/domain';
 import { z } from 'zod';
 
 const meteredTextOutputSchema = z.object({

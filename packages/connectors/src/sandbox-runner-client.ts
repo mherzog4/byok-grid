@@ -7,7 +7,7 @@ import {
   type SandboxConnectorInvocation,
   sandboxConnectorResultSchema,
   sandboxHttpContinuationFitsInvocation,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 import { z } from 'zod';
 import { sandboxJsonSchemaMatches } from './sandbox-schema';
 
@@ -292,6 +292,12 @@ export async function observeSandboxRunnerHealth(
   try {
     const response = await runnerFetch(new URL('/v1/health', runner.url), {
       headers: {
+        'x-byok-table-signature': signSandboxRunnerRequest(
+          runner.sharedSecret,
+          timestamp,
+          ''
+        ),
+        'x-byok-table-timestamp': String(timestamp),
         'x-byok-grid-signature': signSandboxRunnerRequest(
           runner.sharedSecret,
           timestamp,
@@ -350,6 +356,12 @@ async function invokeRunner(
       body,
       headers: {
         'content-type': 'application/json',
+        'x-byok-table-signature': signSandboxRunnerRequest(
+          runner.sharedSecret,
+          timestamp,
+          body
+        ),
+        'x-byok-table-timestamp': String(timestamp),
         'x-byok-grid-signature': signSandboxRunnerRequest(
           runner.sharedSecret,
           timestamp,

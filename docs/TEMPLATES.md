@@ -4,7 +4,7 @@ A template bundle is a versioned, provider-neutral document for tables, saved vi
 
 ## Safety contract
 
-A bundle has `schemaVersion: 1` and `kind: "byok-grid.template"`. All resource IDs and references are bundle-local UUIDs. An importer must allocate new workspace UUIDs and rewrite every table, column, row, view, workflow, node, edge, formula, filter, and mapping reference.
+A bundle has `schemaVersion: 1` and `kind: "byok-table.template" (legacy kind "byok-grid.template" is still accepted)`. All resource IDs and references are bundle-local UUIDs. An importer must allocate new workspace UUIDs and rewrite every table, column, row, view, workflow, node, edge, formula, filter, and mapping reference.
 
 Connector columns refer to a connector requirement with `requirementId`. They never contain a workspace `credentialId`. Credentials are selected from the BYOK vault during import readiness review.
 
@@ -85,7 +85,7 @@ POST /api/workspaces/:workspaceId/template-imports
 
 Preview accepts the selected Hunter and OpenAI credential IDs and makes no database changes. Apply requires the returned digest, installs all resources in one immediate transaction, and returns the draft workflow plus source, matched, and rejected table links. It never publishes or starts a run.
 
-For code-level seeding or controlled exports, use `previewSqliteTemplateImport`, `applySqliteTemplateImport`, and `exportSqliteTemplateBundle` from `@byok-grid/db`. Export requires explicit table and workflow IDs and omits all workspace rows because SQLite does not persist synthetic-row provenance.
+For code-level seeding or controlled exports, use `previewSqliteTemplateImport`, `applySqliteTemplateImport`, and `exportSqliteTemplateBundle` from `@byok-table/db`. Export requires explicit table and workflow IDs and omits all workspace rows because SQLite does not persist synthetic-row provenance.
 
 ## Simulate before publish
 
@@ -99,7 +99,7 @@ Run the published version. The trigger view initially selects four rows. One bas
 - four OpenAI Responses API requests;
 - 128 configured maximum output tokens across OpenAI requests.
 
-The workflow runner permits two retries after the first step attempt. Hunter rate-limit and upstream failures are retryable, so the current worst case is 12 Hunter request attempts. OpenAI request failures are terminal under the current connector policy, so its current worst case remains four attempts. Input token usage depends on each enrichment payload. A provider can charge for an ambiguous request that fails before BYOK Grid receives a clear result.
+The workflow runner permits two retries after the first step attempt. Hunter rate-limit and upstream failures are retryable, so the current worst case is 12 Hunter request attempts. OpenAI request failures are terminal under the current connector policy, so its current worst case remains four attempts. Input token usage depends on each enrichment payload. A provider can charge for an ambiguous request that fails before BYOK Table receives a clear result.
 
 ## Inspect
 
@@ -153,7 +153,7 @@ This explicit confirmation prevents a sample template from sending data outside 
 - Connector: `hunter` version `1.2.0`.
 - Action: `domain_search`.
 - Boundary: one Domain Search request per selected row, with `limit: 1`.
-- Evidence: inspect the cell-run outcome, connector manifest identity, and the labeled request-attempt count. Hunter does not expose billable credit units in this response, so BYOK Grid does not invent them.
+- Evidence: inspect the cell-run outcome, connector manifest identity, and the labeled request-attempt count. Hunter does not expose billable credit units in this response, so BYOK Table does not invent them.
 - References: [Hunter API documentation](https://hunter.io/api-documentation/v2), [Hunter API credit guide](https://help.hunter.io/en/articles/1970956-hunter-api), and [Hunter pricing](https://hunter.io/pricing/).
 
 Hunter credit rules depend on the account plan and can change. Check the current guide before a run.

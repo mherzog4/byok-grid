@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   previewSqliteWorkspacePurge,
   purgeSqliteWorkspace,
-} from '@byok-grid/db';
-import { workspacePurgeRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { workspacePurgeRequestSchema } from '@byok-table/domain';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { workspacePurgeErrorResponse } from '@/lib/workspace-purge-api';

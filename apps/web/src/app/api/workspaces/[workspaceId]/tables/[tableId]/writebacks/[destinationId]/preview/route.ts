@@ -1,4 +1,4 @@
-import { previewSqliteWritebackDelivery } from '@byok-grid/db';
+import { previewSqliteWritebackDelivery } from '@byok-table/db';
 import { getApiUser } from '@/lib/grid-api';
 import { writebackErrorResponse } from '@/lib/writeback-api';
 import { sqliteDb } from '@/lib/sqlite-database';

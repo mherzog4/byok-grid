@@ -2,7 +2,7 @@
 
 Stable promotion requires a versioned, machine-verifiable manifest at
 `docs/evidence/<stable-version>-production.json`. The stable release certifies
-the product BYOK Grid ships by default: a fork-first, single-node Next.js
+the product BYOK Table ships by default: a fork-first, single-node Next.js
 application with the SQLite-native workflow worker. It does not require a
 maintainer to operate Kubernetes, Hatchet, remote libSQL, Airbyte, ClickHouse,
 or a public SaaS deployment.
@@ -31,7 +31,7 @@ The exact promotion-only path set is:
 
 - `package.json`;
 - root entries in `package-lock.json`;
-- `deploy/helm/byok-grid/Chart.yaml`;
+- `deploy/helm/byok-table/Chart.yaml`;
 - `docs/evidence/<stable-version>-production.json`;
 - `docs/PRODUCTION_READINESS.md`;
 - `docs/releases/v<stable-version>.md`; and

@@ -1,6 +1,6 @@
 'use client';
 
-import { workflowNodePorts } from '@byok-grid/domain';
+import { workflowNodePorts } from '@byok-table/domain';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   workflowPortAriaLabel,

@@ -5,6 +5,7 @@ import {
   createContentSecurityPolicyNonce,
 } from './lib/content-security-policy';
 import { enforceApiMutationOrigin } from './lib/request-origin';
+import { readBrandedEnvironmentValue } from '@byok-table/domain';
 import {
   createRequestId,
   INTERNAL_REQUEST_ID_HEADER,
@@ -28,7 +29,8 @@ export function proxy(request: NextRequest): Response {
   ) {
     const rejection = enforceApiMutationOrigin(
       request,
-      process.env.BYOK_GRID_PUBLIC_URL || request.nextUrl.origin
+      readBrandedEnvironmentValue(process.env, 'PUBLIC_URL') ||
+        request.nextUrl.origin
     );
     if (rejection) {
       rejection.headers.set('content-security-policy', contentSecurityPolicy);

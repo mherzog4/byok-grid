@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   createSqliteWebhookDestination,
   listSqliteWebhookDestinations,
-} from '@byok-grid/db';
-import { webhookDestinationRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { webhookDestinationRequestSchema } from '@byok-table/domain';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { webhookErrorResponse } from '@/lib/webhook-api';

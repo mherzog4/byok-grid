@@ -1,6 +1,6 @@
 # SQLite backup and restore
 
-BYOK Grid treats a restore drill—not the existence of a copied file—as proof of
+BYOK Table treats a restore drill—not the existence of a copied file—as proof of
 recoverability. Local SQLite deployments use the repository backup CLI. Remote
 `libsql://` deployments must use their libSQL service's snapshot/export system
 and exercise an equivalent isolated restore.
@@ -11,13 +11,13 @@ Set `SQLITE_DATABASE_URL` to the same absolute `file:` URL used by the running
 application, then choose a new output path:
 
 ```text
-SQLITE_DATABASE_URL=file:/srv/byok-grid/data/byok-grid.sqlite \
-  npm run db:backup -- /srv/byok-grid/backups/byok-grid-2026-08-03.sqlite
+SQLITE_DATABASE_URL=file:/srv/byok-table/data/byok-table.sqlite \
+  npm run db:backup -- /srv/byok-table/backups/byok-table-2026-08-03.sqlite
 ```
 
 The command uses SQLite's online `VACUUM INTO` snapshot rather than copying the
 main file. It refuses to overwrite a file, writes through a private temporary
-file, checks database and foreign-key integrity, verifies the BYOK Grid schema
+file, checks database and foreign-key integrity, verifies the BYOK Table schema
 and migration history, applies mode `0600`, and atomically renames the verified
 artifact. Its JSON output includes the SHA-256 digest, size, migration count,
 and verification time. Persist that metadata beside the encrypted backup.
@@ -28,7 +28,7 @@ maintenance image against the shared SQLite volume:
 ```text
 BACKUP_HOST_PATH=/absolute/private/backup/path \
   docker compose --profile maintenance run --rm sqlite-maintenance \
-  backup /backups/byok-grid-2026-08-03.sqlite
+  backup /backups/byok-table-2026-08-03.sqlite
 ```
 
 Do not use `cp` against the live main database, and do not treat a `.sqlite-wal`
@@ -39,15 +39,15 @@ or `.sqlite-shm` file as an independent backup.
 Verify a retained artifact without changing application state:
 
 ```text
-npm run db:backup:verify -- /srv/byok-grid/backups/byok-grid-2026-08-03.sqlite
+npm run db:backup:verify -- /srv/byok-table/backups/byok-table-2026-08-03.sqlite
 ```
 
 Restore always creates a new file and refuses overwrite:
 
 ```text
 npm run db:restore -- \
-  /srv/byok-grid/backups/byok-grid-2026-08-03.sqlite \
-  /srv/byok-grid/restores/byok-grid-restored.sqlite
+  /srv/byok-table/backups/byok-table-2026-08-03.sqlite \
+  /srv/byok-table/restores/byok-table-restored.sqlite
 ```
 
 This copy is verified again and must have the exact digest of the source backup.
@@ -68,7 +68,7 @@ Use this production recovery sequence:
 
 - Encrypt backups before they leave the host and keep at least one copy in a
   separate failure domain with immutable or write-once retention.
-- Back up `BYOK_GRID_MASTER_KEY` and its key ID through a separate secret-manager
+- Back up `BYOK_TABLE_MASTER_KEY` and its key ID through a separate secret-manager
   recovery process. Database backups contain encrypted credentials but not the
   key needed to decrypt them.
 - During master-key rotation, retain every old key outside the live runtime for

@@ -2,11 +2,11 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   convertSqliteWorkspaceColumnType,
   previewSqliteColumnTypeConversion,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   columnTypeConversionPreviewRequestSchema,
   columnTypeConversionRequestSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 

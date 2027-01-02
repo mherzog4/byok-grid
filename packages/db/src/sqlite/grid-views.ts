@@ -8,7 +8,7 @@ import {
   type GridViewSort,
   type SavedGridViewRequest,
   type SavedGridViewRequestInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
 import {

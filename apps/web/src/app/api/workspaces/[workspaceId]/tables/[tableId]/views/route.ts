@@ -2,8 +2,8 @@ import { readApiJsonBody } from '@/lib/request-body';
 import {
   createSqliteSavedGridView,
   listSqliteSavedGridViews,
-} from '@byok-grid/db';
-import { savedGridViewRequestSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { savedGridViewRequestSchema } from '@byok-table/domain';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 

@@ -3,11 +3,11 @@ import {
   generateWorkspaceKey,
   type MasterKey,
   unwrapWorkspaceKey,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import {
   hasWorkspacePermission,
   type WorkspacePermission,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Database } from './client';
 import { credentials, workspaceKeys, workspaceMembers } from './schema';

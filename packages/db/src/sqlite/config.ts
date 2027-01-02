@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 
 const localSqliteUrlSchema = z
@@ -32,6 +34,29 @@ export type ResolvedSqliteDatabaseConfig = z.output<
   typeof sqliteDatabaseConfigSchema
 >;
 
-export function defaultSqliteDatabaseUrl(): string {
-  return 'file:./data/byok-grid.sqlite';
+export const DEFAULT_SQLITE_DATABASE_URL = 'file:./data/byok-table.sqlite';
+export const LEGACY_SQLITE_DATABASE_URL = 'file:./data/byok-grid.sqlite';
+
+export function defaultSqliteDatabaseUrl(
+  cwd = process.cwd(),
+  exists: (path: string) => boolean = existsSync
+): string {
+  const currentPath = resolve(cwd, 'data/byok-table.sqlite');
+  const legacyPath = resolve(cwd, 'data/byok-grid.sqlite');
+  const currentExists = exists(currentPath);
+  const legacyExists = exists(legacyPath);
+  if (currentExists && legacyExists) {
+    throw new Error(
+      'Both data/byok-table.sqlite and data/byok-grid.sqlite exist. Set SQLITE_DATABASE_URL to the database you intend to use.'
+    );
+  }
+  if (!currentExists && legacyExists) return LEGACY_SQLITE_DATABASE_URL;
+  return DEFAULT_SQLITE_DATABASE_URL;
+}
+
+export function defaultSqliteDatabaseFilePath(
+  cwd = process.cwd(),
+  exists: (path: string) => boolean = existsSync
+): string {
+  return defaultSqliteDatabaseUrl(cwd, exists).slice('file:'.length);
 }

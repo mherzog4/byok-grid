@@ -5,7 +5,7 @@ import {
   getSandboxConnector,
   loadSandboxConnectorRegistry,
   projectConnectorCapability,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   collectFormulaColumnIds,
   connectorActionColumnConfigurationSchema,
@@ -24,7 +24,7 @@ import {
   type ConnectorActionInputBinding,
   type TemplateBundle,
   type WorkflowGraph,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { serializeSqliteCellValue } from './cell-values';
@@ -866,7 +866,7 @@ export async function exportSqliteTemplateBundle(
   const bundle = {
     description: input.description,
     id: randomUUID(),
-    kind: 'byok-grid.template' as const,
+    kind: 'byok-table.template' as const,
     name: input.name,
     requirements: {
       connectors: connectorRequirements.map(({ requirement }) => requirement),

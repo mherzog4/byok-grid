@@ -4,19 +4,19 @@ import {
   getBuiltInConnectorManifest,
   guardedEgressFetch,
   localModelEgressFetch,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   checkSqliteProviderBudget,
   completeSqliteAssistantQuestion,
   failSqliteAssistantQuestion,
   requireSqliteConnectorExecutionAllowed,
   startSqliteAssistantQuestion,
-} from '@byok-grid/db';
-import type { AssistantQuestionInput } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { AssistantQuestionInput } from '@byok-table/domain';
 import {
   decryptCredential,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { workflowDb } from './database';
 import { workflowMasterKeys } from './master-keys';
 

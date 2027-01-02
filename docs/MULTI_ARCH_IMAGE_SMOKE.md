@@ -108,7 +108,7 @@ docker run --rm --pull=always \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
   --pids-limit=64 \
-  ghcr.io/mherzog4/byok-grid-web@sha256:<digest> \
+  ghcr.io/mherzog4/byok-table-web@sha256:<digest> \
   --image-smoke
 ```
 

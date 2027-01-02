@@ -4,7 +4,7 @@ import {
   SqliteWorkflowRunAccessError,
   SqliteWorkflowRunConflictError,
   SqliteWorkflowRunValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { z } from 'zod';
 import { unexpectedApiErrorResponse } from './request-correlation';
 

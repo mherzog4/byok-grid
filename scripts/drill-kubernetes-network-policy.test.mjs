@@ -34,13 +34,13 @@ const CANDIDATE_COMMIT = 'a'.repeat(40);
 const RUN_ID = '12345678-1234-4234-8234-123456789abc';
 const NOW = new Date('2026-08-04T18:00:00.000Z');
 const IMAGE_NAMES = [
-  'byok-grid-airbyte-destination',
-  'byok-grid-analytics-projector',
-  'byok-grid-connector-runner',
-  'byok-grid-maintenance',
-  'byok-grid-migration',
-  'byok-grid-web',
-  'byok-grid-workflow-worker',
+  'byok-table-airbyte-destination',
+  'byok-table-analytics-projector',
+  'byok-table-connector-runner',
+  'byok-table-maintenance',
+  'byok-table-migration',
+  'byok-table-web',
+  'byok-table-workflow-worker',
 ];
 const DIGEST_SOURCE = `${IMAGE_NAMES.map(
   (name, index) =>
@@ -470,7 +470,7 @@ function planValue({ optional = [] } = {}) {
     hatchet: ['hatchet.internal.example.net', 443],
     libsql: ['libsql.internal.example.net', 443],
     unapproved: ['sentinel.example.net', 443],
-    web: ['byok-grid-web.byok-grid-drill.svc.cluster.local', 80],
+    web: ['byok-table-web.byok-grid-drill.svc.cluster.local', 80],
     'worker-health': [
       'byok-grid-worker.byok-grid-drill.pod.cluster.local',
       8001,

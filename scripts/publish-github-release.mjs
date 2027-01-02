@@ -137,7 +137,7 @@ function createRelease({
     '--notes-file',
     notesFile,
     '--title',
-    `BYOK Grid ${version}`,
+    `BYOK Table ${version}`,
   ];
   if (version.includes('-')) {
     args.push('--prerelease', '--latest=false');

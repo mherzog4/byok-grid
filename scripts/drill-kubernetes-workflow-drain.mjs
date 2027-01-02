@@ -117,7 +117,7 @@ async function startWorkflowFixture(config) {
     'npm',
     [
       'test',
-      '--workspace=@byok-grid/web',
+      '--workspace=@byok-table/web',
       '--',
       '--run',
       'src/workflow-sqlite.e2e.test.ts',

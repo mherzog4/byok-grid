@@ -8,7 +8,7 @@ import {
   type CellValue,
   type RunCondition,
   type WaterfallProviderStats,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
 import {

@@ -1,5 +1,5 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { publishSqliteWorkflow } from '@byok-grid/db';
+import { publishSqliteWorkflow } from '@byok-table/db';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { workflowErrorResponse } from '@/lib/workflow-api';

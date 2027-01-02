@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type {
   SqliteOperationalMetricsSnapshot,
   SqliteWriteContentionSnapshot,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { Gauge, Registry } from 'prom-client';
 import type { WorkerLifecycleTask } from './worker-lifecycle';
 
@@ -81,7 +81,7 @@ export function createOperationalMetrics(
     name: 'byok_grid_outbox_unpublished_oldest_age_seconds',
   });
   const collectionTimestamp = gauge(registry, {
-    help: 'Unix timestamp of the most recent successful BYOK Grid metrics collection.',
+    help: 'Unix timestamp of the most recent successful BYOK Table metrics collection.',
     name: 'byok_grid_metrics_collection_timestamp_seconds',
   });
   const sqliteWriteAcquisitionEvents = gauge(registry, {

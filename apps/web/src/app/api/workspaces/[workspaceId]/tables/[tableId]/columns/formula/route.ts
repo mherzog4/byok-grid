@@ -4,11 +4,11 @@ import {
   SqliteFormulaAccessError,
   SqliteFormulaConflictError,
   SqliteFormulaValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   formulaExpressionSchema,
   MAXIMUM_FORMULA_SOURCE_CHARACTERS,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { getApiUser } from '@/lib/grid-api';
 import { unexpectedApiErrorResponse } from '@/lib/request-correlation';

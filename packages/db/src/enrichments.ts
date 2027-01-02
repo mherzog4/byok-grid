@@ -1,8 +1,8 @@
 import {
   getBuiltInConnectorManifest,
   getRollbackCompatibleConnectorIdentity,
-} from '@byok-grid/connectors';
-import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+} from '@byok-table/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-table/connectors/catalog';
 import {
   connectorActionColumnConfigurationSchema,
   evaluateRunCondition,
@@ -13,7 +13,7 @@ import {
   type CellValue,
   type ConnectorRunMode,
   type ConnectorActionInputBinding,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { deserializeCellValue } from './cell-values';

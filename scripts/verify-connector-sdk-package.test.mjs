@@ -11,13 +11,13 @@ describe('connector SDK package verifier', () => {
   it('accepts only the exact public package identity and file inventory', () => {
     assert.deepEqual(
       verifyConnectorSdkPackResult(packResult(), {
-        name: '@byok-grid/connector-sdk',
+        name: '@byok-table/connector-sdk',
         version: '0.2.0',
       }),
       {
         files: 7,
         marker: CONNECTOR_SDK_PACKAGE_MARKER,
-        name: '@byok-grid/connector-sdk',
+        name: '@byok-table/connector-sdk',
         version: '0.2.0',
       }
     );
@@ -27,7 +27,7 @@ describe('connector SDK package verifier', () => {
     assert.throws(
       () =>
         verifyConnectorSdkPackResult(unexpected, {
-          name: '@byok-grid/connector-sdk',
+          name: '@byok-table/connector-sdk',
           version: '0.2.0',
         }),
       /file inventory drifted/u
@@ -35,16 +35,16 @@ describe('connector SDK package verifier', () => {
   });
 
   it('accepts the npm 12 workspace-keyed package record', () => {
-    const keyed = { '@byok-grid/connector-sdk': packResult()[0] };
+    const keyed = { '@byok-table/connector-sdk': packResult()[0] };
     assert.deepEqual(
       verifyConnectorSdkPackResult(keyed, {
-        name: '@byok-grid/connector-sdk',
+        name: '@byok-table/connector-sdk',
         version: '0.2.0',
       }),
       {
         files: 7,
         marker: CONNECTOR_SDK_PACKAGE_MARKER,
-        name: '@byok-grid/connector-sdk',
+        name: '@byok-table/connector-sdk',
         version: '0.2.0',
       }
     );
@@ -53,7 +53,7 @@ describe('connector SDK package verifier', () => {
     assert.throws(
       () =>
         verifyConnectorSdkPackResult(keyed, {
-          name: '@byok-grid/connector-sdk',
+          name: '@byok-table/connector-sdk',
           version: '0.2.0',
         }),
       /exactly one package record/u
@@ -104,10 +104,10 @@ function packResult() {
     {
       bundled: [],
       entryCount: paths.length,
-      filename: 'byok-grid-connector-sdk-0.2.0.tgz',
+      filename: 'byok-table-connector-sdk-0.2.0.tgz',
       files: paths.map((path) => ({ mode: 420, path, size: 10 })),
-      id: '@byok-grid/connector-sdk@0.2.0',
-      name: '@byok-grid/connector-sdk',
+      id: '@byok-table/connector-sdk@0.2.0',
+      name: '@byok-table/connector-sdk',
       size: 100,
       unpackedSize: 200,
       version: '0.2.0',

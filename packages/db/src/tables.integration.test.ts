@@ -1,4 +1,4 @@
-import type { CellValue, EditableInputValueType } from '@byok-grid/domain';
+import type { CellValue, EditableInputValueType } from '@byok-table/domain';
 import { inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from './client';

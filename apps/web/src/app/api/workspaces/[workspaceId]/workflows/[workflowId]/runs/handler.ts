@@ -1,4 +1,4 @@
-import { listSqliteWorkflowRuns, type SqliteDatabase } from '@byok-grid/db';
+import { listSqliteWorkflowRuns, type SqliteDatabase } from '@byok-table/db';
 import { z } from 'zod';
 
 const runHistoryLimitSchema = z.coerce.number().int().min(1).max(100);

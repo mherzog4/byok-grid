@@ -47,7 +47,7 @@ export function parseDestinationConfig(value: unknown): DestinationConfig {
     }
     if (endpointUrls.has(route.endpointUrl)) {
       throw new AirbyteDestinationConfigurationError(
-        'Each Airbyte stream must use a separate BYOK Grid ingestion endpoint.'
+        'Each Airbyte stream must use a separate BYOK Table ingestion endpoint.'
       );
     }
     routeKeys.add(key);
@@ -114,7 +114,7 @@ export function parseConfiguredCatalog(
     }
     if (!['append', 'append_dedup'].includes(destinationSyncMode)) {
       throw new AirbyteDestinationConfigurationError(
-        `BYOK Grid does not support destination sync mode “${destinationSyncMode}”; use append or append_dedup.`
+        `BYOK Table does not support destination sync mode “${destinationSyncMode}”; use append or append_dedup.`
       );
     }
     const key = routeKey(namespace, name);
@@ -129,7 +129,7 @@ export function parseConfiguredCatalog(
       )
     ) {
       throw new AirbyteDestinationConfigurationError(
-        `No BYOK Grid endpoint is configured for ${displayRoute(namespace, name)}.`
+        `No BYOK Table endpoint is configured for ${displayRoute(namespace, name)}.`
       );
     }
     catalogKeys.add(key);
@@ -169,7 +169,7 @@ function parseRoute(
   );
   if (!/^bg_ingest_[A-Za-z0-9_-]{43}$/.test(bearerToken)) {
     throw new AirbyteDestinationConfigurationError(
-      `Route ${index + 1} has an invalid BYOK Grid ingestion token.`
+      `Route ${index + 1} has an invalid BYOK Table ingestion token.`
     );
   }
   const endpointUrl = validateEndpointUrl(

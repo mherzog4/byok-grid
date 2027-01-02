@@ -2,8 +2,8 @@ import {
   getSqliteCellRunEvidence,
   type SqliteDatabase,
   SqliteRunEvidenceAccessError,
-} from '@byok-grid/db';
-import { entityIdSchema } from '@byok-grid/domain';
+} from '@byok-table/db';
+import { entityIdSchema } from '@byok-table/domain';
 
 interface RouteContext {
   params: Promise<{

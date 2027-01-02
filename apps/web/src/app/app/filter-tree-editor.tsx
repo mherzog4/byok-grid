@@ -1,13 +1,13 @@
 'use client';
 
-import type { GridSnapshot } from '@byok-grid/db';
+import type { GridSnapshot } from '@byok-table/db';
 import {
   MAXIMUM_GRID_VIEW_FILTER_DEPTH,
   MAXIMUM_GRID_VIEW_FILTERS,
   MAXIMUM_GRID_VIEW_GROUP_CHILDREN,
   type GridViewFilter,
   type GridViewFilterGroup,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 
 type GridColumn = GridSnapshot['columns'][number];
 type FilterOperator = GridViewFilter['operator'];

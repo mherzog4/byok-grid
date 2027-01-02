@@ -1,4 +1,4 @@
-import { loadSandboxConnectorRegistry } from '@byok-grid/connectors';
+import { loadSandboxConnectorRegistry } from '@byok-table/connectors';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { requirePinnedSandboxConnector } from './sandbox-execution-policy';

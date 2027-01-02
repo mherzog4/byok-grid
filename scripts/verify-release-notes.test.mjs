@@ -8,7 +8,7 @@ import {
 const version = '0.1.0-rc.1';
 
 function validNotes(overrides = {}) {
-  const title = overrides.title ?? `# BYOK Grid ${version}`;
+  const title = overrides.title ?? `# BYOK Table ${version}`;
   const marker = overrides.marker ?? `<!-- release-version: ${version} -->`;
   const headings =
     overrides.headings ??
@@ -24,6 +24,12 @@ function validNotes(overrides = {}) {
 
 test('accepts version-bound curated release notes', () => {
   assert.doesNotThrow(() => verifyReleaseNotes(validNotes(), version));
+});
+
+test('accepts historical BYOK Grid release-note titles', () => {
+  assert.doesNotThrow(() =>
+    verifyReleaseNotes(validNotes({ title: `# BYOK Grid ${version}` }), version)
+  );
 });
 
 test('rejects notes for a different release', () => {

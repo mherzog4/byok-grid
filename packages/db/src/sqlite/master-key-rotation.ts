@@ -2,7 +2,7 @@ import {
   rewrapWorkspaceKey,
   type MasterKeyRing,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { and, asc, count, eq, gt, ne, sql } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
 import { workspaceKeys } from './schema';

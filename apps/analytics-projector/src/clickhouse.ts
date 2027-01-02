@@ -1,4 +1,4 @@
-import type { AnalyticsProjectionRow } from '@byok-grid/domain';
+import type { AnalyticsProjectionRow } from '@byok-table/domain';
 import type { AnalyticsProjectorConfig } from './config';
 
 const maximumResponseBytes = 64 * 1_024;

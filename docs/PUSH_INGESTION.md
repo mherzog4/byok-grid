@@ -1,14 +1,14 @@
 # Push ingestion guide
 
 Push endpoints let a user-owned Airbyte deployment, another ELT tool, or a
-small script upsert records into one BYOK Grid table without database access.
+small script upsert records into one BYOK Table table without database access.
 They are an optional interoperability boundary, not a required runtime service.
 
 ## Create an endpoint
 
 Workspace owners and admins can create an endpoint in the **Push ingestion**
 panel. Choose a field that is stable and unique within every delivery, such as
-`company_id`. Copy the endpoint URL and bearer token immediately. BYOK Grid
+`company_id`. Copy the endpoint URL and bearer token immediately. BYOK Table
 stores only a one-way token digest and cannot reveal the token again.
 
 ## Send records

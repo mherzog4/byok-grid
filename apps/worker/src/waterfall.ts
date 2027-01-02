@@ -1,10 +1,13 @@
-import { ConnectorError, type ConnectorErrorCode } from '@byok-grid/connectors';
+import {
+  ConnectorError,
+  type ConnectorErrorCode,
+} from '@byok-table/connectors';
 import {
   decideWaterfallAfterProvider,
   httpWaterfallRunPlanSchema,
   type HttpWaterfallRunPlan,
   type ProviderOutcome,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 
 export interface WaterfallAttempt {
   errorCode?: string;

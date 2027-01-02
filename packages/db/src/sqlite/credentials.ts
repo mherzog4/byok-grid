@@ -1,7 +1,7 @@
 import {
   hasWorkspacePermission,
   type WorkspacePermission,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   encryptCredential,
   generateWorkspaceKey,
@@ -9,7 +9,7 @@ import {
   type MasterKeyRing,
   masterKeyRingFromMasterKey,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { and, desc, eq } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
 import { credentials, workspaceKeys, workspaceMembers } from './schema';

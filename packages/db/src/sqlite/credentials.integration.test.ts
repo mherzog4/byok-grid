@@ -3,7 +3,7 @@ import {
   parseMasterKey,
   parseMasterKeyRing,
   unwrapWorkspaceKey,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { eq } from 'drizzle-orm';
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -374,7 +374,7 @@ describe('SQLite BYOK credential vault', () => {
       userId: ownerId,
       workspaceId,
     });
-    const environment = {
+    const environment: NodeJS.ProcessEnv = {
       ...process.env,
       BYOK_GRID_ADDITIONAL_MASTER_KEYS: JSON.stringify({
         [original.id]: original.value.toString('base64'),
@@ -383,6 +383,11 @@ describe('SQLite BYOK credential vault', () => {
       BYOK_GRID_MASTER_KEY_ID: replacement.id,
       SQLITE_DATABASE_URL: `file:${databasePath}`,
     };
+    // CI sets BYOK_TABLE_* master keys. Clear them so this case exercises the
+    // legacy BYOK_GRID_* fallback instead of inheriting the parent process.
+    delete environment.BYOK_TABLE_ADDITIONAL_MASTER_KEYS;
+    delete environment.BYOK_TABLE_MASTER_KEY;
+    delete environment.BYOK_TABLE_MASTER_KEY_ID;
 
     const plan = await execFileAsync(
       process.execPath,

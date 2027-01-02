@@ -1,4 +1,4 @@
-import { queueSqliteManualSourceRun } from '@byok-grid/db';
+import { queueSqliteManualSourceRun } from '@byok-table/db';
 import { getApiUser } from '@/lib/grid-api';
 import { sourceErrorResponse } from '@/lib/source-api';
 import { sqliteDb } from '@/lib/sqlite-database';

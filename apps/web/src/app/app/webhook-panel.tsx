@@ -3,7 +3,7 @@
 import type {
   SqliteCredentialMetadata,
   SqliteWebhookDestinationSummary,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { type FormEvent, useEffect, useState } from 'react';
 
 export function WebhookPanel({
@@ -166,7 +166,7 @@ export function WebhookPanel({
             </select>
           </label>
           <small>
-            Verify `X-BYOK-Grid-Signature` with the shared secret and
+            Verify `X-BYOK-Table-Signature` with the shared secret and
             deduplicate using `Idempotency-Key`.
           </small>
           {error ? (

@@ -2,7 +2,7 @@ import {
   claimOutboxEvents,
   completeOutboxEvent,
   retryOutboxEvent,
-} from '@byok-grid/db/postgres';
+} from '@byok-table/db/postgres';
 import {
   bulkRunInputSchema,
   cellRunInputSchema,
@@ -12,7 +12,7 @@ import {
   sourceRunInputSchema,
   webhookDeliveryInputSchema,
   writebackDeliveryInputSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { IdempotencyCollisionError } from '@hatchet-dev/typescript-sdk/v1';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';

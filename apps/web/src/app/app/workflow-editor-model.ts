@@ -12,7 +12,7 @@ import {
   type WorkflowSimulation,
   type WorkflowSimulationNodeOutputs,
   type WorkflowSimulationRouteReason,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import type {
   Connection,
   Edge,

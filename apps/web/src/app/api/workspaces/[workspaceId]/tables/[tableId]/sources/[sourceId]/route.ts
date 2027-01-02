@@ -1,5 +1,5 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { setSqliteSourceStatus } from '@byok-grid/db';
+import { setSqliteSourceStatus } from '@byok-table/db';
 import { getApiUser } from '@/lib/grid-api';
 import { sourceErrorResponse } from '@/lib/source-api';
 import { sqliteDb } from '@/lib/sqlite-database';

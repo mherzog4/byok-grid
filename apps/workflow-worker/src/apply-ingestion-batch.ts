@@ -5,8 +5,8 @@ import {
   SqliteIngestionAccessError,
   SqliteIngestionConflictError,
   SqliteIngestionValidationError,
-} from '@byok-grid/db';
-import type { IngestionBatchInput } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { IngestionBatchInput } from '@byok-table/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { setTimeout as delay } from 'node:timers/promises';
 import { workflowDb } from './database';

@@ -24,13 +24,13 @@ const RELEASE = 'byok-grid';
 const NAMESPACE = 'production';
 const SECRET = 'byok-grid-runtime';
 const IMAGE_NAMES = [
-  'byok-grid-airbyte-destination',
-  'byok-grid-analytics-projector',
-  'byok-grid-connector-runner',
-  'byok-grid-maintenance',
-  'byok-grid-migration',
-  'byok-grid-web',
-  'byok-grid-workflow-worker',
+  'byok-table-airbyte-destination',
+  'byok-table-analytics-projector',
+  'byok-table-connector-runner',
+  'byok-table-maintenance',
+  'byok-table-migration',
+  'byok-table-web',
+  'byok-table-workflow-worker',
 ];
 const DIGEST_SOURCE = `${IMAGE_NAMES.map(
   (name, index) =>
@@ -160,7 +160,7 @@ describe('Kubernetes production runtime verifier', () => {
   it('rejects mutable or digest-mismatched pod execution', () => {
     const resources = snapshot();
     const webPod = component(resources, 'Pod', 'web');
-    webPod.status.containerStatuses[0].imageID = `docker-pullable://ghcr.io/example/byok-grid-web@sha256:${'f'.repeat(64)}`;
+    webPod.status.containerStatuses[0].imageID = `docker-pullable://ghcr.io/example/byok-table-web@sha256:${'f'.repeat(64)}`;
     assert.throws(
       () => verifyKubernetesRuntime(resources, options()),
       /expected immutable image/u
@@ -172,7 +172,7 @@ describe('Kubernetes production runtime verifier', () => {
       'Deployment',
       'worker'
     ).spec.template.spec.containers[0].image =
-      'ghcr.io/example/byok-grid-workflow-worker:latest';
+      'ghcr.io/example/byok-table-workflow-worker:latest';
     assert.throws(
       () => verifyKubernetesRuntime(mutable, options()),
       /release image digest/u
@@ -203,7 +203,7 @@ describe('Kubernetes production runtime verifier', () => {
     const inlineSecret = snapshot();
     const web = component(inlineSecret, 'Deployment', 'web');
     web.spec.template.spec.containers[0].env.find(
-      ({ name }) => name === 'BYOK_GRID_MASTER_KEY'
+      ({ name }) => name === 'BYOK_TABLE_MASTER_KEY'
     ).value = 'secret';
     assert.throws(
       () => verifyKubernetesRuntime(inlineSecret, options()),
@@ -536,11 +536,11 @@ function podSpec(componentName, target, image, probes) {
 function environmentFor(componentName) {
   const names =
     componentName === 'web'
-      ? ['SQLITE_DATABASE_URL', 'BYOK_GRID_MASTER_KEY']
+      ? ['SQLITE_DATABASE_URL', 'BYOK_TABLE_MASTER_KEY']
       : componentName === 'worker'
         ? [
             'SQLITE_DATABASE_URL',
-            'BYOK_GRID_MASTER_KEY',
+            'BYOK_TABLE_MASTER_KEY',
             'HATCHET_CLIENT_TOKEN',
           ]
         : componentName === 'analytics-projector'
@@ -551,7 +551,7 @@ function environmentFor(componentName) {
   return [
     ...(componentName === 'connector-runner'
       ? []
-      : [{ name: 'BYOK_GRID_DATABASE_MODE', value: 'remote' }]),
+      : [{ name: 'BYOK_TABLE_DATABASE_MODE', value: 'remote' }]),
     ...names.map((name) => ({
       name,
       valueFrom: {
@@ -565,7 +565,7 @@ function service() {
   return {
     apiVersion: 'v1',
     kind: 'Service',
-    metadata: metadata('web', 'byok-grid-web'),
+    metadata: metadata('web', 'byok-table-web'),
     spec: {
       type: 'ClusterIP',
       selector: selector('web').matchLabels,
@@ -578,7 +578,7 @@ function connectorService() {
   return {
     apiVersion: 'v1',
     kind: 'Service',
-    metadata: metadata('connector-runner', 'byok-grid-connector-runner'),
+    metadata: metadata('connector-runner', 'byok-table-connector-runner'),
     spec: {
       type: 'ClusterIP',
       selector: selector('connector-runner').matchLabels,
@@ -603,7 +603,7 @@ function ingress() {
                 path: '/',
                 pathType: 'Prefix',
                 backend: {
-                  service: { name: 'byok-grid-web', port: { number: 80 } },
+                  service: { name: 'byok-table-web', port: { number: 80 } },
                 },
               },
             ],
@@ -620,7 +620,7 @@ function disruptionBudget() {
   return {
     apiVersion: 'policy/v1',
     kind: 'PodDisruptionBudget',
-    metadata: metadata('web', 'byok-grid-web', 2),
+    metadata: metadata('web', 'byok-table-web', 2),
     spec: { minAvailable: 1, selector: selector('web') },
     status: { observedGeneration: 2, currentHealthy: 2, desiredHealthy: 1 },
   };

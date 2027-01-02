@@ -246,7 +246,7 @@ describe('multi-architecture release image smoke', () => {
     );
     const connectorsDirectory = join(
       fixtureRoot,
-      'node_modules/@byok-grid/connectors'
+      'node_modules/@byok-table/connectors'
     );
     const catalogPath = join(connectorsDirectory, 'catalog/hunter-1.0.0.json');
     const effectSentinel = join(fixtureRoot, 'effect-imported');
@@ -276,7 +276,7 @@ describe('multi-architecture release image smoke', () => {
         join(connectorsDirectory, 'package.json'),
         JSON.stringify({
           exports: './src/index.js',
-          name: '@byok-grid/connectors',
+          name: '@byok-table/connectors',
           type: 'module',
         })
       );

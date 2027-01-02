@@ -44,7 +44,7 @@ export function verifyConnectorSdkPackResult(value, expected) {
     record.name !== expected.name ||
     record.version !== expected.version ||
     record.id !== `${expected.name}@${expected.version}` ||
-    record.filename !== 'byok-grid-connector-sdk-' + expected.version + '.tgz'
+    record.filename !== 'byok-table-connector-sdk-' + expected.version + '.tgz'
   ) {
     throw new Error('npm pack returned an unexpected package identity.');
   }
@@ -104,7 +104,7 @@ export function verifyConnectorSdkPackage(options = {}) {
         'pack',
         '--dry-run',
         '--json',
-        '--workspace=@byok-grid/connector-sdk',
+        '--workspace=@byok-table/connector-sdk',
       ],
       root
     );

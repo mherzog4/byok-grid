@@ -8,7 +8,7 @@ import {
   normalizeGridViewFilterTree,
   schemaArchiveRequestSchema,
   type EditableInputValueType,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, asc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';

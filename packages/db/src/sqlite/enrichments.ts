@@ -1,8 +1,8 @@
 import {
   getBuiltInConnectorManifest,
   getRollbackCompatibleConnectorIdentity,
-} from '@byok-grid/connectors';
-import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+} from '@byok-table/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-table/connectors/catalog';
 import {
   connectorActionColumnConfigurationSchema,
   hasWorkspacePermission,
@@ -19,7 +19,7 @@ import {
   isLlmTextConnector,
   evaluateRunCondition,
   runConditionSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import {
@@ -47,7 +47,7 @@ import {
   usageLedger,
   workspaceMembers,
 } from './schema';
-import type { CellValue } from '@byok-grid/domain';
+import type { CellValue } from '@byok-table/domain';
 
 export class SqliteEnrichmentAccessError extends Error {}
 export class SqliteEnrichmentConflictError extends Error {}

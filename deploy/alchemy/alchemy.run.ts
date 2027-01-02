@@ -5,7 +5,7 @@ import * as Effect from 'effect/Effect';
 import { productionDomainForStage } from './stage.mjs';
 
 export default Alchemy.Stack(
-  'ByokGridMarketing',
+  'ByokTableMarketing',
   {
     providers: Cloudflare.providers(),
     state: Alchemy.localState(),

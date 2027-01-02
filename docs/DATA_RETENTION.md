@@ -1,6 +1,6 @@
 # Workspace deletion and data retention
 
-BYOK Grid supports owner-initiated, permanent workspace deletion. SQLite/libSQL
+BYOK Table supports owner-initiated, permanent workspace deletion. SQLite/libSQL
 is the authoritative product database, so the successful delete transaction
 removes the live workspace and every tenant-owned row that cascades from it.
 Optional analytics and operator-managed backups have separate lifecycles.
@@ -106,12 +106,12 @@ The local SQLite backup verifier, safe new-file restore flow, remote libSQL
 requirements, and restore-drill evidence are documented in
 [the backup and restore guide](BACKUP_RESTORE.md).
 
-BYOK Grid cannot delete copies retained by external providers that processed a
+BYOK Table cannot delete copies retained by external providers that processed a
 request, user-managed Airbyte infrastructure, downstream destinations, webhook
 receivers, or exported files. Workspace owners and deployment operators remain
 responsible for those systems' retention policies and deletion APIs. The
 bundled Airbyte destination stages data only in SQLite/libSQL and creates no
-additional BYOK Grid-owned warehouse; Airbyte logs, buffers, and source state
+additional BYOK Table-owned warehouse; Airbyte logs, buffers, and source state
 remain under the Airbyte operator's policy.
 
 Document the live-data, receipt, analytics, backup, log, and provider-retention

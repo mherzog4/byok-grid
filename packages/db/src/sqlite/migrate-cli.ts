@@ -1,3 +1,4 @@
+import { readBrandedEnvironmentValue } from '@byok-table/domain';
 import { openSqliteDatabase } from './client';
 import { defaultSqliteDatabaseUrl, sqliteDatabaseConfigSchema } from './config';
 import { migrateSqliteDatabase } from './migrate';
@@ -8,7 +9,7 @@ const databaseConfig = sqliteDatabaseConfigSchema.parse({
   ...(process.env.SQLITE_AUTH_TOKEN
     ? { authToken: process.env.SQLITE_AUTH_TOKEN }
     : {}),
-  mode: process.env.BYOK_GRID_DATABASE_MODE,
+  mode: readBrandedEnvironmentValue(process.env, 'DATABASE_MODE'),
   url: process.env.SQLITE_DATABASE_URL ?? defaultSqliteDatabaseUrl(),
 });
 if (databaseConfig.url.startsWith('file:')) {

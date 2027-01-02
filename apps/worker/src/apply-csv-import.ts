@@ -4,8 +4,8 @@ import {
   CsvImportValidationError,
   prepareCsvImport,
   setCsvImportWorkerFailure,
-} from '@byok-grid/db/postgres';
-import { csvImportInputSchema, type CsvImportInput } from '@byok-grid/domain';
+} from '@byok-table/db/postgres';
+import { csvImportInputSchema, type CsvImportInput } from '@byok-table/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { db } from './database';
 import { hatchet } from './hatchet';

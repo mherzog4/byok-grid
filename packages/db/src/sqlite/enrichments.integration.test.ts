@@ -2,16 +2,16 @@ import {
   executeBuiltInAction,
   getBuiltInConnectorManifest,
   projectConnectorCapability,
-} from '@byok-grid/connectors';
-import { builtInHttpConnectorIdentity } from '@byok-grid/connectors/catalog';
+} from '@byok-table/connectors';
+import { builtInHttpConnectorIdentity } from '@byok-table/connectors/catalog';
 import {
   connectorActionInputBindingSchema,
   connectorIdentifierSchema,
   connectorRunModeSchema,
   connectorVersionSchema,
   entityIdSchema,
-} from '@byok-grid/domain';
-import { parseMasterKey } from '@byok-grid/security';
+} from '@byok-table/domain';
+import { parseMasterKey } from '@byok-table/security';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';

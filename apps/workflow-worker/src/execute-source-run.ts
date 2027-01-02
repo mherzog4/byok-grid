@@ -5,7 +5,7 @@ import {
   HUBSPOT_API_HOST,
   httpConnector,
   hubSpotConnector,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import {
   applySqliteSourceRunPage,
   loadSqliteSourceRunExecution,
@@ -16,7 +16,7 @@ import {
   SqliteConnectorRevokedError,
   SqliteSourceAccessError,
   type SqliteSourceRunExecution,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   decideSourcePageRequest,
   extractNextSourceCursor,
@@ -25,13 +25,13 @@ import {
   normalizeHttpJsonSourceResponse,
   SourceResponseError,
   type SourceRunInput,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import {
   decryptCredential,
   decryptSourceCursor,
   encryptSourceCursor,
   unwrapWorkspaceKeyFromRing,
-} from '@byok-grid/security';
+} from '@byok-table/security';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { z } from 'zod';
 import { workflowMasterKeys } from './master-keys';

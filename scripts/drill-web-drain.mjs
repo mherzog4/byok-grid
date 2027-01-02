@@ -18,7 +18,7 @@ const standaloneServer = join(
   'apps/web/.next/standalone/apps/web/server.js'
 );
 const temporaryDirectory = await mkdtemp(
-  join(tmpdir(), 'byok-grid-web-drain-')
+  join(tmpdir(), 'byok-table-web-drain-')
 );
 let runtime;
 let delayedRequest;
@@ -87,7 +87,7 @@ try {
 
 async function startRuntime() {
   const databaseUrl = `file:${join(temporaryDirectory, 'web-drain.sqlite')}`;
-  await run('npm', ['run', 'db:sqlite:migrate', '--workspace=@byok-grid/db'], {
+  await run('npm', ['run', 'db:sqlite:migrate', '--workspace=@byok-table/db'], {
     SQLITE_DATABASE_URL: databaseUrl,
   });
 
@@ -104,6 +104,11 @@ async function startRuntime() {
     PORT: String(port),
     SQLITE_DATABASE_URL: databaseUrl,
   };
+  delete environment.BYOK_TABLE_ADDITIONAL_MASTER_KEYS;
+  delete environment.BYOK_TABLE_MASTER_KEY;
+  delete environment.BYOK_TABLE_MASTER_KEY_ID;
+  delete environment.BYOK_TABLE_PUBLIC_URL;
+  delete environment.BYOK_TABLE_WEB_DRAIN_DRILL;
   delete environment.NEXT_MANUAL_SIG_HANDLE;
 
   const child = spawn(process.execPath, [standaloneServer], {

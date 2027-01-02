@@ -2,7 +2,7 @@ import type {
   SqliteCredentialMetadata,
   SqliteTemplateImportPreview,
   SqliteTemplateImportResult,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import type { ConnectorActionReadiness } from './connector-readiness';
 import type { ByokGtmCredentialSelection } from './byok-gtm-template';
 

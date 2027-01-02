@@ -1,5 +1,5 @@
 {
-  "name": "@byok-grid/analytics-projector",
+  "name": "@byok-table/analytics-projector",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@byok-grid/db": "*",
-    "@byok-grid/domain": "*",
+    "@byok-table/db": "*",
+    "@byok-table/domain": "*",
     "tsx": "4.23.16",
     "zod": "4.6.7"
   }

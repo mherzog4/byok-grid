@@ -28,13 +28,13 @@ import { RELEASE_IMAGE_SMOKE_MARKER } from './verify-release-image-smoke-lib.mjs
 import { RELEASE_BUNDLE_MARKER } from './verify-release-bundle-lib.mjs';
 
 const releaseImages = [
-  ['web', 'byok-grid-web'],
-  ['workflow-worker', 'byok-grid-workflow-worker'],
-  ['migration', 'byok-grid-migration'],
-  ['maintenance', 'byok-grid-maintenance'],
-  ['connector-runner', 'byok-grid-connector-runner'],
-  ['airbyte-destination', 'byok-grid-airbyte-destination'],
-  ['analytics-projector', 'byok-grid-analytics-projector'],
+  ['web', 'byok-table-web'],
+  ['workflow-worker', 'byok-table-workflow-worker'],
+  ['migration', 'byok-table-migration'],
+  ['maintenance', 'byok-table-maintenance'],
+  ['connector-runner', 'byok-table-connector-runner'],
+  ['airbyte-destination', 'byok-table-airbyte-destination'],
+  ['analytics-projector', 'byok-table-analytics-projector'],
 ].map(([target, image]) => ({ target, image }));
 const releaseConfig = { schemaVersion: 1, images: releaseImages };
 const sourceVersion = JSON.parse(
@@ -48,7 +48,7 @@ test('collects exactly one immutable digest for every release target', () => {
 
     assert.equal(lines.length, 7);
     assert.deepEqual(lines, [...lines].sort());
-    assert.match(manifest, /byok-grid-web@sha256:1{64}/);
+    assert.match(manifest, /byok-table-web@sha256:1{64}/);
 
     writeFileSync(join(digests, 'unexpected.txt'), 'unexpected', 'utf8');
     assert.throws(
@@ -142,8 +142,8 @@ test('assembles a complete release atomically with portable checksums', () => {
       }
       const filename =
         command === 'helm'
-          ? 'byok-grid-0.1.0-rc.1.tgz'
-          : 'byok-grid-connector-sdk-0.2.0.tgz';
+          ? 'byok-table-0.1.0-rc.1.tgz'
+          : 'byok-table-connector-sdk-0.2.0.tgz';
       writeFileSync(join(destination, filename), `${command}-artifact`, 'utf8');
     };
 
@@ -160,8 +160,8 @@ test('assembles a complete release atomically with portable checksums', () => {
       'IMAGE_DIGESTS.txt',
       'IMAGE_SMOKE.jsonl',
       'SHA256SUMS',
-      'byok-grid-0.1.0-rc.1.tgz',
-      'byok-grid-connector-sdk-0.2.0.tgz',
+      'byok-table-0.1.0-rc.1.tgz',
+      'byok-table-connector-sdk-0.2.0.tgz',
       'values.digests.yaml',
     ]);
     assert.equal(existsSync(npmCache), false);
@@ -171,7 +171,7 @@ test('assembles a complete release atomically with portable checksums', () => {
       .digest('hex');
     assert.match(
       checksums,
-      new RegExp(`^${chartHash}  byok-grid-0\\.1\\.0-rc\\.1\\.tgz$`, 'm')
+      new RegExp(`^${chartHash}  byok-table-0\\.1\\.0-rc\\.1\\.tgz$`, 'm')
     );
     assert.equal(
       readFileSync(join(output, 'IMAGE_SMOKE.jsonl'), 'utf8').trim().split('\n')
@@ -262,7 +262,7 @@ test('copies chart sources with normalized metadata and rejects links', () => {
   const source = join(root, 'source');
   const target = join(root, 'target');
   mkdirSync(join(source, 'templates'), { recursive: true });
-  writeFileSync(join(source, 'Chart.yaml'), 'name: byok-grid\n', 'utf8');
+  writeFileSync(join(source, 'Chart.yaml'), 'name: byok-table\n', 'utf8');
   writeFileSync(join(source, 'templates', 'web.yaml'), 'kind: Deployment\n');
   utimesSync(join(source, 'Chart.yaml'), new Date(0), new Date(0));
   utimesSync(
@@ -345,7 +345,7 @@ test(
         RELEASE_BUNDLE_MARKER
       );
       assert.equal(
-        existsSync(join(output, `byok-grid-${sourceVersion}.tgz`)),
+        existsSync(join(output, `byok-table-${sourceVersion}.tgz`)),
         true
       );
       assert.equal(
@@ -400,14 +400,16 @@ function withFixture(callback) {
   const smoke = join(root, 'release-smoke');
   mkdirSync(digests, { recursive: true });
   mkdirSync(smoke, { recursive: true });
-  mkdirSync(join(root, 'deploy/helm/byok-grid/templates'), { recursive: true });
+  mkdirSync(join(root, 'deploy/helm/byok-table/templates'), {
+    recursive: true,
+  });
   writeFileSync(
-    join(root, 'deploy/helm/byok-grid/Chart.yaml'),
-    'apiVersion: v2\nname: byok-grid\nversion: 0.1.0-rc.1\n',
+    join(root, 'deploy/helm/byok-table/Chart.yaml'),
+    'apiVersion: v2\nname: byok-table\nversion: 0.1.0-rc.1\n',
     'utf8'
   );
   writeFileSync(
-    join(root, 'deploy/helm/byok-grid/templates', 'web.yaml'),
+    join(root, 'deploy/helm/byok-table/templates', 'web.yaml'),
     'kind: Deployment\n',
     'utf8'
   );

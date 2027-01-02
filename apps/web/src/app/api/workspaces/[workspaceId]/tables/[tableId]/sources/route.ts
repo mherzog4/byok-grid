@@ -3,11 +3,11 @@ import {
   createSqliteHttpJsonSource,
   createSqliteHubSpotContactsSource,
   listSqliteSources,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import {
   httpJsonSourceRequestSchema,
   hubSpotContactsSourceRequestSchema,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { getApiUser } from '@/lib/grid-api';
 import { sourceErrorResponse } from '@/lib/source-api';
 import { sqliteDb } from '@/lib/sqlite-database';

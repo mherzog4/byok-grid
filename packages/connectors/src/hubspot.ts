@@ -5,7 +5,7 @@ import {
   type ConnectorAction,
   type ConnectorExecutionContext,
   type ConnectorErrorCode,
-} from '@byok-grid/connector-sdk';
+} from '@byok-table/connector-sdk';
 import { z } from 'zod';
 
 export const HUBSPOT_API_HOST = 'api.hubapi.com';

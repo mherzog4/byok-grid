@@ -1,6 +1,6 @@
 import { readApiJsonBody } from '@/lib/request-body';
-import { getSqliteWorkflow, updateSqliteWorkflowDraft } from '@byok-grid/db';
-import { workflowDraftUpdateRequestSchema } from '@byok-grid/domain';
+import { getSqliteWorkflow, updateSqliteWorkflowDraft } from '@byok-table/db';
+import { workflowDraftUpdateRequestSchema } from '@byok-table/domain';
 import { getApiUser } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { workflowErrorResponse } from '@/lib/workflow-api';

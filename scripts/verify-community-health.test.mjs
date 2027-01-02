@@ -42,8 +42,8 @@ test('rejects public blank issues and a removed private security link', async ()
   ]
     .replace('blank_issues_enabled: false', 'blank_issues_enabled: true')
     .replace(
-      'https://github.com/mherzog4/byok-grid/security/advisories/new',
-      'https://github.com/mherzog4/byok-grid/issues/new'
+      'https://github.com/mherzog4/byok-table/security/advisories/new',
+      'https://github.com/mherzog4/byok-table/issues/new'
     );
   const issues = verifyCommunitySources(sources).issues.join('\n');
   assert.match(issues, /closed blank-issue policy/u);
@@ -83,7 +83,7 @@ test('rejects unresolved placeholders and unlinked conduct acknowledgement', asy
   sources['.github/ISSUE_TEMPLATE/question.yml'] = sources[
     '.github/ISSUE_TEMPLATE/question.yml'
   ].replace(
-    'I agree to follow [the Code of Conduct](https://github.com/mherzog4/byok-grid/blob/main/CODE_OF_CONDUCT.md).',
+    'I agree to follow [the Code of Conduct](https://github.com/mherzog4/byok-table/blob/main/CODE_OF_CONDUCT.md).',
     'I agree to follow the Code of Conduct.'
   );
   const issues = verifyCommunitySources(sources).issues.join('\n');

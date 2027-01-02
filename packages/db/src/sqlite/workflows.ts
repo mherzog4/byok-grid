@@ -7,7 +7,7 @@ import {
   workflowGraphSchema,
   type WorkflowDraftGraph,
   type WorkflowGraph,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   type SqliteDatabase,

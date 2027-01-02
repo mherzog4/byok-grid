@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Explain the user problem before proposing an implementation. BYOK Grid keeps SQLite/libSQL authoritative, metered work outside web requests, and untrusted connectors outside the application process.
+        Explain the user problem before proposing an implementation. BYOK Table keeps SQLite/libSQL authoritative, metered work outside web requests, and untrusted connectors outside the application process.
   - type: textarea
     id: problem
     attributes:
@@ -61,5 +61,5 @@ body:
           required: true
         - label: I removed credentials, tokens, cookies, private URLs, customer data, provider payloads, and other secrets.
           required: true
-        - label: I agree to follow [the Code of Conduct](https://github.com/mherzog4/byok-grid/blob/main/CODE_OF_CONDUCT.md).
+        - label: I agree to follow [the Code of Conduct](https://github.com/mherzog4/byok-table/blob/main/CODE_OF_CONDUCT.md).
           required: true

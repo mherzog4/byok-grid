@@ -1,8 +1,8 @@
 import {
   processSqliteRowSettlement,
   setSqliteRowSettlementWorkerFailure,
-} from '@byok-grid/db';
-import type { RowSettlementInput } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { RowSettlementInput } from '@byok-table/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { z } from 'zod';
 import { workflowWorkerConfig } from './config';

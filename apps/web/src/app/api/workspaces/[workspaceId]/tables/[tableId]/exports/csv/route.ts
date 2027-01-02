@@ -1,4 +1,4 @@
-import { getSqliteGridSnapshot, type SqliteGridCell } from '@byok-grid/db';
+import { getSqliteGridSnapshot, type SqliteGridCell } from '@byok-table/db';
 import { formatCsvField } from '@/lib/csv';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';

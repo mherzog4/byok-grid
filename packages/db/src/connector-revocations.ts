@@ -9,7 +9,7 @@ import {
   type ConnectorExecutionIdentity,
   type ConnectorRevocationTarget,
   type WorkspacePermission,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Database } from './client';
 import { connectorRevocations, workspaceMembers } from './schema';

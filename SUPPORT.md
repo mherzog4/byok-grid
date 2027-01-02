@@ -1,6 +1,6 @@
 # Support
 
-BYOK Grid is maintained as an open-source project. Community support is best
+BYOK Table is maintained as an open-source project. Community support is best
 effort; there is no guaranteed response time, service level agreement, hosted
 support contract, or promise that a particular version, provider, or deployment
 topology is supported.
@@ -11,7 +11,7 @@ Use the repository's **Question or support request** issue form for installation
 configuration, and usage questions. Before opening an issue:
 
 1. Search existing issues and the documentation.
-2. Include the exact BYOK Grid version or commit.
+2. Include the exact BYOK Table version or commit.
 3. Identify the deployment profile: local development, Compose evaluation, or
    digest-pinned Kubernetes with remote libSQL.
 4. Include the smallest reproducible configuration with every credential,

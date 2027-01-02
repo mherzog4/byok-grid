@@ -4,7 +4,7 @@ Status: draft for review. The ICP has not been written and should wait until the
 
 ## Based on
 
-- landing/research/data/public-quotes.md: 61 public quotes from 58 distinct accounts or reviewers, collected 2027-01-01. Dated items range from 2023-10-24 to 2026-12-24; 5 Reddit pages showed only a relative age. These come from users of competitors or adjacent tools, plus some builders of alternatives. None are BYOK Grid customers.
+- landing/research/data/public-quotes.md: 61 public quotes from 58 distinct accounts or reviewers, collected 2027-01-01. Dated items range from 2023-10-24 to 2026-12-24; 5 Reddit pages showed only a relative age. These come from users of competitors or adjacent tools, plus some builders of alternatives. None are BYOK Table customers.
 - This is the only file in landing/research/data/. It is a Markdown quote collection. Each entry has a quote, source, role, date, URL, SPICED tags, themes, and segment. Counts were calculated with a script.
 - Reddit: 21; Hacker News: 13; G2: 11; Trustpilot: 7; Capterra: 2; X: 7.
 - The sample is purposive: quotes were selected to cover switching triggers, alternatives, and objections. Counts describe this collection only and are not market shares.
@@ -55,7 +55,7 @@ Quotes: Q05, Q06, Q07, Q08, Q11, Q12, Q14, Q15, Q16, Q21, Q28, Q30, Q33, Q34, Q5
 
 > "I build most outbound lists within claude/codex these days but working directly in the terminal limited my ability to review the data or build workflows." (Builder of a local GTM tool; Q34)
 
-What this means for the page: Position BYOK Grid as a visual grid with durable workflows on top of the same direct APIs that people currently wire together with Claude Code or n8n.
+What this means for the page: Position BYOK Table as a visual grid with durable workflows on top of the same direct APIs that people currently wire together with Claude Code or n8n.
 
 #### Unpredictable credit burn, opaque runs, and bugs
 
@@ -127,7 +127,7 @@ Quotes: Q18, Q23, Q25, Q27, Q37, Q51, Q55, Q56.
 
 > "The problem with not using Clay is that most of them dont do waterfall enrichment. So you’re just gonna end up with a list with 50% enriched instead of 90-95%…" (Hacker News commenter; Q25)
 
-What this means for the page: Show the connectors that exist and explain how to add any HTTPS API or OpenAPI lookup, rather than implying BYOK Grid bundles the same large data marketplace as Clay.
+What this means for the page: Show the connectors that exist and explain how to add any HTTPS API or OpenAPI lookup, rather than implying BYOK Table bundles the same large data marketplace as Clay.
 
 #### Data quality and coverage
 
@@ -177,7 +177,7 @@ Each quote is assigned to one segment based on the author context. Many authors 
 
 - **Technical GTM engineers and DIY builders: 16 of 61 quotes.** People who already write scripts or connect APIs through n8n, Claude Code, or MCP. They want direct API costs and control, and they value retries, visible errors, and a grid for reviewing data. Closest fit to the technical audience in the page brief. This is an interpretation, not a measured conversion result. Sources: Reddit 6, Hacker News 4, X 4, G2 2. Most common themes: DIY, hybrid, or competing replacement tools (10), high cost or costs growing with volume (7), unpredictable credit burn, opaque runs, and bugs (5). Quotes: Q01, Q03, Q05, Q11, Q15, Q21, Q26, Q28, Q33, Q34, Q43, Q44, Q58, Q59, Q60, Q61.
 - **Solo founders, beginners, and small-budget operators: 7 of 61 quotes.** People starting outbound or running a small operation who cannot justify Clay's subscription and need a narrow workflow, such as importing a list and enriching it. They may not need a CRM or team features. Some of them may also find self-hosting difficult. Sources: Reddit 3, Hacker News 3, Capterra 1. Most common themes: high cost or costs growing with volume (5), DIY, hybrid, or competing replacement tools (3), using direct provider APIs or own keys (1). Quotes: Q12, Q16, Q17, Q22, Q24, Q30, Q53.
-- **RevOps and teams sharing data across several people: 6 of 61 quotes.** People keeping CRM or other company data clean and making it available to several colleagues. Lower fit today because BYOK Grid has no built-in multi-user accounts and only HubSpot contacts as a native CRM. Sources: G2 3, Reddit 2, Trustpilot 1. Most common themes: maintenance, self-hosting, and provider-management burden (2), learning curve, usability, and handing work to teammates (2), data quality and coverage (1). Quotes: Q10, Q20, Q36, Q38, Q41, Q52.
+- **RevOps and teams sharing data across several people: 6 of 61 quotes.** People keeping CRM or other company data clean and making it available to several colleagues. Lower fit today because BYOK Table has no built-in multi-user accounts and only HubSpot contacts as a native CRM. Sources: G2 3, Reddit 2, Trustpilot 1. Most common themes: maintenance, self-hosting, and provider-management burden (2), learning curve, usability, and handing work to teammates (2), data quality and coverage (1). Quotes: Q10, Q20, Q36, Q38, Q41, Q52.
 - **Agencies and high-volume outbound operators: 5 of 61 quotes.** People running enrichment for clients or at high volume, where credit costs affect margins and larger batches hit limits. They often need to hand work to clients or teammates, which conflicts with the single-user design. Sources: Reddit 2, G2 2, X 1. Most common themes: high cost or costs growing with volume (3), speed, scale, and row limits (2), using direct provider APIs or own keys (2). Quotes: Q02, Q08, Q35, Q45, Q57.
 - **Role or segment not stated: 27 of 61 quotes.** Reviewers and commenters who did not give enough context to place them in a segment. Do not assign these to a segment without more information. Sources: Reddit 8, Hacker News 6, Trustpilot 6, G2 4, X 2, Capterra 1. Most common themes: value of Clay's bundled providers, waterfalls, and convenience (8), high cost or costs growing with volume (7), unpredictable credit burn, opaque runs, and bugs (6). Quotes: Q04, Q06, Q07, Q09, Q13, Q14, Q18, Q19, Q23, Q25, Q27, Q29, Q31, Q32, Q37, Q39, Q40, Q42, Q46, Q47, Q48, Q49, Q50, Q51, Q54, Q55, Q56.
 
@@ -209,9 +209,9 @@ Useful phrases: "waterfall enrichment", "burning through Clay credits", "Clay's 
 - **Coding agents are a major current alternative.** In recent posts, Claude Code, Codex, and MCP connections appear frequently as replacements. No selected quote describes someone switching to Cargo.
 - **Privacy and self-hosting are secondary triggers.** Cost and unexpected credit loss come up more often than a desire to host data locally. One of the clearest statements about keeping data in-house is about self-hosted n8n (Q43).
 - **Open-source and self-hosting skepticism is concrete.** Objections concern stitching providers together, managing subscriptions, maintaining servers, handling updates, and rough interfaces (Q11, Q23, Q27, Q31, Q44). One Clay user argues that Clay is better for scaling (Q51).
-- **Single-user limit:** Agencies and teams describe handing workflows to clients or colleagues (Q38, Q45). BYOK Grid has no built-in accounts or multi-user collaboration. The current marketing claim "Collaborative tables" remains misleading.
-- **CRM limit:** A beginner in this sample uses no CRM (Q24), but other users discuss connecting enrichment to CRMs and sequencing tools, including Salesforce (Q10, Q40, Q59). BYOK Grid's only native CRM integration is HubSpot contacts. The HN comment behind Q23 specifically names supporting only HubSpot as a limitation a buyer may have to accept.
-- **Performance claims need proof.** Some users report Clay slowing down or failing on larger runs (Q02, Q35), while others trust Clay for scale (Q51). Nothing in this research demonstrates BYOK Grid's performance.
-- **Crowded category:** Hacker News, Reddit, and X already contain many open-source and local Clay alternatives, including a local SQLite GTM tool announced on 2026-12-23 (Q34). The page should show concrete product behavior to distinguish BYOK Grid.
-- **Missing data:** No BYOK Grid user interviews, survey answers, or analytics. No r/selfhosted quotes, no Cargo reviews, and few first-hand quotes about lower plans restricting use of one's own API keys. Repeated HN launch posts claiming that custom APIs required a $300/month Clay plan were excluded as repeated promotional claims.
+- **Single-user limit:** Agencies and teams describe handing workflows to clients or colleagues (Q38, Q45). BYOK Table has no built-in accounts or multi-user collaboration. The current marketing claim "Collaborative tables" remains misleading.
+- **CRM limit:** A beginner in this sample uses no CRM (Q24), but other users discuss connecting enrichment to CRMs and sequencing tools, including Salesforce (Q10, Q40, Q59). BYOK Table's only native CRM integration is HubSpot contacts. The HN comment behind Q23 specifically names supporting only HubSpot as a limitation a buyer may have to accept.
+- **Performance claims need proof.** Some users report Clay slowing down or failing on larger runs (Q02, Q35), while others trust Clay for scale (Q51). Nothing in this research demonstrates BYOK Table's performance.
+- **Crowded category:** Hacker News, Reddit, and X already contain many open-source and local Clay alternatives, including a local SQLite GTM tool announced on 2026-12-23 (Q34). The page should show concrete product behavior to distinguish BYOK Table.
+- **Missing data:** No BYOK Table user interviews, survey answers, or analytics. No r/selfhosted quotes, no Cargo reviews, and few first-hand quotes about lower plans restricting use of one's own API keys. Repeated HN launch posts claiming that custom APIs required a $300/month Clay plan were excluded as repeated promotional claims.
 - **Related quotes:** Q22, Q24 share an author; Q23, Q25 share an author; Q43, Q44 share an author. Q49 is about a bug and poor support rather than credit burn specifically.

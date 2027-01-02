@@ -5,7 +5,7 @@ import {
   SqliteSourceAccessError,
   SqliteSourceConflictError,
   SqliteSourceValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { unexpectedApiErrorResponse } from './request-correlation';
 
 export function sourceErrorResponse(

@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { parseMasterKeyRing } from '@byok-grid/security';
-import { sqliteDatabaseModeSchema } from '@byok-grid/db';
+import { parseMasterKeyRing } from '@byok-table/security';
+import { sqliteDatabaseModeSchema } from '@byok-table/db';
+import { withBrandedEnvironment } from '@byok-table/domain';
 import { z } from 'zod';
 
 const rootEnvFile = resolve(
@@ -37,17 +38,17 @@ export const workflowWorkerConfig = z
       .min(1)
       .max(100)
       .default(50),
-    BYOK_GRID_METRICS_ENABLED: z.enum(['true', 'false']).default('true'),
-    BYOK_GRID_METRICS_PORT: z.coerce
+    BYOK_TABLE_METRICS_ENABLED: z.enum(['true', 'false']).default('true'),
+    BYOK_TABLE_METRICS_PORT: z.coerce
       .number()
       .int()
       .min(1024)
       .max(65_535)
       .default(8002),
-    BYOK_GRID_MASTER_KEY: z.string().min(1),
-    BYOK_GRID_MASTER_KEY_ID: z.string().min(1),
-    BYOK_GRID_ADDITIONAL_MASTER_KEYS: optionalSecret,
-    BYOK_GRID_DATABASE_MODE: sqliteDatabaseModeSchema,
+    BYOK_TABLE_MASTER_KEY: z.string().min(1),
+    BYOK_TABLE_MASTER_KEY_ID: z.string().min(1),
+    BYOK_TABLE_ADDITIONAL_MASTER_KEYS: optionalSecret,
+    BYOK_TABLE_DATABASE_MODE: sqliteDatabaseModeSchema,
     CONNECTOR_RUNNER_SHARED_SECRET: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(32).optional()
@@ -111,30 +112,30 @@ export const workflowWorkerConfig = z
     }
 
     if (
-      value.BYOK_GRID_METRICS_ENABLED === 'true' &&
-      value.BYOK_GRID_METRICS_PORT ===
+      value.BYOK_TABLE_METRICS_ENABLED === 'true' &&
+      value.BYOK_TABLE_METRICS_PORT ===
         value.HATCHET_CLIENT_WORKER_HEALTHCHECK_PORT
     ) {
       context.addIssue({
         code: 'custom',
         message:
-          'The BYOK Grid application metrics port must differ from Hatchet health port.',
-        path: ['BYOK_GRID_METRICS_PORT'],
+          'The BYOK Table application metrics port must differ from Hatchet health port.',
+        path: ['BYOK_TABLE_METRICS_PORT'],
       });
     }
 
     try {
       parseMasterKeyRing(
-        value.BYOK_GRID_MASTER_KEY_ID,
-        value.BYOK_GRID_MASTER_KEY,
-        value.BYOK_GRID_ADDITIONAL_MASTER_KEYS
+        value.BYOK_TABLE_MASTER_KEY_ID,
+        value.BYOK_TABLE_MASTER_KEY,
+        value.BYOK_TABLE_ADDITIONAL_MASTER_KEYS
       );
     } catch {
       context.addIssue({
         code: 'custom',
         message:
           'The current and additional master-key configuration is invalid.',
-        path: ['BYOK_GRID_MASTER_KEY'],
+        path: ['BYOK_TABLE_MASTER_KEY'],
       });
     }
 
@@ -151,7 +152,7 @@ export const workflowWorkerConfig = z
     }
 
     if (
-      value.BYOK_GRID_DATABASE_MODE === 'remote' &&
+      value.BYOK_TABLE_DATABASE_MODE === 'remote' &&
       !value.SQLITE_DATABASE_URL.startsWith('libsql://')
     ) {
       context.addIssue({
@@ -161,4 +162,4 @@ export const workflowWorkerConfig = z
       });
     }
   })
-  .parse(process.env);
+  .parse(withBrandedEnvironment(process.env));

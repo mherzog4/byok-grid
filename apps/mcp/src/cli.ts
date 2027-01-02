@@ -3,17 +3,18 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { compactSnapshot, createGridApi, defaultBaseUrl } from './api';
 
-const usage = `byok-grid — command line for a running byok-grid (${defaultBaseUrl()})
+const usage = `byok-table — command line for a running byok-table (${defaultBaseUrl()})
 
-  byok-grid workspaces
-  byok-grid tables  --workspace <id>
-  byok-grid read    --workspace <id> --table <id> [--limit 50] [--view <id>]
-  byok-grid run     --workspace <id> --table <id> --column <id> [--mode pending|all] [--limit 100] [--view <id>] [--yes]
-  byok-grid spend   --workspace <id>
+  byok-table workspaces
+  byok-table tables  --workspace <id>
+  byok-table read    --workspace <id> --table <id> [--limit 50] [--view <id>]
+  byok-table run     --workspace <id> --table <id> --column <id> [--mode pending|all] [--limit 100] [--view <id>] [--yes]
+  byok-table spend   --workspace <id>
 
 "run" shows the preview (rows, requests, token ceiling) and asks before it
 spends anything. It starts exactly the previewed rows.
-Set BYOK_GRID_URL to reach another instance.`;
+Set BYOK_TABLE_URL to reach another instance. The legacy byok-grid command and
+BYOK_GRID_URL name remain available during the transition.`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

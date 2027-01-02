@@ -1,4 +1,4 @@
-import { revokeSqliteIngestionEndpoint } from '@byok-grid/db';
+import { revokeSqliteIngestionEndpoint } from '@byok-table/db';
 import { getApiUser } from '@/lib/grid-api';
 import { ingestionErrorResponse } from '@/lib/ingestion-api';
 import { sqliteDb } from '@/lib/sqlite-database';

@@ -1,6 +1,6 @@
 'use client';
 
-import type { GridSnapshot } from '@byok-grid/db';
+import type { GridSnapshot } from '@byok-table/db';
 import {
   collectFormulaColumnIds,
   formulaColumnReference,
@@ -10,7 +10,7 @@ import {
   type CellValueType,
   type FormulaExpression,
   type FormulaSourceColumn,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 
 type FormulaOperation = 'coalesce' | 'combine' | 'lower' | 'trim' | 'upper';

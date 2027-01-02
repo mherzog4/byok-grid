@@ -1,6 +1,6 @@
 # Release process
 
-BYOK Grid uses one application version for the repository and Helm chart. The
+BYOK Table uses one application version for the repository and Helm chart. The
 MIT-licensed connector SDK keeps an independent package version. Tagged
 application releases publish seven multi-platform GHCR images, a Helm chart,
 the connector SDK package, checksums, an exact image-digest manifest, and the

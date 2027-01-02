@@ -4,8 +4,8 @@ import {
   setSqliteCsvImportWorkerFailure,
   SqliteCsvImportAccessError,
   SqliteCsvImportValidationError,
-} from '@byok-grid/db';
-import type { CsvImportInput } from '@byok-grid/domain';
+} from '@byok-table/db';
+import type { CsvImportInput } from '@byok-table/domain';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { workflowDb } from './database';
 

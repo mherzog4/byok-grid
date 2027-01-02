@@ -3,8 +3,8 @@ import {
   askSqliteTable,
   listSqliteAssistantQuestions,
   SqliteConnectorRevokedError,
-} from '@byok-grid/db';
-import { getBuiltInConnectorManifest } from '@byok-grid/connectors';
+} from '@byok-table/db';
+import { getBuiltInConnectorManifest } from '@byok-table/connectors';
 import { getApiUser, gridErrorResponse } from '@/lib/grid-api';
 import { sqliteDb } from '@/lib/sqlite-database';
 import { z } from 'zod';

@@ -6,7 +6,7 @@ import {
   updateTableRequestSchema,
   type CreateTableRequest,
   type EditableInputValueType,
-} from '@byok-grid/domain';
+} from '@byok-table/domain';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { type SqliteDatabase, withSqliteWriteTransaction } from './client';
 import {

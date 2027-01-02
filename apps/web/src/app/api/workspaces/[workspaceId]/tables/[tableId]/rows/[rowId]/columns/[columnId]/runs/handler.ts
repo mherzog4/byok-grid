@@ -3,7 +3,7 @@ import {
   type SqliteDatabase,
   SqliteRunEvidenceAccessError,
   SqliteRunEvidenceValidationError,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 
 interface RouteContext {
   params: Promise<{

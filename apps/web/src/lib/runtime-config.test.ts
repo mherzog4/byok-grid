@@ -16,6 +16,19 @@ describe('web runtime configuration', () => {
     expect(() => assertWebRuntimeConfiguration(validEnvironment)).not.toThrow();
   });
 
+  it('accepts BYOK_TABLE_* names and prefers them over empty legacy values', () => {
+    expect(() =>
+      assertWebRuntimeConfiguration({
+        NODE_ENV: 'test',
+        BYOK_GRID_MASTER_KEY: '',
+        BYOK_GRID_MASTER_KEY_ID: '',
+        BYOK_TABLE_MASTER_KEY: 'Y2ktb25seS1ub3QtYS1wcm9kLWtleS0xMjM0NTY3ODk=',
+        BYOK_TABLE_MASTER_KEY_ID: 'test-v1',
+        SQLITE_DATABASE_URL: 'file:./data/test.sqlite',
+      })
+    ).not.toThrow();
+  });
+
   it('accepts an optional public HTTPS origin and loopback HTTP', () => {
     for (const publicUrl of [
       'https://grid.example.com',
@@ -36,14 +49,14 @@ describe('web runtime configuration', () => {
         ...validEnvironment,
         BYOK_GRID_PUBLIC_URL: 'http://grid.example.com',
       })
-    ).toThrow('BYOK_GRID_PUBLIC_URL must use HTTPS');
+    ).toThrow('BYOK_TABLE_PUBLIC_URL must use HTTPS');
 
     expect(() =>
       assertWebRuntimeConfiguration({
         ...validEnvironment,
         BYOK_GRID_PUBLIC_URL: 'https://grid.example.com/a/subpath',
       })
-    ).toThrow('BYOK_GRID_PUBLIC_URL must be an origin without a path.');
+    ).toThrow('BYOK_TABLE_PUBLIC_URL must be an origin without a path.');
   });
 
   it('rejects malformed encryption keys without exposing their values', () => {
@@ -58,7 +71,7 @@ describe('web runtime configuration', () => {
     }
 
     expect(error).toBeInstanceOf(WebRuntimeConfigurationError);
-    expect(String(error)).toContain('BYOK_GRID_MASTER_KEY');
+    expect(String(error)).toContain('BYOK_TABLE_MASTER_KEY');
     expect(String(error)).not.toContain('do-not-log-this-invalid-secret');
   });
 
@@ -110,7 +123,7 @@ describe('web runtime configuration', () => {
         ...validEnvironment,
         BYOK_GRID_DATABASE_MODE: 'remote',
       })
-    ).toThrow('BYOK_GRID_DATABASE_MODE=remote requires libsql://');
+    ).toThrow('BYOK_TABLE_DATABASE_MODE=remote requires libsql://');
 
     expect(() =>
       assertWebRuntimeConfiguration({

@@ -1,4 +1,4 @@
-import { ConnectorError } from '@byok-grid/connectors';
+import { ConnectorError } from '@byok-table/connectors';
 import {
   completeSqliteWorkflowStep,
   failSqliteWorkflowStep,
@@ -18,7 +18,7 @@ import {
   type SqliteClaimedWorkflowStep,
   type SqliteClaimedWorkflowStepExecution,
   type SqliteDatabase,
-} from '@byok-grid/db';
+} from '@byok-table/db';
 import { NonRetryableError } from '@hatchet-dev/typescript-sdk/v1';
 import { Clock, Context, Data, Effect, Layer, Schedule } from 'effect';
 import { ZodError } from 'zod';

@@ -2,7 +2,7 @@ import {
   ConnectorError,
   MAXIMUM_SANDBOX_CONTINUATION_STATE_BYTES,
   MAXIMUM_SANDBOX_INVOCATION_BYTES,
-} from '@byok-grid/connectors';
+} from '@byok-table/connectors';
 import { describe, expect, it, vi } from 'vitest';
 import {
   executeSandboxConnector,

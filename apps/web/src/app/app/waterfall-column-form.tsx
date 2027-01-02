@@ -1,6 +1,6 @@
 'use client';
 
-import type { CredentialMetadata, GridSnapshot } from '@byok-grid/db';
+import type { CredentialMetadata, GridSnapshot } from '@byok-table/db';
 import { type FormEvent, useState } from 'react';
 
 export function WaterfallColumnForm({

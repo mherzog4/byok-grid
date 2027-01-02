@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping build BYOK Grid. The name is a working codename; avoid
+Thank you for helping build BYOK Table. The name is a product name; avoid
 adding branding or copy that implies affiliation with Clay.
 
 ## Development flow
@@ -54,7 +54,7 @@ adding branding or copy that implies affiliation with Clay.
 - Airbyte destination changes must preserve one endpoint per stream, exact
   protocol-only stdout, secret redaction, redirect denial, retry-stable POST
   bytes and idempotency keys, and the rule that input `STATE` is acknowledged
-  only after all preceding BYOK Grid batches succeed.
+  only after all preceding BYOK Table batches succeed.
 - Analytics changes must preserve an explicit terminal-event allowlist,
   event-specific strict payload parsing, projection-specific leases independent
   of Hatchet `published_at`, bounded secret-redacting HTTP behavior, and

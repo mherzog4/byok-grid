@@ -9,7 +9,7 @@ export const destinationSpecification = {
       properties: {
         routes: {
           description:
-            'Map each configured Airbyte stream to a separate BYOK Grid table ingestion endpoint.',
+            'Map each configured Airbyte stream to a separate BYOK Table table ingestion endpoint.',
           items: {
             additionalProperties: false,
             properties: {
@@ -45,7 +45,7 @@ export const destinationSpecification = {
         allow_insecure_http: {
           default: false,
           description:
-            'Development only. Permit plaintext HTTP to a trusted internal BYOK Grid service.',
+            'Development only. Permit plaintext HTTP to a trusted internal BYOK Table service.',
           title: 'Allow insecure HTTP',
           type: 'boolean',
         },
@@ -72,7 +72,7 @@ export const destinationSpecification = {
         },
       },
       required: ['routes'],
-      title: 'BYOK Grid destination',
+      title: 'BYOK Table destination',
       type: 'object',
     },
     supported_destination_sync_modes: ['append', 'append_dedup'],

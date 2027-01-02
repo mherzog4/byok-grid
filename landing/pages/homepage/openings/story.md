@@ -4,7 +4,7 @@
 <!-- Layout: split -->
 
 **Headline:** "Cut out the middle man in your enrichment pipeline"
-**Subhead:** "BYOK Grid is an MIT-licensed, open-source Clay alternative for GTM engineers and DIY builders. Run waterfall enrichment on your own API keys in an editable grid and a visual workflow builder, with no platform credits."
+**Subhead:** "BYOK Table is an MIT-licensed, open-source Clay alternative for GTM engineers and DIY builders. Run waterfall enrichment on your own API keys in an editable grid and a visual workflow builder, with no platform credits."
 **Checklist:**
 - ✓ Stop each waterfall at the first provider that finds a match
 - ✓ Preview a bulk run before you start it

@@ -1,4 +1,4 @@
-import type { GridSnapshot } from '@byok-grid/db';
+import type { GridSnapshot } from '@byok-table/db';
 import { describe, expect, it } from 'vitest';
 import {
   appendGridPage,

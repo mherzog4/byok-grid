@@ -1,4 +1,4 @@
-import { applySqliteTemplateImport } from '@byok-grid/db';
+import { applySqliteTemplateImport } from '@byok-table/db';
 import {
   byokGtmCredentialSelections,
   loadByokGtmTemplate,
