@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  @font-face { font-family: "Geist"; src: url("file:///usr/share/fonts/truetype/sand-box/google/Geist/Geist-VariableFont_wght.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("file:///usr/share/fonts/truetype/sand-box/google/Geist Mono/GeistMono-VariableFont_wght.ttf"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #141414; color: #ececec; font-family: "Geist", ui-sans-serif, system-ui, sans-serif; position: relative; }
+  .frame { position: absolute; inset: 0; padding: 64px 72px 0; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .mark { width: 40px; height: 40px; border-radius: 10px; background: #1c1c1e; border: 1px solid #323236; display: grid; place-items: center; }
+  .mark svg { width: 24px; height: 24px; }
+  .wordmark { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; color: #f4f4f5; }
+  h1 { margin-top: 44px; font-size: 76px; font-weight: 600; line-height: 1.04; letter-spacing: -0.045em; color: #f4f4f5; max-width: 1000px; }
+  .sub { margin-top: 22px; font-size: 28px; line-height: 1.4; color: #a1a1aa; letter-spacing: -0.01em; }
+  .sub b { color: #d4d4d8; font-weight: 500; }
+
+  /* product accent: the hero grid, cropped at the bottom edge */
+  .product { position: absolute; left: 72px; right: 72px; top: 392px; height: 300px; background: #1c1c1e; border: 1px solid #323236; border-bottom: 0; border-radius: 14px 14px 0 0; overflow: hidden; }
+  .product-head { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 18px; border-bottom: 1px solid #2a2a2e; }
+  .product-title { font-size: 15px; font-weight: 600; color: #f4f4f5; }
+  .product-meta { font-family: "Geist Mono", monospace; font-size: 12px; color: #a1a1aa; }
+  .tabs { margin-left: auto; display: flex; gap: 4px; font-size: 13px; color: #a1a1aa; }
+  .tabs span { padding: 4px 10px; border-radius: 8px; }
+  .tabs .current { background: #242428; color: #f4f4f5; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font-weight: 500; font-size: 13px; color: #a1a1aa; height: 36px; padding: 0 14px; border-bottom: 1px solid #2a2a2e; background: #1b1b1e; }
+  td { height: 50px; padding: 0 14px; border-bottom: 1px solid #2a2a2e; color: #ececec; white-space: nowrap; }
+  th + th, td + td { border-left: 1px solid #2a2a2e; }
+  .idx { width: 48px; text-align: right; font-family: "Geist Mono", monospace; color: #a1a1aa; font-size: 13px; }
+  .company { font-weight: 500; color: #f4f4f5; }
+  .mono { font-family: "Geist Mono", monospace; font-size: 14px; }
+  .dim { color: #a1a1aa; }
+  .num { text-align: right; }
+  th.num { text-align: right; }
+  .wf .email { display: block; color: #ececec; line-height: 1.2; }
+  .wf .source { display: block; font-size: 12px; color: #a1a1aa; line-height: 1.3; }
+  td.selected { background: #172554; box-shadow: inset 0 0 0 1.5px #60a5fa; }
+  td.selected .email { color: #ffffff; }
+  td.selected .source { color: #d4d4d8; }
+  .cell { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .trail { display: flex; align-items: center; gap: 8px; font-family: "Geist", sans-serif; font-size: 13px; }
+  .step { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid #3f3f46; color: #e4e4e7; background: #1b1b1e; }
+  .step b { font-family: "Geist Mono", monospace; font-weight: 500; color: #b4b4bc; }
+  .step.miss { color: #fbbf24; border-color: #5a4520; }
+  .step.ok { color: #34d399; border-color: #1f5a45; }
+  .arrow { color: #8a8a94; }
+  .quiet td { color: #a1a1aa; }
+  .quiet .company { color: #d4d4d8; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="brand">
+      <span class="wordmark">BYOK Grid</span>
+    </div>
+    <h1 data-headline>The open-source<br/>Clay alternative</h1>
+    <p class="sub">Waterfall enrichment on <b>your own API keys</b>. MIT-licensed.</p>
+  </div>
+
+  <div class="product" data-bleed>
+    <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">6 rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+    <table>
+      <colgroup><col style="width:48px"><col style="width:19%"><col style="width:21%"><col style="width:11%"><col></colgroup>
+      <thead><tr><th class="idx">#</th><th>Company</th><th>Domain</th><th class="num">Employees</th><th>Work email <span style="font-family:'Geist Mono',monospace;font-size:12px;margin-left:8px">waterfall · 3 providers</span></th></tr></thead>
+      <tbody>
+        <tr class="quiet"><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono dim">northwind.example</td><td class="mono num">1,240</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono dim">harborworks.example</td><td class="mono num">320</td>
+          <td class="mono wf selected"><div class="cell"><span><span class="email">sam@harborworks.example</span><span class="source">Provider 2 · Demo · match</span></span>
+          <span class="trail"><span class="step miss"><b>1</b> Hunter · miss</span><span class="arrow">→</span><span class="step ok"><b>2</b> Demo · match</span></span></div></td></tr>
+        <tr class="quiet"><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono dim">fieldnote.example</td><td class="mono num">85</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

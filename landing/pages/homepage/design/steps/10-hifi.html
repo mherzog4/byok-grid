@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open-Source Clay Alternative on Your API Keys | BYOK Grid</title>
+  <meta name="description" content="BYOK Grid is a free, MIT-licensed Clay alternative for data enrichment. Build waterfalls and visual workflows, preview runs, and pay only your API providers." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <style>
+/* ===== Brand: the :root block of the CSS starter in landing/brand.md ===== */
+:root {
+  color-scheme: dark;
+  --color-primary: #f4f4f5;
+  --color-main-action: #f4f4f5;
+  --color-on-main-action: #141414;
+  --color-ink: #ececec;
+  --color-muted: #a1a1aa;
+  --color-background: #141414;
+  --color-surface: #1c1c1e;
+  --color-surface-2: #1f1f22;
+  --color-line: #2a2a2e;
+  --color-accent: #60a5fa;
+  --color-dark: #1b1b1e;
+  --color-line-panel: #323236;
+  --color-line-control: #48484f;
+  --color-surface-hover: #242428;
+  --color-text-secondary: #d4d4d8;
+  --color-active-background: #172554;
+  --color-accent-hover: #1e293b;
+  --color-white: #ffffff;
+  --color-link-underline: #71717a;
+  --color-link-underline-alt: #737373;
+  --color-link-underline-hover: #e5e5e5;
+  --color-anchor: #52525b;
+  --color-selection-source: #47a3f3;
+  --color-on-selection-source: #fefefe;
+  --color-success: #34d399;
+  --color-success-background: #0f2922;
+  --color-warning: #fbbf24;
+  --color-warning-background: #2b2111;
+  --color-diagram-edge: #8a8a94;
+  --color-diagram-pill-line: #3f3f46;
+  --color-diagram-pill-text: #e4e4e7;
+  --color-diagram-subtext: #b4b4bc;
+  --color-code-class: #4c97f8;
+  --color-code-string: #0fa295;
+  --color-code-keyword: #f47067;
+  --color-code-comment: #8b8b93;
+  --color-code-literal: #8b8cf0;
+  --color-code-property: #e8a06a;
+  /* Original names from mherzog4/xyz/app/global.css */
+  --bg: var(--color-background);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --border: var(--color-line);
+  --text: var(--color-ink);
+  --text-strong: var(--color-primary);
+  --muted: var(--color-muted);
+  --sh-class: var(--color-code-class);
+  --sh-identifier: var(--color-ink);
+  --sh-sign: var(--color-muted);
+  --sh-string: var(--color-code-string);
+  --sh-keyword: var(--color-code-keyword);
+  --sh-comment: var(--color-code-comment);
+  --sh-jsxliterals: var(--color-code-literal);
+  --sh-property: var(--color-code-property);
+  --sh-entity: var(--color-code-property);
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --text-display: 64px;
+  --weight-display: 600;
+  --leading-display: 1.1;
+  --tracking-display: -0.045em;
+  --family-display: var(--font-sans);
+  --text-h2: 40px;
+  --weight-h2: 600;
+  --leading-h2: 1.15;
+  --tracking-h2: -0.035em;
+  --family-h2: var(--font-sans);
+  --text-h3: 20px;
+  --weight-h3: 600;
+  --leading-h3: 1.3;
+  --tracking-h3: -0.02em;
+  --family-h3: var(--font-sans);
+  --text-lede: 18px;
+  --weight-lede: 400;
+  --leading-lede: 1.6;
+  --tracking-lede: normal;
+  --family-lede: var(--font-sans);
+  --text-body: 16px;
+  --weight-body: 400;
+  --leading-body: 1.65;
+  --tracking-body: normal;
+  --family-body: var(--font-sans);
+  --text-label: 12px;
+  --weight-label: 400;
+  --leading-label: 1.4;
+  --tracking-label: 0.08em;
+  --family-label: var(--font-mono);
+  --text-button: 14px;
+  --weight-button: 500;
+  --leading-button: 1.4;
+  --tracking-button: normal;
+  --family-button: var(--font-sans);
+  --text-code: 13px;
+  --weight-code: 400;
+  --leading-code: 1.5;
+  --tracking-code: normal;
+  --family-code: var(--font-mono);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-panel: 12px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 48px;
+  --space-section: 96px;
+  --content-width: 1200px;
+  --gutter: 32px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --text-display: 36px;
+    --text-h2: 30px;
+    --text-lede: 16px;
+    --space-section: 64px;
+    --gutter: 16px;
+  }
+}
+
+/* ===== Base: what all sections share. Each selector starts with .lp ===== */
+.lp { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: var(--text-body); line-height: var(--leading-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+.lp * { box-sizing: border-box; }
+.lp a { color: inherit; text-decoration: none; }
+.lp a:focus-visible, .lp summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.lp ::selection { background: var(--color-accent); color: var(--bg); }
+.lp main { display: block; }
+.lp .container { width: 100%; max-width: calc(var(--content-width) + 2 * var(--gutter)); margin: 0 auto; padding-inline: var(--gutter); }
+.lp .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.lp section { position: relative; }
+.lp .section { padding-block: var(--space-section); }
+.lp .section > .container { position: relative; }
+.lp h1 { margin: 0; color: var(--text-strong); font-family: var(--family-display); font-size: var(--text-display); font-weight: var(--weight-display); line-height: var(--leading-display); letter-spacing: var(--tracking-display); white-space: nowrap; }
+.lp h2 { margin: 0; color: var(--text-strong); font-family: var(--family-h2); font-size: var(--text-h2); font-weight: var(--weight-h2); line-height: var(--leading-h2); letter-spacing: var(--tracking-h2); text-wrap: balance; }
+.lp h3 { margin: 0; color: var(--text-strong); font-family: var(--family-h3); font-size: var(--text-h3); font-weight: var(--weight-h3); line-height: var(--leading-h3); letter-spacing: var(--tracking-h3); }
+.lp .lede { margin: 0; color: var(--muted); font-size: var(--text-lede); line-height: var(--leading-lede); text-wrap: pretty; }
+.lp .section-head { max-width: 720px; }
+.lp .section-head .lede { margin-top: 18px; max-width: 640px; }
+.lp .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: var(--radius-md); font-family: var(--family-button); font-size: var(--text-button); font-weight: var(--weight-button); line-height: var(--leading-button); white-space: nowrap; transition: background-color .12s, border-color .12s; }
+.lp .btn-main { background: var(--color-main-action); color: var(--color-on-main-action); }
+.lp .btn-main:hover { background: var(--color-white); }
+.lp .btn-secondary { background: var(--color-surface-hover); color: var(--text-strong); border-color: var(--color-line-control); }
+.lp .btn-secondary:hover { border-color: var(--color-accent); }
+.lp .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.lp .note { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.lp .cta-block { margin-top: var(--space-xl); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lp .cta-block .actions { justify-content: center; }
+.lp code { font-family: var(--font-mono); font-size: .875em; color: var(--text-strong); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; white-space: nowrap; }
+.lp figure { margin: 0; text-align: left; min-width: 0; }
+.lp .mono { font-family: var(--font-mono); font-size: 12px; }
+.lp .dim { color: var(--muted); }
+.lp .label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* Product frame, shared by every stand-in */
+.lp .product { border: 1px solid var(--color-line-panel); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.lp .product-head { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.lp .product-title { font-weight: 500; color: var(--text-strong); }
+.lp .product-meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.lp .tabs { margin-left: auto; display: flex; gap: 4px; font-size: 12px; }
+.lp .tabs span { padding: 4px 10px; border-radius: var(--radius-sm); color: var(--muted); border: 1px solid transparent; }
+.lp .tabs .current { color: var(--text-strong); background: var(--color-surface-hover); border-color: var(--border); }
+.lp .product-foot { min-height: 40px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.lp .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-success); margin-right: 7px; }
+.lp .dot.warn { background: var(--color-warning); }
+.lp .dot.idle { background: var(--color-diagram-edge); }
+
+/* Grid table, shared */
+.lp table.grid { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
+.lp table.grid th, .lp table.grid td { height: 52px; padding: 0 12px; text-align: left; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp table.grid th { height: 42px; background: var(--color-surface-2); color: var(--muted); font-weight: 500; font-size: 12px; }
+.lp table.grid tbody tr:last-child td { border-bottom: 0; }
+.lp table.grid th:last-child, .lp table.grid td:last-child { border-right: 0; }
+.lp .idx { padding: 0 !important; text-align: center !important; color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.lp .company { color: var(--text-strong); font-weight: 500; }
+.lp .num { text-align: right !important; }
+.lp .wf { background: var(--color-surface-2); }
+.lp th.wf { color: var(--text-strong); box-shadow: inset 0 2px 0 var(--color-accent); }
+.lp .email { display: block; color: var(--text); overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.lp .source { display: block; color: var(--muted); font-family: var(--font-mono); font-size: 10px; line-height: 14px; }
+.lp .selected { background: var(--color-active-background); outline: 1px solid var(--color-accent); outline-offset: -1px; position: relative; z-index: 1; }
+.lp .selected .email { color: var(--color-white); }
+.lp .selected .source { color: var(--color-text-secondary); }
+.lp .pending { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+
+/* Provider list, shared */
+.lp .providers { list-style: none; padding: 0; margin: 16px 0 0; }
+.lp .provider { display: grid; grid-template-columns: 24px 1fr; gap: 2px 6px; padding: 11px 0; border-top: 1px solid var(--border); }
+.lp .provider:last-child { border-bottom: 1px solid var(--border); }
+.lp .provider-index { font-family: var(--font-mono); font-size: 12px; color: var(--muted); line-height: 20px; }
+.lp .provider-name { font-size: 13px; line-height: 20px; color: var(--text-strong); font-weight: 500; }
+.lp .provider-state { grid-column: 2; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.lp .provider-state.ok { color: var(--color-success); }
+
+/* ===== nav ===== */
+.lp .top { border-bottom: 1px solid var(--border); }
+.lp nav { min-height: 68px; display: flex; align-items: center; gap: var(--space-lg); }
+.lp .wordmark { margin-right: auto; font-size: 17px; font-weight: 600; letter-spacing: -.03em; color: var(--text-strong); }
+.lp .nav-links { display: flex; align-items: center; gap: 28px; font-size: 14px; }
+.lp .nav-links a { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
+.lp .nav-links a:hover { color: var(--text-strong); text-decoration: underline; text-underline-offset: .4em; }
+.lp nav .btn { min-height: 36px; padding: 0 14px; font-size: 13px; }
+
+/* ===== hero (Variant A, centered, as approved in Step 9) ===== */
+.lp .hero { padding-top: 64px; padding-bottom: 56px; text-align: center; }
+.lp .hero .lede { max-width: 760px; margin: 22px auto 0; }
+.lp .checks { list-style: none; padding: 0; margin: 0; font-size: 13px; color: var(--color-text-secondary); }
+.lp .checks li { display: flex; align-items: baseline; gap: 7px; }
+.lp .checks span { color: var(--muted); }
+.lp .hero .checks { margin: 24px 0 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; }
+.lp .hero .checks li { display: inline-flex; }
+.lp .hero .actions { margin-top: 28px; justify-content: center; }
+.lp .hero-figure { margin: 48px 0 0; }
+.lp .hero .product-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; }
+.lp .hero aside { background: var(--color-dark); padding: 18px; min-width: 0; border-left: 1px solid var(--border); }
+.lp .aside-kicker { margin: 0 0 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lp .hero aside h2, .lp .panel-title { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 500; letter-spacing: normal; color: var(--text-strong); }
+.lp .hero aside p { font-size: 12px; line-height: 1.5; }
+.lp .aside-row { margin: 8px 0 0; }
+.lp .stop { margin: 14px 0 0; color: var(--muted); }
+.lp .hero table.grid th:last-child, .lp .hero table.grid td:last-child { border-right: 1px solid var(--border); }
+
+/* ===== how-it-works ===== */
+.lp #how-it-works { background: var(--surface); border-top: 1px solid var(--border); }
+.lp #how-it-works code { background: var(--bg); }
+.lp .steps { list-style: none; margin: var(--space-xl) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); }
+.lp .step { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); overflow: hidden; }
+.lp .step-visual { height: 208px; padding: 14px; border-bottom: 1px solid var(--border); background: var(--color-dark); display: flex; }
+.lp .mini { flex: 1; min-width: 0; border: 1px solid var(--color-line-panel); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; font-size: 11px; }
+.lp .mini-head { height: 28px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+.lp .mini-head b { font-weight: 500; color: var(--text-strong); font-family: var(--font-sans); font-size: 11px; }
+.lp .mini-rows { display: flex; flex-direction: column; }
+.lp .mini-row { display: grid; align-items: center; gap: 8px; min-height: 25px; padding: 0 10px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; overflow: hidden; }
+.lp .mini-row:last-child { border-bottom: 0; }
+.lp .mini-row .n { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+.lp .mini-row .c { color: var(--text-strong); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.lp .mini-row .v { font-family: var(--font-mono); font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.lp .mini-row .v.ok { color: var(--color-success); }
+.lp .mini-row.on { background: var(--color-active-background); }
+.lp .mini-row.on .c { color: var(--color-white); }
+.lp .step-copy { padding: 20px 20px 24px; }
+.lp .step-num { display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--muted); margin-bottom: 10px; }
+.lp .step h3 { font-size: 18px; }
+.lp .step p { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.lp .box { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--color-line-control); border-radius: 3px; vertical-align: -1px; }
+.lp .box.on { background: var(--color-accent); border-color: var(--color-accent); }
+.lp .flow-mini { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 10px 12px; }
+.lp .node { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border: 1px solid var(--color-diagram-pill-line); border-radius: 6px; background: var(--surface); color: var(--color-diagram-pill-text); font-size: 11px; }
+.lp .node small { font-family: var(--font-mono); font-size: 9px; color: var(--color-diagram-subtext); }
+.lp .node.active { border-color: var(--color-accent); }
+.lp .flow-mini .node + .node { margin-top: 10px; }
+.lp .flow-mini .node + .node::before { content: ""; position: absolute; left: 50%; top: -11px; height: 10px; border-left: 1px solid var(--color-diagram-edge); }
+
+/* ===== promise-strip ===== */
+.lp #promise-strip { padding-block: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.lp .promises { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lp .promise { padding: 36px 24px 38px; border-left: 1px solid var(--border); min-width: 0; }
+.lp .promise:first-child { border-left: 0; padding-left: 0; }
+.lp .promise:last-child { padding-right: 0; }
+.lp .promise .step-num { margin-bottom: 12px; }
+.lp .promise h3 { font-size: 16px; }
+.lp .promise p { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+/* ===== features ===== */
+.lp #features { background: var(--surface); }
+.lp .chapters { margin-top: 56px; border-top: 1px solid var(--border); }
+.lp .chapter { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-block: 72px; border-bottom: 1px solid var(--border); }
+.lp .chapter.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.lp .chapter.flip .chapter-copy { order: 2; }
+.lp .chapter.flip .chapter-visual { order: 1; }
+.lp .chapter-copy { min-width: 0; }
+.lp .chapter-num { display: flex; align-items: center; gap: 12px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--muted); margin-bottom: 18px; }
+.lp .h3-num { font-family: var(--font-mono); font-size: 18px; font-weight: 400; letter-spacing: 0; color: var(--muted); margin-right: 6px; }
+.lp .chapter-num span { text-transform: uppercase; }
+.lp .chapter-num i { flex: 1; height: 1px; background: var(--border); }
+.lp .chapter h3 { font-size: 26px; line-height: 1.2; letter-spacing: -0.025em; }
+.lp .chapter-sub { margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
+.lp .points { list-style: none; margin: 24px 0 0; padding: 0; }
+.lp .points li { padding: 14px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.6; color: var(--muted); }
+.lp .points li:last-child { border-bottom: 1px solid var(--border); }
+.lp .points strong { display: block; color: var(--text-strong); font-weight: 500; font-size: 14px; margin-bottom: 2px; }
+.lp .chapter-visual { min-width: 0; }
+.lp #features .product { background: var(--bg); }
+.lp #features .product-head { background: var(--surface); }
+.lp .split-2 { display: grid; grid-template-columns: minmax(0, 1fr) 230px; }
+.lp .side { background: var(--color-dark); border-left: 1px solid var(--border); padding: 16px; min-width: 0; }
+.lp .side .panel-title { margin: 0; font-size: 15px; font-weight: 500; color: var(--text-strong); }
+.lp .side .aside-row { margin: 6px 0 0; font-size: 12px; }
+.lp .side .providers { margin-top: 12px; }
+.lp .side .provider { padding: 8px 0; }
+.lp .history { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.lp .history .label { display: block; margin-bottom: 8px; }
+.lp .hist { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 0; font-family: var(--font-mono); font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); }
+.lp .hist:last-child { border-bottom: 0; }
+.lp .hist b { font-weight: 400; color: var(--text); }
+.lp .hist .err { color: var(--color-code-keyword); }
+.lp .hist .ok { color: var(--color-success); }
+.lp .side-block { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.lp .side-block:last-child { border-bottom: 0; }
+.lp .kv { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 12px; color: var(--muted); }
+.lp .kv b { font-weight: 400; font-family: var(--font-mono); color: var(--text-strong); }
+.lp .meter { height: 4px; border-radius: 2px; background: var(--color-surface-hover); margin-top: 6px; overflow: hidden; }
+.lp .meter i { display: block; height: 100%; background: var(--color-diagram-edge); }
+.lp .preview-actions { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface); }
+.lp .chip-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--color-line-control); font-size: 12px; color: var(--text-strong); background: var(--color-surface-hover); }
+.lp .chip-btn.main { background: var(--color-main-action); color: var(--color-on-main-action); border-color: transparent; }
+.lp .canvas { position: relative; min-height: 400px; background-color: var(--bg); background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 18px 18px; }
+.lp .fnode { position: absolute; width: 190px; border: 1px solid var(--color-diagram-pill-line); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+.lp .fnode .k { display: block; padding: 6px 12px 0; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-diagram-subtext); }
+.lp .fnode .t { display: block; padding: 0 12px 8px; font-size: 13px; font-weight: 500; color: var(--color-diagram-pill-text); }
+.lp .fnode .s { display: flex; justify-content: space-between; padding: 5px 12px; border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+.lp .fnode .s .ok { color: var(--color-success); }
+.lp .fnode.run { border-color: var(--color-accent); }
+.lp .edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lp .edges path { fill: none; stroke: var(--color-diagram-edge); stroke-width: 1.25; }
+.lp .run-tag { position: absolute; right: 14px; top: 14px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); border: 1px solid var(--color-line-panel); border-radius: var(--radius-full); padding: 3px 10px; background: var(--surface); }
+.lp .term { background: var(--bg); padding: 14px 16px; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; color: var(--text); border-top: 1px solid var(--border); }
+.lp .term .p { color: var(--color-code-comment); }
+.lp .term .k { color: var(--color-code-class); }
+.lp .term .ok { color: var(--color-success); }
+.lp .tables { list-style: none; margin: 0; padding: 8px; }
+.lp .tables li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 13px; color: var(--text); }
+.lp .tables li.on { background: var(--color-surface-hover); color: var(--text-strong); }
+.lp .tables li span { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.lp .local-body { display: grid; grid-template-columns: 170px minmax(0, 1fr); }
+.lp .local-side { border-right: 1px solid var(--border); background: var(--surface); }
+.lp .local-main { min-width: 0; display: flex; flex-direction: column; }
+.lp .local-main table.grid th, .lp .local-main table.grid td { height: 40px; }
+.lp .local-main table.grid th { height: 36px; }
+.lp .file-tag { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+
+/* Workflow stand-in: flow layout that fits any width */
+.lp .canvas .fnode { position: relative; left: auto; top: auto; width: 210px; max-width: 100%; }
+.lp .wf-flow { display: flex; flex-direction: column; align-items: center; padding: 52px 20px 24px; }
+.lp .wf-line { width: 1px; height: 22px; background: var(--color-diagram-edge); }
+.lp .wf-branch { position: relative; display: grid; grid-template-columns: 210px 210px; gap: 40px; padding-top: 18px; align-items: start; }
+.lp .wf-col { display: flex; flex-direction: column; align-items: center; min-width: 0; position: relative; }
+.lp .wf-col::before { content: ""; position: absolute; top: -18px; left: 50%; height: 18px; width: 1px; background: var(--color-diagram-edge); }
+.lp .wf-col .fnode { width: 100%; }
+.lp .wf-branch::before { content: ""; position: absolute; top: 0; left: calc(25% - 10px); right: calc(25% - 10px); height: 1px; background: var(--color-diagram-edge); }
+.lp .wf-branch::after { content: ""; position: absolute; top: -22px; left: 50%; height: 22px; width: 1px; background: var(--color-diagram-edge); }
+
+.lp .wf-left { align-self: center; }
+.lp .wf-line-left { align-self: center; }
+@media (min-width: 761px) {
+  .lp .wf-left, .lp .wf-line-left { align-self: flex-start; margin-left: calc(50% - 250px); }
+}
+@media (max-width: 760px) {
+  .lp .wf-branch { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; width: 100%; }
+  .lp .wf-branch::before { left: 25%; right: 25%; }
+  .lp .canvas .fnode { width: 100%; }
+  .lp .wf-flow > .fnode { width: min(210px, 100%); }
+  .lp .wf-left { width: min(210px, 100%) !important; }
+}
+
+/* ===== comparison ===== */
+.lp .compare { margin-top: var(--space-xl); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.lp table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.lp table.cmp th, .lp table.cmp td { padding: 18px 22px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); font-size: 15px; line-height: 1.6; }
+.lp table.cmp thead th { background: var(--color-surface-2); color: var(--muted); font-weight: 500; font-size: 13px; padding-block: 14px; }
+.lp table.cmp thead th.col-with { background: var(--surface); color: var(--text-strong); box-shadow: inset 0 2px 0 var(--color-accent); }
+.lp table.cmp tbody th { font-weight: 500; color: var(--text-strong); }
+.lp table.cmp td.with { background: var(--surface); color: var(--text-strong); border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+.lp table.cmp td.without { color: var(--muted); }
+.lp table.cmp tbody tr:last-child > * { border-bottom: 0; }
+.lp .honest { margin: 20px 0 0; max-width: 760px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.lp .cmp-label { display: none; }
+
+/* ===== pricing ===== */
+.lp #pricing { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.lp #pricing .section-head { margin-inline: auto; text-align: center; }
+.lp .price-card { max-width: 720px; margin: 40px auto 0; background: var(--bg); border: 1px solid var(--color-line-panel); border-radius: var(--radius-lg); overflow: hidden; }
+.lp .price-top { padding: 32px 36px 28px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.lp .price-top h3 { font-size: 18px; }
+.lp .price { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.03em; color: var(--text-strong); line-height: 1.2; }
+.lp .price-list { list-style: none; margin: 0; padding: 12px 36px; }
+.lp .price-list li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); color: var(--text); font-size: 15px; line-height: 1.6; }
+.lp .price-list li:last-child { border-bottom: 0; }
+.lp .price-list .tick { color: var(--muted); }
+.lp .price-list li.limit { color: var(--muted); }
+.lp .price-cta { padding: 24px 36px 30px; border-top: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; align-items: flex-start; }
+.lp #pricing code, .lp .price-card code { background: var(--surface); }
+
+/* ===== faq ===== */
+.lp .faq-layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; max-width: 1064px; margin: 0 auto; }
+.lp .faq-layout h2 { position: sticky; top: 32px; }
+.lp .faq-list { border-top: 1px solid var(--border); }
+.lp details { border-bottom: 1px solid var(--border); }
+.lp summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr 24px; gap: 16px; align-items: start; padding: 22px 0; color: var(--text-strong); font-size: 17px; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; }
+.lp summary::-webkit-details-marker { display: none; }
+.lp summary::after { content: "+"; font-family: var(--font-mono); font-weight: 400; font-size: 18px; color: var(--muted); text-align: right; line-height: 1.35; }
+.lp details[open] summary::after { content: "\2212"; color: var(--color-accent); }
+.lp summary:hover { color: var(--color-white); }
+.lp details p { margin: 0; padding: 0 40px 24px 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+.lp details code { background: var(--surface); }
+
+/* ===== final-cta ===== */
+.lp #final-cta { background: var(--color-dark); border-top: 1px solid var(--border); }
+.lp .banner { border: 1px solid var(--color-line-panel); border-radius: var(--radius-lg); background: var(--surface); padding: 72px 48px 48px; text-align: center; }
+.lp .banner .lede { max-width: 600px; margin: 18px auto 0; }
+.lp .banner .actions { margin-top: 28px; justify-content: center; }
+.lp .banner-figure { margin: 48px 0 0; }
+.lp .banner .split-final { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.lp .banner .canvas { min-height: 300px; border-left: 1px solid var(--border); }
+.lp .banner .product { background: var(--bg); }
+.lp .banner .product-head { background: var(--surface); }
+
+/* ===== footer ===== */
+.lp #footer { border-top: 1px solid var(--border); }
+.lp .foot { min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; padding-block: 24px; font-size: 14px; }
+.lp .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; color: var(--muted); }
+.lp .foot-links a { display: inline-flex; align-items: center; min-height: 32px; text-decoration: underline; text-decoration-color: var(--color-link-underline); text-underline-offset: .22em; }
+.lp .foot-links a:hover { color: var(--text-strong); text-decoration-color: var(--color-link-underline-hover); }
+.lp .foot-links .built { text-decoration: none; }
+.lp .foot-links .built a { color: var(--color-text-secondary); }
+
+/* ===== responsive ===== */
+@media (max-width: 1100px) {
+  .lp .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp .chapter, .lp .chapter.flip { gap: 40px; }
+}
+@media (max-width: 1000px) {
+  .lp .hero .product-body { grid-template-columns: 1fr; }
+  .lp .hero aside { border-top: 1px solid var(--border); border-left: 0; }
+  .lp .hide-tablet { display: none; }
+  .lp .promises { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp .promise:nth-child(3) { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); }
+  .lp .promise:nth-child(4) { border-top: 1px solid var(--border); }
+  .lp .promise:nth-child(2) { padding-right: 0; }
+  .lp .chapter, .lp .chapter.flip { grid-template-columns: 1fr; gap: 32px; padding-block: 56px; }
+  .lp .chapter.flip .chapter-copy { order: 1; }
+  .lp .chapter.flip .chapter-visual { order: 2; }
+  .lp .faq-layout { grid-template-columns: 1fr; gap: 32px; }
+  .lp .faq-layout h2 { position: static; }
+}
+@media (max-width: 900px) {
+  .lp h1 { white-space: normal; font-size: 48px; text-wrap: balance; }
+}
+@media (max-width: 760px) {
+  .lp table.cmp, .lp table.cmp tbody, .lp table.cmp tr, .lp table.cmp th, .lp table.cmp td { display: block; }
+  .lp table.cmp thead { display: none; }
+  .lp table.cmp tbody tr { padding: 18px 18px 6px; border-bottom: 1px solid var(--border); }
+  .lp table.cmp tbody tr:last-child { border-bottom: 0; }
+  .lp table.cmp tbody th { padding: 0 0 12px; border: 0; font-size: 16px; }
+  .lp table.cmp td.with, .lp table.cmp td.without { padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .lp table.cmp td.without { background: var(--surface); }
+  .lp .cmp-label { display: block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .lp td.with .cmp-label { color: var(--text-strong); }
+  .lp .split-2 { grid-template-columns: 1fr; }
+  .lp .side { border-left: 0; border-top: 1px solid var(--border); }
+  .lp .banner .split-final { grid-template-columns: 1fr; }
+  .lp .banner .canvas { border-left: 0; border-top: 1px solid var(--border); }
+}
+@media (max-width: 640px) {
+  .lp nav { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding-top: 12px; }
+  .lp .wordmark { grid-row: 1; grid-column: 1; }
+  .lp nav .btn { grid-row: 1; grid-column: 2; align-self: center; }
+  .lp .nav-links { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .lp h1 { white-space: normal; font-size: var(--text-display); }
+  .lp .hero { padding-top: 36px; padding-bottom: 40px; }
+  .lp .hero .lede { margin-top: 16px; line-height: 1.55; }
+  .lp .hero .checks { flex-direction: column; align-items: flex-start; width: 100%; margin-top: 20px; text-align: left; gap: 6px; }
+  .lp .actions { margin-top: 22px; flex-wrap: nowrap; }
+  .lp .actions .btn { flex: 1; padding: 0 10px; }
+  .lp .hero-figure { margin-top: 36px; }
+  .lp .product-head, .lp .product-foot { padding-inline: 12px; }
+  .lp .hide-mobile { display: none; }
+  .lp table.grid th, .lp table.grid td { padding: 0 10px; }
+  .lp .steps { grid-template-columns: 1fr; }
+  .lp .promises { grid-template-columns: 1fr; }
+  .lp .promise, .lp .promise:first-child, .lp .promise:nth-child(3) { padding: 24px 0; border-left: 0; }
+  .lp .promise + .promise { border-top: 1px solid var(--border); }
+  .lp .chapters { margin-top: 40px; }
+  .lp .chapter h3 { font-size: 23px; }
+  .lp .local-body { grid-template-columns: 1fr; }
+  .lp .local-side { border-right: 0; border-bottom: 1px solid var(--border); }
+  .lp .local-side .tables { display: flex; flex-wrap: wrap; gap: 4px; }
+  .lp .price-top, .lp .price-list, .lp .price-cta { padding-inline: 20px; }
+  .lp .price { font-size: 24px; }
+  .lp .banner { padding: 48px 18px 18px; }
+  .lp .foot { flex-direction: column; align-items: flex-start; }
+  /* fnode width handled by flow layout */
+}
+@media (pointer: coarse) { .lp nav .btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .lp * { transition: none !important; } }
+  </style>
+</head>
+<body class="lp">
+  <header id="nav" class="top">
+   <nav class="container" aria-label="Main navigation">
+    <span class="wordmark">BYOK Grid</span>
+    <div class="nav-links">
+     <a href="#quick-start">How it works</a>
+     <a href="#features">Features</a>
+     <a href="#pricing">Pricing</a>
+     <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn btn-secondary" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+    <span class="sr-only">How it works (#quick-start) · Features (#features) · Pricing (#pricing) · FAQ (#faq)</span>
+   </nav>
+  </header>
+
+  <main>
+  <section id="hero" class="container hero" data-flow="center" data-bg="background">
+   <h1>The open-source Clay alternative</h1>
+   <p class="lede">BYOK Grid gives technical GTM engineers an editable grid for enriching account lists and a visual builder for GTM workflows. Fork it to change how it works. You host it yourself, and your data and AI providers bill you directly.</p>
+   <ul class="checks">
+    <li><span aria-hidden="true">✓</span>Waterfall enrichment across your own data providers</li>
+    <li><span aria-hidden="true">✓</span>Preview bulk runs before they call your providers</li>
+    <li><span aria-hidden="true">✓</span>Use the same tables in the grid, the CLI, and your coding agent</li>
+   </ul>
+   <div class="actions">
+    <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+    <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+   </div>
+   <p class="note">MIT-licensed. Try it with demo data, no account needed.</p>
+   <figure class="hero-figure" data-stand-in="Editable enrichment grid with company data and waterfall results" aria-label="Editable enrichment grid with company data and waterfall results">
+    <div class="product">
+     <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">6 rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+     <div class="product-body">
+      <table class="grid">
+       <colgroup><col style="width:40px"><col class="company-col" style="width:180px"><col class="hide-tablet" style="width:210px"><col class="hide-mobile" style="width:104px"><col class="email-col"></colgroup>
+       <thead><tr><th class="idx">#</th><th>Company</th><th class="hide-tablet">Domain</th><th class="num hide-mobile">Employees</th><th class="wf">Work email</th></tr></thead>
+       <tbody>
+        <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono dim hide-tablet">northwind.example</td><td class="mono num hide-mobile">1,240</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono dim hide-tablet">harborworks.example</td><td class="mono num hide-mobile">320</td><td class="mono wf selected"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono dim hide-tablet">fieldnote.example</td><td class="mono num hide-mobile">85</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono dim hide-tablet">arcandoak.example</td><td class="mono num hide-mobile">2,100</td><td class="mono wf"><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+        <tr><td class="idx">5</td><td class="company">Lumen Supply</td><td class="mono dim hide-tablet">lumensupply.example</td><td class="mono num hide-mobile">460</td><td class="mono wf"><span class="email">iris@lumensupply.example</span><span class="source">Hunter</span></td></tr>
+        <tr><td class="idx">6</td><td class="company">Parallel Studio</td><td class="mono dim hide-tablet">parallel.example</td><td class="mono num hide-mobile">64</td><td class="mono wf"><span class="email">noah@parallel.example</span><span class="source">Hunter</span></td></tr>
+       </tbody>
+      </table>
+      <aside>
+       <p class="aside-kicker">Waterfall column</p>
+       <h2>Work email</h2>
+       <p class="dim aside-row">Harbor Works · row 2</p>
+       <ol class="providers">
+        <li class="provider"><span class="provider-index">01</span><span class="provider-name">Hunter</span><span class="provider-state">No match</span></li>
+        <li class="provider"><span class="provider-index">02</span><span class="provider-name">Demo</span><span class="provider-state ok">✓ Found</span></li>
+        <li class="provider"><span class="provider-index">03</span><span class="provider-name">HTTPS lookup</span><span class="provider-state">Skipped</span></li>
+       </ol>
+       <p class="stop">Stops at the first match.</p>
+      </aside>
+     </div>
+     <div class="product-foot"><span><i class="dot"></i>6 of 6 enriched</span><span class="hide-mobile">Your own API keys</span></div>
+    </div>
+   </figure>
+  </section>
+
+  <section id="how-it-works" class="section" data-flow="grid" data-bg="surface">
+   <span id="quick-start" aria-hidden="true"></span>
+   <div class="container">
+    <div class="section-head"><h2>Try the demo, then enrich your own accounts</h2></div>
+    <ol class="steps">
+     <li class="step">
+      <div class="step-visual" data-stand-in="Local grid showing quickstart demo company rows" aria-label="Local grid showing quickstart demo company rows">
+       <div class="mini">
+        <div class="mini-head"><b>Target accounts</b><span>demo · 5 rows</span></div>
+        <div class="mini-rows">
+         <div class="mini-row" style="grid-template-columns:16px 1fr 1fr"><span class="n">1</span><span class="c">Northwind Labs</span><span class="v">northwind.example</span></div>
+         <div class="mini-row" style="grid-template-columns:16px 1fr 1fr"><span class="n">2</span><span class="c">Harbor Works</span><span class="v">harborworks.example</span></div>
+         <div class="mini-row" style="grid-template-columns:16px 1fr 1fr"><span class="n">3</span><span class="c">Fieldnote</span><span class="v">fieldnote.example</span></div>
+         <div class="mini-row" style="grid-template-columns:16px 1fr 1fr"><span class="n">4</span><span class="c">Arc &amp; Oak</span><span class="v">arcandoak.example</span></div>
+         <div class="mini-row" style="grid-template-columns:16px 1fr 1fr"><span class="n">5</span><span class="c">Lumen Supply</span><span class="v">lumensupply.example</span></div>
+        </div>
+       </div>
+      </div>
+      <div class="step-copy">
+       <span class="step-num">01</span>
+       <h3>Clone it and start with demo data</h3>
+       <p>Run <code>npm install</code> and <code>npm run quickstart</code>. BYOK Grid starts the app and worker on a local SQLite file and adds five sample rows. The demo connector needs no API key.</p>
+      </div>
+     </li>
+     <li class="step">
+      <div class="step-visual" data-stand-in="Waterfall column with ordered providers and credentials" aria-label="Waterfall column with ordered providers and credentials">
+       <div class="mini">
+        <div class="mini-head"><b>Work email</b><span>waterfall</span></div>
+        <div class="mini-rows">
+         <div class="mini-row" style="grid-template-columns:20px 1fr auto"><span class="n">01</span><span class="c">Hunter</span><span class="v">key saved</span></div>
+         <div class="mini-row" style="grid-template-columns:20px 1fr auto"><span class="n">02</span><span class="c">Demo</span><span class="v">no key</span></div>
+         <div class="mini-row" style="grid-template-columns:20px 1fr auto"><span class="n">03</span><span class="c">HTTPS lookup</span><span class="v">key saved</span></div>
+         <div class="mini-row" style="grid-template-columns:20px 1fr auto"><span class="n">04</span><span class="c">OpenAPI</span><span class="v">+ add</span></div>
+        </div>
+       </div>
+      </div>
+      <div class="step-copy">
+       <span class="step-num">02</span>
+       <h3>Bring your list and your keys</h3>
+       <p>Import a CSV or sync HubSpot contacts, then add your own API keys. Set up a waterfall column and arrange your providers in the order each row should try them.</p>
+      </div>
+     </li>
+     <li class="step">
+      <div class="step-visual" data-stand-in="Bulk-run preview with selected rows to confirm" aria-label="Bulk-run preview with selected rows to confirm">
+       <div class="mini">
+        <div class="mini-head"><b>Bulk-run preview</b><span>3 selected</span></div>
+        <div class="mini-rows">
+         <div class="mini-row on" style="grid-template-columns:14px 1fr auto"><span class="box on"></span><span class="c">Northwind Labs</span><span class="v">Work email</span></div>
+         <div class="mini-row on" style="grid-template-columns:14px 1fr auto"><span class="box on"></span><span class="c">Harbor Works</span><span class="v">Work email</span></div>
+         <div class="mini-row" style="grid-template-columns:14px 1fr auto"><span class="box"></span><span class="c">Fieldnote</span><span class="v">Work email</span></div>
+         <div class="mini-row on" style="grid-template-columns:14px 1fr auto"><span class="box on"></span><span class="c">Arc &amp; Oak</span><span class="v">Work email</span></div>
+         <div class="mini-row" style="grid-template-columns:14px 1fr auto"><span class="box"></span><span class="c">Lumen Supply</span><span class="v">Work email</span></div>
+        </div>
+       </div>
+      </div>
+      <div class="step-copy">
+       <span class="step-num">03</span>
+       <h3>Preview before you run</h3>
+       <p>Test the enrichment on 5 rows and check the results. Then preview a bulk run over selected rows or a saved view, and confirm it when you're ready.</p>
+      </div>
+     </li>
+     <li class="step">
+      <div class="step-visual" data-stand-in="Published React Flow workflow with connected nodes" aria-label="Published React Flow workflow with connected nodes">
+       <div class="mini">
+        <div class="mini-head"><b>Workflow</b><span>published · v3</span></div>
+        <div class="flow-mini">
+         <div class="node"><span>New table row</span><small>trigger</small></div>
+         <div class="node active"><span>Enrich work email</span><small>waterfall</small></div>
+         <div class="node"><span>Has email?</span><small>filter</small></div>
+         <div class="node"><span>Send webhook</span><small>webhook</small></div>
+        </div>
+       </div>
+      </div>
+      <div class="step-copy">
+       <span class="step-num">04</span>
+       <h3>Publish a workflow</h3>
+       <p>Connect a table-row trigger to enrichments, filters, and webhooks on the React Flow canvas. Once you've simulated the draft, publish it and inspect each run there.</p>
+      </div>
+     </li>
+    </ol>
+   </div>
+  </section>
+
+  <section id="promise-strip" data-flow="center" data-bg="background">
+   <div class="container">
+    <ul class="promises">
+     <li class="promise"><span class="step-num">01</span><h3>MIT-licensed and forkable</h3><p>Fork the whole repository and modify it as you like.</p></li>
+     <li class="promise"><span class="step-num">02</span><h3>Zero platform credits or Actions</h3><p>BYOK Grid has no usage billing. Your API providers bill you directly.</p></li>
+     <li class="promise"><span class="step-num">03</span><h3>No account or Docker required</h3><p>Runs locally with Node.js and a single SQLite file.</p></li>
+     <li class="promise"><span class="step-num">04</span><h3>Keys encrypted per workspace</h3><p>Provider credentials stay encrypted on the machine or server where you host BYOK Grid.</p></li>
+    </ul>
+   </div>
+  </section>
+
+  <section id="features" class="section" data-flow="visual-right" data-bg="surface">
+   <div class="container">
+    <div class="section-head"><h2>Replace the enrichment scripts, keep your own APIs</h2></div>
+    <div class="chapters">
+
+     <article class="chapter">
+      <div class="chapter-copy">
+       <div class="chapter-num"><span>Enrichment Grid &amp; Waterfalls</span><i></i></div>
+       <h3><b class="h3-num">01 · </b>An editable grid for everything your APIs return</h3>
+       <p class="chapter-sub">Edit typed cells directly in the virtualized grid: text, numbers, booleans, timestamps, and JSON. Keep up to 100 tables per workspace and 256 columns per table.</p>
+       <ul class="points">
+        <li><strong>Waterfalls:</strong> Each row tries 2 to 10 HTTP providers in your order and stops at the first match. You can compare provider hit rates and, after 20 attempts per provider, get a suggested order.</li>
+        <li><strong>Built-in connectors:</strong> Start with seven: Hunter, HubSpot, OpenAI, Anthropic, OpenRouter, a generic HTTPS API connector, and Demo data. Add another provider with an HTTPS lookup or prefill one from an OpenAPI document.</li>
+        <li><strong>Formulas:</strong> Combine columns and pull values out of JSON with 12 formula functions. Dependent formulas recompute when their inputs change.</li>
+        <li><strong>Saved views:</strong> Filter and sort rows into a view, then enrich only that view or export it to CSV.</li>
+        <li><strong>Cell history:</strong> See earlier runs of an enrichment cell with their tokens, latency, and errors. If a rerun made things worse, restore a previous successful value.</li>
+       </ul>
+      </div>
+      <figure class="chapter-visual" data-stand-in="Grid beside waterfall settings and cell history" aria-label="Grid beside waterfall settings and cell history">
+       <div class="product">
+        <div class="product-head"><span class="product-title">Target accounts</span><span class="product-meta">Saved view · All rows</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+        <div class="split-2">
+         <table class="grid">
+          <colgroup><col style="width:36px"><col><col style="width:44%"></colgroup>
+          <thead><tr><th class="idx">#</th><th>Company</th><th class="wf">Work email</th></tr></thead>
+          <tbody>
+           <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+           <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono wf selected"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+           <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+           <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono wf"><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+           <tr><td class="idx">5</td><td class="company">Lumen Supply</td><td class="mono wf"><span class="email">iris@lumensupply.example</span><span class="source">Hunter</span></td></tr>
+           <tr><td class="idx">6</td><td class="company">Parallel Studio</td><td class="mono wf"><span class="email">noah@parallel.example</span><span class="source">Hunter</span></td></tr>
+          </tbody>
+         </table>
+         <div class="side">
+          <p class="aside-kicker">Waterfall column</p>
+          <p class="panel-title">Work email</p>
+          <ol class="providers">
+           <li class="provider"><span class="provider-index">01</span><span class="provider-name">Hunter</span><span class="provider-state">No match</span></li>
+           <li class="provider"><span class="provider-index">02</span><span class="provider-name">Demo</span><span class="provider-state ok">✓ Found</span></li>
+           <li class="provider"><span class="provider-index">03</span><span class="provider-name">HTTPS lookup</span><span class="provider-state">Skipped</span></li>
+          </ol>
+          <div class="history">
+           <span class="label">Cell history · row 2</span>
+           <div class="hist"><b>Demo · found</b><span class="ok">412 ms</span></div>
+           <div class="hist"><b>Hunter · no match</b><span>388 ms</span></div>
+           <div class="hist"><b>Earlier rerun</b><span class="err">error</span></div>
+          </div>
+         </div>
+        </div>
+        <div class="product-foot"><span><i class="dot"></i>6 of 6 enriched</span><span>Typed cells · JSON · formulas</span></div>
+       </div>
+      </figure>
+     </article>
+
+     <article class="chapter flip">
+      <div class="chapter-copy">
+       <div class="chapter-num"><span>Preview Before You Spend</span><i></i></div>
+       <h3><b class="h3-num">02 · </b>Preview before you spend</h3>
+       <p class="chapter-sub">Enrichment runs manually by default. You can opt in to rerun it when input columns change.</p>
+       <ul class="points">
+        <li><strong>Run one cell, a sample, or many rows:</strong> Test 5 rows first, then preview a bulk run over selected rows or a saved view. You can cancel any remaining work after the run starts.</li>
+        <li><strong>'Only run if' conditions:</strong> Skip rows before any provider call, for example rows with an empty domain.</li>
+        <li><strong>Simulation:</strong> Run a draft workflow on up to 20 sample rows, with synthetic enrichment outputs if you want. Simulation makes zero provider calls and sends no webhooks.</li>
+        <li><strong>Budgets and ceilings:</strong> Set daily or monthly request and token limits for each provider. The worker checks them before calling that provider.</li>
+       </ul>
+      </div>
+      <figure class="chapter-visual" data-stand-in="Bulk-run preview and per-provider usage limits" aria-label="Bulk-run preview and per-provider usage limits">
+       <div class="product">
+        <div class="product-head"><span class="product-title">Bulk-run preview</span><span class="product-meta">Saved view · Has domain</span><div class="tabs"><span class="current">Preview</span></div></div>
+        <div class="split-2">
+         <div>
+          <table class="grid">
+           <colgroup><col style="width:40px"><col><col style="width:40%"></colgroup>
+           <thead><tr><th class="idx"></th><th>Company</th><th>Work email</th></tr></thead>
+           <tbody>
+            <tr><td class="idx"><span class="box on"></span></td><td class="company">Northwind Labs</td><td class="pending">will run</td></tr>
+            <tr><td class="idx"><span class="box on"></span></td><td class="company">Harbor Works</td><td class="pending">will run</td></tr>
+            <tr><td class="idx"><span class="box"></span></td><td class="company">Fieldnote</td><td class="pending">skipped · no domain</td></tr>
+            <tr><td class="idx"><span class="box on"></span></td><td class="company">Arc &amp; Oak</td><td class="pending">will run</td></tr>
+            <tr><td class="idx"><span class="box on"></span></td><td class="company">Lumen Supply</td><td class="pending">will run</td></tr>
+           </tbody>
+          </table>
+          <div class="preview-actions"><span class="chip-btn main">Confirm run</span><span class="chip-btn">Cancel</span></div>
+         </div>
+         <div class="side" style="padding:0">
+          <div class="side-block">
+           <span class="label">Provider limits · daily</span>
+           <div class="kv" style="margin-top:8px"><span>Hunter requests</span><b>312 / 1,000</b></div>
+           <div class="meter"><i style="width:31%"></i></div>
+           <div class="kv" style="margin-top:8px"><span>OpenAI tokens</span><b>48k / 200k</b></div>
+           <div class="meter"><i style="width:24%"></i></div>
+          </div>
+          <div class="side-block">
+           <span class="label">Sample test</span>
+           <div class="kv" style="margin-top:8px"><span>Rows tested</span><b>5</b></div>
+           <div class="kv"><span>Simulation</span><b>0 calls</b></div>
+          </div>
+         </div>
+        </div>
+        <div class="product-foot"><span><i class="dot warn"></i>Nothing has run yet</span><span>4 rows to confirm</span></div>
+       </div>
+      </figure>
+     </article>
+
+     <article class="chapter">
+      <div class="chapter-copy">
+       <div class="chapter-num"><span>Visual Workflows &amp; Durable Runs</span><i></i></div>
+       <h3><b class="h3-num">03 · </b>Draw the workflow, then inspect every run</h3>
+       <p class="chapter-sub">Build workflows in the React Flow editor with five node types: table-row triggers, column enrichments, filters, table writes, and webhooks.</p>
+       <ul class="points">
+        <li><strong>Drafts and published versions:</strong> Save an unfinished draft and come back to it later. You'll see any validation errors before publishing, and each published version is immutable.</li>
+        <li><strong>Durable runs:</strong> A TypeScript worker records every run and step in SQLite and retries steps. This history survives restarts, and you can overlay a past run on the canvas to inspect it.</li>
+        <li><strong>Scheduled sources and HubSpot sync:</strong> Pull HTTPS JSON data on a schedule or sync changed HubSpot contacts. Preview which HubSpot properties will change before writing columns back.</li>
+        <li><strong>Signed webhooks:</strong> Send a row to your own endpoint manually or once it settles, and review delivery and retry history.</li>
+       </ul>
+      </div>
+      <figure class="chapter-visual" data-stand-in="React Flow canvas with a past run overlaid" aria-label="React Flow canvas with a past run overlaid">
+       <div class="product">
+        <div class="product-head"><span class="product-title">Enrich new accounts</span><span class="product-meta">published · v3</span><div class="tabs"><span>Grid</span><span class="current">Workflow</span></div></div>
+        <div class="canvas">
+         <span class="run-tag">Run #128 · completed</span>
+         <div class="wf-flow">
+          <div class="fnode"><span class="k">Trigger</span><span class="t">New table row</span><span class="s"><span>Target accounts</span><span class="ok">ok</span></span></div>
+          <div class="wf-line"></div>
+          <div class="fnode run"><span class="k">Enrichment</span><span class="t">Work email waterfall</span><span class="s"><span>2 providers tried</span><span class="ok">ok</span></span></div>
+          <div class="wf-line"></div>
+          <div class="wf-branch">
+           <div class="wf-col">
+            <div class="fnode"><span class="k">Filter</span><span class="t">Has email?</span><span class="s"><span>passed</span><span class="ok">ok</span></span></div>
+            <div class="wf-line"></div>
+            <div class="fnode"><span class="k">Webhook</span><span class="t">Send webhook</span><span class="s"><span>delivered</span><span class="ok">ok</span></span></div>
+           </div>
+           <div class="wf-col">
+            <div class="fnode"><span class="k">Table write</span><span class="t">Write to Enriched</span><span class="s"><span>1 row</span><span class="ok">ok</span></span></div>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="product-foot"><span><i class="dot"></i>Steps recorded in SQLite</span><span>Webhook · delivered</span></div>
+       </div>
+      </figure>
+     </article>
+
+     <article class="chapter flip">
+      <div class="chapter-copy">
+       <div class="chapter-num"><span>Local-First, Forkable &amp; Agent-Ready</span><i></i></div>
+       <h3><b class="h3-num">04 · </b>One SQLite file, and you can fork all of it</h3>
+       <p class="chapter-sub">By default, you store your tables, workflows, credentials, and run history in a single local SQLite file. You can run it without creating an account, installing Docker, or setting up a separate database server.</p>
+       <ul class="points">
+        <li><strong>Optional deployment:</strong> If you need a different setup, run the app and worker with Docker Compose or install the Helm chart on Kubernetes. You can also add Hatchet for scheduling, ClickHouse for analytics, and the Airbyte destination for importing data.</li>
+        <li><strong>Connector SDK:</strong> Write your own connector with typed inputs, outputs, and credentials. Optionally run signed community connectors in the isolated Rust/Wasmtime runner.</li>
+        <li><strong>MCP server and CLI:</strong> Your coding agent gets 15 MCP tools to read rows, run enrichment, and check usage. The CLI also shows a preview and asks before starting an enrichment run. An agent must confirm the previewed rows before a bulk run, and it's subject to the same request and token limits as the UI.</li>
+       </ul>
+      </div>
+      <figure class="chapter-visual" data-stand-in="Local workspace tables alongside CLI run preview" aria-label="Local workspace tables alongside CLI run preview">
+       <div class="product">
+        <div class="product-head"><span class="product-title">Local workspace</span><span class="file-tag">byok-grid.sqlite</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+        <div class="local-body">
+         <div class="local-side">
+          <ul class="tables">
+           <li class="on">Target accounts <span>6</span></li>
+           <li>Enriched <span>4</span></li>
+           <li>HubSpot contacts <span>0</span></li>
+           <li>Run history <span>128</span></li>
+          </ul>
+         </div>
+         <div class="local-main">
+          <table class="grid">
+           <colgroup><col style="width:36px"><col><col style="width:46%"></colgroup>
+           <thead><tr><th class="idx">#</th><th>Company</th><th class="wf">Work email</th></tr></thead>
+           <tbody>
+            <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono wf"><span class="email">alice@northwind.example</span></td></tr>
+            <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono wf"><span class="email">sam@harborworks.example</span></td></tr>
+            <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono wf"><span class="email">maya@fieldnote.example</span></td></tr>
+            <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono wf"><span class="email">leo@arcandoak.example</span></td></tr>
+           </tbody>
+          </table>
+          <div class="term">
+           <div><span class="p">$</span> byok-grid enrich --view "Has domain"</div>
+           <div><span class="k">Preview</span> 4 rows · Work email waterfall</div>
+           <div>Start this run? [y/N] <span class="ok">waiting for confirmation</span></div>
+          </div>
+         </div>
+        </div>
+        <div class="product-foot"><span><i class="dot"></i>Single SQLite file</span><span>MCP · 15 tools</span></div>
+       </div>
+      </figure>
+     </article>
+    </div>
+
+    <div class="cta-block">
+     <div class="actions">
+      <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+      <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+     </div>
+     <p class="note">Start with the demo data. Add your keys when you're ready.</p>
+    </div>
+   </div>
+  </section>
+
+  <section id="comparison" class="section" data-flow="grid" data-bg="background">
+   <div class="container">
+    <div class="section-head">
+     <h2>How it compares with your own enrichment scripts</h2>
+     <p class="lede">In either case, you pay your providers directly. BYOK Grid comes with the table and workflow tools already written.</p>
+    </div>
+    <div class="compare">
+     <table class="cmp">
+      <colgroup><col style="width:22%"><col style="width:39%"><col style="width:39%"></colgroup>
+      <thead><tr><th></th><th class="col-with">With BYOK Grid</th><th>Without</th></tr></thead>
+      <tbody>
+       <tr><th scope="row">Reviewing results</th><td class="with"><span class="cmp-label">With BYOK Grid</span>Edit rows in a typed grid, save filtered views, and open any enriched cell's history.</td><td class="without"><span class="cmp-label">Without</span>Reviewing DIY results usually means opening CSVs, searching terminal logs, or building an interface yourself.</td></tr>
+       <tr><th scope="row">Provider fallbacks and retries</th><td class="with"><span class="cmp-label">With BYOK Grid</span>Waterfalls move to the next provider on no match and retry the current one when rate limited.</td><td class="without"><span class="cmp-label">Without</span>You write and maintain the fallback order, rate-limit handling, and retry logic yourself.</td></tr>
+       <tr><th scope="row">Testing and controlling usage</th><td class="with"><span class="cmp-label">With BYOK Grid</span>Test a sample, preview bulk runs, simulate workflows, and set request and token limits per provider.</td><td class="without"><span class="cmp-label">Without</span>You add a dry-run mode and limits to your own scripts. On credit-metered enrichment platforms, an unexpected rerun can burn through your platform credits.</td></tr>
+       <tr><th scope="row">Interruptions</th><td class="with"><span class="cmp-label">With BYOK Grid</span>Background workers record enrichment, imports, and workflow steps in SQLite. Those records survive restarts.</td><td class="without"><span class="cmp-label">Without</span>You have to save progress yourself if you want a script to recover after a crash.</td></tr>
+       <tr><th scope="row">Recurring workflows</th><td class="with"><span class="cmp-label">With BYOK Grid</span>Edit the flow visually, publish immutable versions, and inspect runs step by step.</td><td class="without"><span class="cmp-label">Without</span>You maintain a separate workflow script or move the workflow into a general automation tool.</td></tr>
+      </tbody>
+     </table>
+    </div>
+    <p class="honest">BYOK Grid supplies no data of its own. A hosted enrichment platform may suit you better if you need bundled data under one contract or shared workspaces for a team.</p>
+   </div>
+  </section>
+
+  <section id="pricing" class="section" data-flow="center" data-bg="surface">
+   <div class="container">
+    <div class="section-head"><h2>Free software with no markup on your API calls</h2></div>
+    <div class="price-card">
+     <div class="price-top">
+      <h3>BYOK Grid</h3>
+      <p class="price">Free forever, under the MIT license</p>
+     </div>
+     <ul class="price-list">
+      <li><span class="tick" aria-hidden="true">✓</span><span>The full application, including workflows, the MCP server, the CLI, and the connector SDK</span></li>
+      <li><span class="tick" aria-hidden="true">✓</span><span>No platform credits, Actions, or per-row markup</span></li>
+      <li><span class="tick" aria-hidden="true">✓</span><span>You pay each data and AI provider directly at raw API cost, plus any infrastructure costs if you host BYOK Grid on a server</span></li>
+      <li class="limit"><span class="tick" aria-hidden="true">·</span><span>Single-user workspace; HubSpot contacts are the only native CRM integration</span></li>
+     </ul>
+     <div class="price-cta">
+      <div class="actions">
+       <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+       <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+      </div>
+      <p class="note">No credit card or account required.</p>
+     </div>
+    </div>
+   </div>
+  </section>
+
+  <section id="faq" class="section" data-flow="visual-left" data-bg="background">
+   <div class="container">
+    <div class="faq-layout">
+     <h2>Frequently asked questions</h2>
+     <div class="faq-list">
+      <details open>
+       <summary>What is waterfall enrichment, and how does it work?</summary>
+       <p>Waterfall enrichment tries your data providers in the order you choose and stops at the first match. In BYOK Grid, a waterfall chains 2 to 10 HTTP providers. If a provider finds no match, the next one runs. Rate limits retry the current provider, while invalid input or provider errors stop the run. You can see each provider's hit rate and reorder providers for future runs.</p>
+      </details>
+      <details>
+       <summary>How much does it cost if I use my own API keys, and do I need separate accounts with each data provider?</summary>
+       <p>BYOK Grid is free, and you pay your data and AI providers directly at their own rates. You need an account and credentials for each provider you want to use, since no provider data is bundled. BYOK Grid adds no platform credits, Actions, or per-row markup. You can start with the built-in demo data before adding any keys.</p>
+      </details>
+      <details>
+       <summary>How can I keep an accidental re-run from burning through my budget?</summary>
+       <p>Enrichment runs manually unless you opt in to reruns when input columns change. Test on 5 rows, preview bulk runs, and use 'Only run if' conditions to skip rows before any provider call. Set daily or monthly request and token limits for each provider; these limit usage counts, not dollar amounts. You can also cancel remaining work during a run.</p>
+      </details>
+      <details>
+       <summary>Do I need Docker or a server to run it myself?</summary>
+       <p>No. Run BYOK Grid on your own computer with Node.js 24.19 and npm 12. After cloning, <code>npm install</code> and <code>npm run quickstart</code> start the app and worker, create a local SQLite database, and add demo data. You don't need an account. Docker Compose and a Kubernetes Helm chart are optional if you want to host it elsewhere.</p>
+      </details>
+      <details>
+       <summary>Why use this instead of building and maintaining my own enrichment scripts?</summary>
+       <p>BYOK Grid already includes an editable grid, waterfall retries, and a visual workflow editor, so you don't have to write or maintain those yourself. Workers record runs in SQLite and the run history survives restarts, so you can inspect a failed cell instead of searching terminal logs. It's MIT-licensed, and your coding agent can still work with the same tables through MCP or the CLI.</p>
+      </details>
+      <details>
+       <summary>Can it handle thousands of accounts in one run?</summary>
+       <p>BYOK Grid runs bulk enrichment through background workers and imports CSV files up to 50 MiB. The grid loads rows a page at a time. There are no published throughput benchmarks yet, so start with a sample before running a large account list, and account for your providers' rate limits and any request and token limits you've set.</p>
+      </details>
+      <details>
+       <summary>Can I fork and modify it, and am I locked in to any provider?</summary>
+       <p>Yes, you can fork and modify the whole repository under the MIT license. BYOK Grid doesn't require a particular data or AI provider. You choose which credentials to add and can revoke them, connect another HTTPS JSON endpoint, or write a connector with the SDK. Your data stays in your SQLite database, and you can export any table or saved view to CSV.</p>
+      </details>
+      <details>
+       <summary>Can my team share it, and which CRMs does it work with?</summary>
+       <p>BYOK Grid is a single-user workspace with no built-in sign-in or multi-user accounts, so it isn't designed for team sharing. HubSpot contacts are the only native CRM integration: you can sync contacts and write mapped columns back. For other systems, use HTTPS lookups, signed webhooks, the push ingestion endpoint, or the optional Airbyte destination.</p>
+      </details>
+     </div>
+    </div>
+   </div>
+  </section>
+
+  <section id="final-cta" class="section" data-flow="center" data-bg="dark">
+   <div class="container">
+    <div class="banner">
+     <h2>Run your first enrichment on your own computer</h2>
+     <p class="lede">Clone BYOK Grid and try the five demo rows. When you're ready, add your API keys and import your own accounts.</p>
+     <div class="actions">
+      <a class="btn btn-main" href="https://github.com/mherzog4/byok-grid">Clone on GitHub</a>
+      <a class="btn btn-secondary" href="#quick-start">Quick start</a>
+     </div>
+     <p class="note">Free and MIT-licensed. No account needed.</p>
+     <figure class="banner-figure" data-stand-in="Published workflow beside its enriched company table" aria-label="Published workflow beside its enriched company table">
+      <div class="product">
+       <div class="product-head"><span class="product-title">Enriched companies</span><span class="product-meta">published · v3</span><div class="tabs"><span class="current">Grid</span><span>Workflow</span></div></div>
+       <div class="split-final">
+        <table class="grid">
+         <colgroup><col style="width:36px"><col><col style="width:48%"></colgroup>
+         <thead><tr><th class="idx">#</th><th>Company</th><th class="wf">Work email</th></tr></thead>
+         <tbody>
+          <tr><td class="idx">1</td><td class="company">Northwind Labs</td><td class="mono wf"><span class="email">alice@northwind.example</span><span class="source">Hunter</span></td></tr>
+          <tr><td class="idx">2</td><td class="company">Harbor Works</td><td class="mono wf"><span class="email">sam@harborworks.example</span><span class="source">Demo</span></td></tr>
+          <tr><td class="idx">3</td><td class="company">Fieldnote</td><td class="mono wf"><span class="email">maya@fieldnote.example</span><span class="source">Hunter</span></td></tr>
+          <tr><td class="idx">4</td><td class="company">Arc &amp; Oak</td><td class="mono wf"><span class="email">leo@arcandoak.example</span><span class="source">Demo</span></td></tr>
+         </tbody>
+        </table>
+        <div class="canvas" style="min-height:300px">
+         <div class="flow-mini" style="height:100%">
+          <div class="node"><span>New table row</span><small>trigger</small></div>
+          <div class="node active"><span>Enrich work email</span><small>waterfall</small></div>
+          <div class="node"><span>Has email?</span><small>filter</small></div>
+          <div class="node"><span>Write to Enriched</span><small>table write</small></div>
+         </div>
+        </div>
+       </div>
+       <div class="product-foot"><span><i class="dot"></i>4 of 4 enriched</span><span>Published workflow</span></div>
+      </div>
+     </figure>
+    </div>
+   </div>
+  </section>
+  </main>
+
+  <footer id="footer">
+   <div class="container foot">
+    <span class="wordmark">BYOK Grid</span>
+    <div class="foot-links">
+     <span class="built">Built by <a href="https://mattherzog.xyz">Matt Herzog</a></span>
+     <a href="#quick-start">Quick start</a>
+     <a href="https://github.com/mherzog4/byok-grid">GitHub repository</a>
+     <a href="https://github.com/mherzog4/byok-grid#readme">Documentation</a>
+     <a href="https://github.com/mherzog4/byok-grid/blob/main/LICENSE">MIT License</a>
+     <a href="https://github.com/mherzog4/byok-grid/blob/main/SECURITY.md">Security</a>
+    </div>
+    <span class="sr-only">Built by [Matt Herzog](https://mattherzog.xyz) · [Quick start](#quick-start) · [GitHub repository](https://github.com/mherzog4/byok-grid) · [Documentation](https://github.com/mherzog4/byok-grid#readme) · [MIT License](https://github.com/mherzog4/byok-grid/blob/main/LICENSE) · [Security](https://github.com/mherzog4/byok-grid/blob/main/SECURITY.md)</span>
+   </div>
+  </footer>
+</body>
+</html>

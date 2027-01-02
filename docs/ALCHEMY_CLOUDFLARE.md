@@ -83,8 +83,10 @@ npm run marketing:verify-static
 ```
 
 The final command proves that the export contains the home page, static 404
-page, `opengraph-image.png` PNG file, `robots.txt`, `sitemap.xml`, and `_headers`
-security policy for every route.
+page, `og.png` PNG file, `robots.txt`, `sitemap.xml`, and `_headers` security
+policy for every route. The marketing app is built with `basePath: "/byok-grid"`,
+so asset URLs in the HTML are prefixed even though the files remain at the root
+of `apps/marketing/out`.
 
 Continue to use `npm run dev:marketing` for normal local browser development.
 To exercise the exported files through Alchemy's local Cloudflare Worker
@@ -95,7 +97,7 @@ npm run alchemy:dev -- --stage local
 ```
 
 Open <http://127.0.0.1:8788>, run the same static smoke checks, and stop the
-process with `Ctrl+C`. Confirm that `/opengraph-image.png` returns
+process with `Ctrl+C`. Confirm that `/og.png` returns
 `Content-Type: image/png`. Dev mode uses `.alchemy` local state, local workerd,
 and no Cloudflare profile or cloud resources.
 
@@ -127,8 +129,8 @@ attach the production domain.
 Run the live smoke check after deployment:
 
 1. Confirm that `/`, `/robots.txt`, `/sitemap.xml`, and
-   `/opengraph-image.png` return `200`.
-2. Confirm that `/opengraph-image.png` returns `Content-Type: image/png`.
+   `/og.png` return `200`.
+2. Confirm that `/og.png` returns `Content-Type: image/png`.
 3. Confirm that an unknown path returns the static `404.html` response.
 4. Confirm that the headers in `apps/marketing/public/_headers` are present.
 5. Confirm that no product API route is present.

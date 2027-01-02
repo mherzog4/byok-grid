@@ -12,8 +12,11 @@ From the repository root:
 npm run dev:marketing
 ```
 
-Open <http://localhost:3001>. The app uses static export, so it has no
-`next start` command. Validate the production output with:
+Open <http://localhost:3001/byok-grid>. The app uses static export and
+`basePath: "/byok-grid"`, so it has no `next start` command. Next.js prefixes
+routes and assets with `/byok-grid` but still writes `index.html` at the root of
+`apps/marketing/out`; the host must serve that export at `/byok-grid`. Validate
+the production output with:
 
 ```text
 npm run build:marketing
@@ -29,14 +32,14 @@ to `apps/marketing`. Vercel detects the Next.js and Turborepo configuration,
 uses the repository lockfile, and isolates this app's preview and production
 deployments from the self-hosted product app.
 
-The site requires no secret environment variables. Set the provider-neutral
-`NEXT_PUBLIC_SITE_URL` when a host needs an explicit canonical origin. Vercel's
-`NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` remains a compatibility fallback,
-and local production builds fall back to `byok-grid.vercel.app`. The Open Graph
-image is the static `public/opengraph-image.png` asset, so every host uploads it
-with a `.png` path and `image/png` media type. The checked-in `vercel.json` keeps
-the security headers that the former runtime Next.js header configuration
-supplied.
+The site requires no secret environment variables. Canonical, Open Graph, and
+JSON-LD URLs default to `https://mattherzog.xyz/byok-grid`. Set the
+provider-neutral `NEXT_PUBLIC_SITE_URL` when a host needs an explicit canonical
+origin. Vercel's `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` remains a
+compatibility fallback. The Open Graph image is the static `public/og.png`
+asset, published at `https://mattherzog.xyz/byok-grid/og.png`. The checked-in
+`vercel.json` keeps the security headers that the former runtime Next.js header
+configuration supplied.
 
 Use Vercel's ordinary Git integration:
 

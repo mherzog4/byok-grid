@@ -50,7 +50,7 @@ Docker, Compose, Helm, Vercel, and other self-hosted paths remain unchanged.
 Alchemy and Cloudflare are optional. This profile does not change the default
 topology or the stable release boundary in ADR 0063.
 
-The static export, `opengraph-image.png`, and `_headers` file are portable build
+The static export, `og.png`, and `_headers` file are portable build
 artifacts. The Alchemy stack is a provider adapter around those files, not
 application workflow logic. The two public canonical URL variables are explicit
 Alchemy build inputs, so URL-only changes invalidate the build memo.

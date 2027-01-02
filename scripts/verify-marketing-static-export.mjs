@@ -9,6 +9,9 @@ const requiredHeaders = [
   'Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()',
 ];
 
+const canonicalUrl = 'https://mattherzog.xyz/byok-grid';
+const openGraphImageUrl = `${canonicalUrl}/og.png`;
+
 export function verifyMarketingStaticExport(outputDirectory) {
   for (const file of [
     'index.html',
@@ -22,9 +25,9 @@ export function verifyMarketingStaticExport(outputDirectory) {
     }
   }
 
-  const openGraphImage = 'opengraph-image.png';
+  const openGraphImage = 'og.png';
   if (!existsSync(path.join(outputDirectory, openGraphImage))) {
-    throw new Error('Marketing static export is missing opengraph-image.png.');
+    throw new Error('Marketing static export is missing og.png.');
   }
   const image = readFileSync(path.join(outputDirectory, openGraphImage));
   if (!image.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
@@ -34,17 +37,28 @@ export function verifyMarketingStaticExport(outputDirectory) {
   const index = readFileSync(path.join(outputDirectory, 'index.html'), 'utf8');
   if (
     !index.includes('property="og:image"') ||
-    !index.includes(openGraphImage)
+    !index.includes(openGraphImageUrl)
   ) {
     throw new Error(
       'Marketing HTML does not reference the exported Open Graph image.'
+    );
+  }
+  if (
+    !index.includes(`rel="canonical"`) ||
+    !index.includes(canonicalUrl) ||
+    !index.includes('application/ld+json') ||
+    !index.includes('FAQPage') ||
+    !index.includes('/byok-grid/')
+  ) {
+    throw new Error(
+      'Marketing HTML is missing /byok-grid canonical, JSON-LD, or asset metadata.'
     );
   }
 
   const robots = readFileSync(path.join(outputDirectory, 'robots.txt'), 'utf8');
   if (
     !robots.includes('User-Agent: *') ||
-    !robots.includes('Sitemap: https://')
+    !robots.includes(`Sitemap: ${canonicalUrl}/sitemap.xml`)
   ) {
     throw new Error('Marketing robots.txt is incomplete.');
   }
@@ -53,7 +67,10 @@ export function verifyMarketingStaticExport(outputDirectory) {
     path.join(outputDirectory, 'sitemap.xml'),
     'utf8'
   );
-  if (!sitemap.includes('<urlset') || !sitemap.includes('<loc>https://')) {
+  if (
+    !sitemap.includes('<urlset') ||
+    !sitemap.includes(`<loc>${canonicalUrl}`)
+  ) {
     throw new Error('Marketing sitemap.xml is incomplete.');
   }
 

@@ -15,20 +15,25 @@ function fixture() {
   const directory = mkdtempSync(path.join(tmpdir(), 'byok-grid-marketing-'));
   writeFileSync(
     path.join(directory, 'index.html'),
-    '<meta property="og:image" content="/opengraph-image.png">'
+    [
+      '<link rel="canonical" href="https://mattherzog.xyz/byok-grid">',
+      '<meta property="og:image" content="https://mattherzog.xyz/byok-grid/og.png">',
+      '<script type="application/ld+json">{"@type":"FAQPage"}</script>',
+      '<link rel="stylesheet" href="/byok-grid/_next/static/css/app.css">',
+    ].join('')
   );
   writeFileSync(
-    path.join(directory, 'opengraph-image.png'),
+    path.join(directory, 'og.png'),
     Buffer.from('89504e470d0a1a0a', 'hex')
   );
   writeFileSync(path.join(directory, '404.html'), 'Not found');
   writeFileSync(
     path.join(directory, 'robots.txt'),
-    'User-Agent: *\nAllow: /\nSitemap: https://example.test/sitemap.xml\n'
+    'User-Agent: *\nAllow: /\nSitemap: https://mattherzog.xyz/byok-grid/sitemap.xml\n'
   );
   writeFileSync(
     path.join(directory, 'sitemap.xml'),
-    '<urlset><url><loc>https://example.test/</loc></url></urlset>'
+    '<urlset><url><loc>https://mattherzog.xyz/byok-grid</loc></url></urlset>'
   );
   writeFileSync(
     path.join(directory, '_headers'),
@@ -41,7 +46,7 @@ test('accepts the complete static marketing contract', () => {
   const directory = fixture();
   try {
     assert.deepEqual(verifyMarketingStaticExport(directory), {
-      openGraphImage: 'opengraph-image.png',
+      openGraphImage: 'og.png',
     });
   } finally {
     rmSync(directory, { force: true, recursive: true });
@@ -64,10 +69,10 @@ test('rejects an export without a static 404 page', () => {
 test('rejects an export without an Open Graph image', () => {
   const directory = fixture();
   try {
-    rmSync(path.join(directory, 'opengraph-image.png'));
+    rmSync(path.join(directory, 'og.png'));
     assert.throws(
       () => verifyMarketingStaticExport(directory),
-      /missing opengraph-image\.png/u
+      /missing og\.png/u
     );
   } finally {
     rmSync(directory, { force: true, recursive: true });
@@ -77,13 +82,10 @@ test('rejects an export without an Open Graph image', () => {
 test('rejects an extensionless Open Graph image', () => {
   const directory = fixture();
   try {
-    renameSync(
-      path.join(directory, 'opengraph-image.png'),
-      path.join(directory, 'opengraph-image')
-    );
+    renameSync(path.join(directory, 'og.png'), path.join(directory, 'og'));
     assert.throws(
       () => verifyMarketingStaticExport(directory),
-      /missing opengraph-image\.png/u
+      /missing og\.png/u
     );
   } finally {
     rmSync(directory, { force: true, recursive: true });
