@@ -1,10 +1,12 @@
 import {
   authorUrl,
-  canonicalSiteUrl,
   licenseUrl,
   pageDescription,
   repositoryUrl,
+  siteUrl,
 } from '@/lib/site';
+
+const canonicalSiteUrl = siteUrl().toString().replace(/\/$/u, '');
 
 export const faqEntries = [
   {

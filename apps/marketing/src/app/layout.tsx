@@ -4,9 +4,7 @@ import Script from 'next/script';
 import type { ReactNode } from 'react';
 import { jsonLd } from '@/lib/json-ld';
 import {
-  canonicalSiteUrl,
   openGraphImageAlt,
-  openGraphImageUrl,
   pageDescription,
   pageTitle,
   repositoryUrl,
@@ -25,6 +23,9 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
   variable: '--font-geist-mono',
 });
+
+const canonicalSiteUrl = siteUrl().toString().replace(/\/$/u, '');
+const openGraphImageUrl = `${canonicalSiteUrl}/og.png`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl().origin),

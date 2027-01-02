@@ -15,7 +15,8 @@ npm run dev:marketing
 Open <http://localhost:3001/byok-grid>. The app uses static export and
 `basePath: "/byok-grid"`, so it has no `next start` command. Next.js prefixes
 routes and assets with `/byok-grid` but still writes `index.html` at the root of
-`apps/marketing/out`; the host must serve that export at `/byok-grid`. Validate
+`apps/marketing/out`, then copies that tree to `apps/marketing/out/byok-grid`
+so static hosts can serve the prefixed asset URLs. Validate
 the production output with:
 
 ```text

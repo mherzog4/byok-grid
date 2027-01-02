@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -38,6 +39,15 @@ function fixture() {
   writeFileSync(
     path.join(directory, '_headers'),
     `/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()\n`
+  );
+  mkdirSync(path.join(directory, 'byok-grid'));
+  writeFileSync(
+    path.join(directory, 'byok-grid', 'index.html'),
+    readFileSync(path.join(directory, 'index.html'))
+  );
+  writeFileSync(
+    path.join(directory, 'byok-grid', 'og.png'),
+    Buffer.from('89504e470d0a1a0a', 'hex')
   );
   return directory;
 }
