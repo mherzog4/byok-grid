@@ -14,7 +14,11 @@ export function verifyReleaseNotes(source, version) {
   }
 
   const expectedTitle = `# BYOK Table ${version}`;
-  if (!source.startsWith(`${expectedTitle}\n`)) {
+  const legacyTitle = `# BYOK Grid ${version}`;
+  if (
+    !source.startsWith(`${expectedTitle}\n`) &&
+    !source.startsWith(`${legacyTitle}\n`)
+  ) {
     throw new ReleaseNotesError(
       `Release notes must start with ${JSON.stringify(expectedTitle)}.`
     );

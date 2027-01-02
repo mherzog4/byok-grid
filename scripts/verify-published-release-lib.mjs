@@ -58,7 +58,8 @@ export async function verifyPublishedRelease({
     !Number.isSafeInteger(release.id) ||
     release.id <= 0 ||
     release.tag_name !== expectedTag ||
-    release.name !== `BYOK Table ${version}` ||
+    (release.name !== `BYOK Table ${version}` &&
+      release.name !== `BYOK Grid ${version}`) ||
     release.draft !== false ||
     release.prerelease !== expectedPrerelease ||
     release.immutable !== true ||

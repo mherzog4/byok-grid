@@ -26,6 +26,12 @@ test('accepts version-bound curated release notes', () => {
   assert.doesNotThrow(() => verifyReleaseNotes(validNotes(), version));
 });
 
+test('accepts historical BYOK Grid release-note titles', () => {
+  assert.doesNotThrow(() =>
+    verifyReleaseNotes(validNotes({ title: `# BYOK Grid ${version}` }), version)
+  );
+});
+
 test('rejects notes for a different release', () => {
   assert.throws(
     () =>
